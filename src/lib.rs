@@ -66,11 +66,15 @@ impl DataGrid {
         // Get container div
         let container = document
             .get_element_by_id(container_id)
-            .ok_or_else(|| JsValue::from_str(&format!("Container '{}' not found", container_id)))?;
+            .ok_or_else(|| GridError::ElementNotFound {
+                element_id: container_id.to_string()
+            })?;
 
         // Parse options
         let options: serde_json::Value = serde_json::from_str(options_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid JSON options: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON options: {}", e)
+            })?;
 
         let rows = options["rows"].as_u64().unwrap_or(100) as usize;
         let cols = options["cols"].as_u64().unwrap_or(26) as usize;
@@ -357,7 +361,7 @@ impl DataGrid {
             }
 
             self.mouse_handler.select_cell(row, col);
-            log::debug!("Selected {} cells", self.selection.selected_cells.len());
+            log::debug!("Selected {} cells", self.selection.get_selection_count());
         } else {
             // Clicked outside grid, clear selection
             if !ctrl {
@@ -411,12 +415,12 @@ impl DataGrid {
                 // Normal click: Single selection and start drag selection
                 log::debug!("Calling select_single_cell({}, {})", row, col);
                 self.select_single_cell(row, col);
-                log::debug!("After select_single_cell, selected_cells.len={}", self.selection.selected_cells.len());
+                log::debug!("After select_single_cell, selected_cells.len={}", self.selection.get_selection_count());
                 self.mouse_handler.start_selection(x, y);
             }
 
             self.mouse_handler.select_cell(row, col);
-            log::debug!("Selected {} cells", self.selection.selected_cells.len());
+            log::debug!("Selected {} cells", self.selection.get_selection_count());
         } else {
             log::debug!("Clicked outside grid area");
             // Clicked outside grid, clear selection
@@ -459,7 +463,7 @@ impl DataGrid {
             self.select_single_cell(row, col);
             self.mouse_handler.start_selection(x, y);
             self.mouse_handler.select_cell(row, col);
-            log::debug!("Selected {} cells", self.selection.selected_cells.len());
+            log::debug!("Selected {} cells", self.selection.get_selection_count());
         } else {
             log::debug!("No cell found at coordinates");
             // Clicked outside grid, clear selection
@@ -567,7 +571,10 @@ impl DataGrid {
             }
             "delete_row" => {
                 if self.grid.row_count() <= 1 {
-                    return Err(JsValue::from_str("Cannot delete the last row"));
+                    return Err(GridError::InvalidOperation {
+                        operation: "delete_row".to_string(),
+                        reason: "Cannot delete the last row".to_string()
+                    }.into());
                 }
                 self.delete_row(row);
                 Ok(format!("Deleted row {}", row))
@@ -590,19 +597,28 @@ impl DataGrid {
             }
             "move_row_up" => {
                 if row == 0 {
-                    return Err(JsValue::from_str("Cannot move first row up"));
+                    return Err(GridError::InvalidOperation {
+                        operation: "move_row_up".to_string(),
+                        reason: "Cannot move first row up".to_string()
+                    }.into());
                 }
                 self.swap_rows(row, row - 1);
                 Ok(format!("Moved row {} up", row))
             }
             "move_row_down" => {
                 if row >= self.grid.row_count() - 1 {
-                    return Err(JsValue::from_str("Cannot move last row down"));
+                    return Err(GridError::InvalidOperation {
+                        operation: "move_row_down".to_string(),
+                        reason: "Cannot move last row down".to_string()
+                    }.into());
                 }
                 self.swap_rows(row, row + 1);
                 Ok(format!("Moved row {} down", row))
             }
-            _ => Err(JsValue::from_str(&format!("Unknown operation: {}", operation)))
+            _ => Err(GridError::InvalidOperation {
+                operation: operation.to_string(),
+                reason: "Unknown operation".to_string()
+            }.into())
         }
     }
 
@@ -774,7 +790,9 @@ impl DataGrid {
     /// Example: "[[0, 0, 1, \"text\"], [1, 1, 2, \"123\"]]"
     pub fn set_cells_batch(&mut self, cells_data_json: &str) -> Result<(), JsValue> {
         let cells_data: Vec<Vec<String>> = serde_json::from_str(cells_data_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid cells_data JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid cells_data JSON: {}", e)
+            })?;
 
         for cell_data in cells_data {
             if cell_data.len() < 4 {
@@ -812,7 +830,9 @@ impl DataGrid {
         log::debug!("load_data_json called with {} bytes", data_json.len());
 
         let data: Vec<serde_json::Value> = serde_json::from_str(data_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid JSON data: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON data: {}", e)
+            })?;
 
         log::debug!("Parsed {} cell data entries", data.len());
 
@@ -967,12 +987,12 @@ impl DataGrid {
                 }
                 NavigationCommand::Delete => {
                     // Clear cell content for all selected cells
-                    if !self.selection.selected_cells.is_empty() {
+                    if !self.selection.is_empty() {
                         // Collect old values for undo
                         let mut cells_to_clear = Vec::new();
-                        for (row, col) in self.selection.selected_cells.iter() {
-                            let old_value = self.grid.get_value(*row, *col);
-                            cells_to_clear.push((*row, *col, old_value));
+                        for (row, col) in self.selection.get_cells() {
+                            let old_value = self.grid.get_value(row, col);
+                            cells_to_clear.push((row, col, old_value));
                         }
 
                         // Clear all cells
@@ -985,7 +1005,7 @@ impl DataGrid {
                         self.undo_redo.undo_stack.push(action);
                         self.undo_redo.redo_stack.clear();
 
-                        log::debug!("Cleared {} cell(s)", self.selection.selected_cells.len());
+                        log::debug!("Cleared {} cell(s)", self.selection.get_selection_count());
                         return true; // Force render
                     } else if let Some((row, col)) = current {
                         // Single cell clear
@@ -1184,10 +1204,10 @@ impl DataGrid {
             if let Some((new_row, new_col)) = new_selection {
                 if shift {
                     // Shift is pressed: extend selection (range selection)
-                    if self.selection.selection_anchor.is_none() {
+                    if self.selection.get_selection_anchor().is_none() {
                         // No anchor yet, set current cell as anchor
                         if let Some((row, col)) = current {
-                            self.selection.selection_anchor = Some((row, col));
+                            self.selection.set_selection_anchor(Some((row, col)));
                         }
                     }
                     // Extend selection to new cell
@@ -1310,10 +1330,10 @@ impl DataGrid {
             if let Some((new_row, new_col)) = new_selection {
                 if shift {
                     // Shift is pressed: extend selection (range selection)
-                    if self.selection.selection_anchor.is_none() {
+                    if self.selection.get_selection_anchor().is_none() {
                         // No anchor yet, set current cell as anchor
                         if let Some((row, col)) = current {
-                            self.selection.selection_anchor = Some((row, col));
+                            self.selection.set_selection_anchor(Some((row, col)));
                         }
                     }
                     // Extend selection to new cell
@@ -1489,7 +1509,7 @@ impl DataGrid {
 
     /// Check if currently resizing
     pub fn is_resizing(&self) -> bool {
-        self.resize.is_resizing
+        self.resize.is_resizing()
     }
 
     /// Check if currently drag-selecting (for live selection preview)
@@ -1520,25 +1540,20 @@ impl DataGrid {
     /// Get selected cells as a JSON array of [row, col] pairs
     /// Returns: "[[row1, col1], [row2, col2], ...]"
     pub fn get_selected_cells(&self) -> String {
-        let cells: Vec<Vec<usize>> = self.selection.selected_cells
-            .iter()
-            .map(|(row, col)| vec![*row, *col])
-            .collect();
-        serde_json::to_string(&cells).unwrap_or_else(|_| "[]".to_string())
+        self.selection.get_selected_cells()
     }
 
     /// Get the currently selected cell (first cell in selection)
     /// Returns: "[row, col]" or null if no selection
     pub fn get_selected_cell(&self) -> Option<String> {
-        self.selection.selected_cells
-            .iter()
-            .next()
+        self.selection.get_cells()
+            .first()
             .map(|(row, col)| format!("[{},{}]", row, col))
     }
 
     /// Get selection count
     pub fn get_selection_count(&self) -> usize {
-        self.selection.selected_cells.len()
+        self.selection.get_selection_count()
     }
 
     /// Select a single cell and make it the active cell
@@ -1568,19 +1583,12 @@ impl DataGrid {
     /// Copy selected cells to TSV (Tab-Separated Values) format
     /// Returns a string with cells separated by tabs and rows separated by newlines
     pub fn copy_selected_cells(&self) -> String {
-        if self.selection.selected_cells.is_empty() {
+        if self.selection.is_empty() {
             return String::new();
         }
 
-        // Sort selected cells by row, then by column
-        let mut cells: Vec<(usize, usize)> = self.selection.selected_cells.iter().copied().collect();
-        cells.sort_by(|a, b| {
-            if a.0 == b.0 {
-                a.1.cmp(&b.1)
-            } else {
-                a.0.cmp(&b.0)
-            }
-        });
+        // Get sorted selected cells
+        let cells = self.selection.get_cells_sorted();
 
         // Find the bounding box
         let min_row = cells.iter().map(|(r, _)| r).min().unwrap();
@@ -1592,7 +1600,7 @@ impl DataGrid {
         let mut result = String::new();
         for row in *min_row..=*max_row {
             for col in *min_col..=*max_col {
-                if self.selection.selected_cells.contains(&(row, col)) {
+                if self.selection.is_selected(row, col) {
                     let value = self.grid.get_value_string(row, col);
                     result.push_str(&value);
                 } else {
@@ -1618,7 +1626,7 @@ impl DataGrid {
         let clipboard_text = self.copy_selected_cells();
 
         // Then clear all selected cells
-        let cells_to_clear: Vec<(usize, usize)> = self.selection.selected_cells.iter().copied().collect();
+        let cells_to_clear = self.selection.get_cells();
         for (row, col) in cells_to_clear {
             self.grid.set_value(row, col, CellValue::Empty);
         }
@@ -1634,17 +1642,10 @@ impl DataGrid {
         }
 
         // Determine starting position (focus cell or first selected cell)
-        let (start_row, start_col) = if let Some(anchor) = self.selection.selection_anchor {
+        let (start_row, start_col) = if let Some(anchor) = self.selection.get_selection_anchor() {
             anchor
-        } else if !self.selection.selected_cells.is_empty() {
-            let mut cells: Vec<(usize, usize)> = self.selection.selected_cells.iter().copied().collect();
-            cells.sort_by(|a, b| {
-                if a.0 == b.0 {
-                    a.1.cmp(&b.1)
-                } else {
-                    a.0.cmp(&b.0)
-                }
-            });
+        } else if !self.selection.is_empty() {
+            let cells = self.selection.get_cells_sorted();
             cells[0]
         } else {
             return Err(GridError::PasteFailed {
@@ -2032,7 +2033,9 @@ impl DataGrid {
     pub fn delete_rows(&mut self, indices_json: String) -> Result<(), JsValue> {
         // Parse indices
         let indices: Vec<usize> = serde_json::from_str(&indices_json)
-            .map_err(|e| JsValue::from_str(&format!("Failed to parse indices: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Failed to parse indices: {}", e)
+            })?;
 
         if indices.is_empty() {
             return Ok(());
@@ -2076,15 +2079,7 @@ impl DataGrid {
     /// Get unique row indices from selected cells
     /// Returns JSON array of row indices, e.g., "[0, 2, 5]"
     pub fn get_selected_row_indices(&self) -> String {
-        let mut rows: Vec<usize> = self.selection.selected_cells
-            .iter()
-            .map(|(row, _)| *row)
-            .collect();
-
-        // Remove duplicates and sort
-        rows.sort_unstable();
-        rows.dedup();
-
+        let rows = self.selection.get_selected_row_indices();
         serde_json::to_string(&rows).unwrap_or_else(|_| "[]".to_string())
     }
 
@@ -2161,27 +2156,14 @@ impl DataGrid {
 
     /// Find all modified (edited) cells
     pub fn find_modified_cells(&mut self) -> usize {
-        self.search.search_results.clear();
-        self.search.current_search_index = None;
+        let count = self.search.find_modified_cells(&self.grid);
 
-        for row in 0..self.grid.row_count() {
-            for col in 0..self.grid.col_count() {
-                if let Some(cell) = self.grid.get_cell(row, col) {
-                    if cell.modified {
-                        self.search.search_results.push((row, col));
-                    }
-                }
-            }
-        }
-
-        if !self.search.search_results.is_empty() {
-            self.search.current_search_index = Some(0);
-            let (row, col) = self.search.search_results[0];
+        if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
         }
 
-        self.search.search_results.len()
+        count
     }
 
     /// Clear modified flags from all cells
@@ -2226,57 +2208,19 @@ impl DataGrid {
 
     /// Search for text with options
     pub fn search_text_with_options(&mut self, query: String, case_sensitive: bool, whole_word: bool) -> usize {
-        self.search.search_case_sensitive = case_sensitive;
-        self.search.search_whole_word = whole_word;
-        self.search.search_query = if case_sensitive { query.clone() } else { query.to_lowercase() };
-        self.search.search_results.clear();
-        self.search.current_search_index = None;
+        let count = self.search.search_text_with_options(query, case_sensitive, whole_word, &self.grid);
 
-        if query.is_empty() {
-            return 0;
-        }
-
-        // Search through all cells
-        for row in 0..self.grid.row_count() {
-            for col in 0..self.grid.col_count() {
-                let cell_text = self.grid.get_value_string(row, col);
-                let search_text = if case_sensitive { cell_text.clone() } else { cell_text.to_lowercase() };
-
-                let is_match = if whole_word {
-                    // Whole word matching: split by whitespace and check for exact match
-                    search_text.split_whitespace().any(|word| word == self.search.search_query)
-                } else {
-                    // Substring matching
-                    search_text.contains(&self.search.search_query)
-                };
-
-                if is_match {
-                    self.search.search_results.push((row, col));
-                }
-            }
-        }
-
-        if !self.search.search_results.is_empty() {
-            self.search.current_search_index = Some(0);
-            let (row, col) = self.search.search_results[0];
+        if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
         }
 
-        self.search.search_results.len()
+        count
     }
 
     /// Move to next search result
     pub fn search_next(&mut self) -> bool {
-        if self.search.search_results.is_empty() {
-            return false;
-        }
-
-        if let Some(current_idx) = self.search.current_search_index {
-            let next_idx = (current_idx + 1) % self.search.search_results.len();
-            self.search.current_search_index = Some(next_idx);
-
-            let (row, col) = self.search.search_results[next_idx];
+        if let Some((row, col)) = self.search.search_next() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
             true
@@ -2287,19 +2231,7 @@ impl DataGrid {
 
     /// Move to previous search result
     pub fn search_prev(&mut self) -> bool {
-        if self.search.search_results.is_empty() {
-            return false;
-        }
-
-        if let Some(current_idx) = self.search.current_search_index {
-            let prev_idx = if current_idx == 0 {
-                self.search.search_results.len() - 1
-            } else {
-                current_idx - 1
-            };
-            self.search.current_search_index = Some(prev_idx);
-
-            let (row, col) = self.search.search_results[prev_idx];
+        if let Some((row, col)) = self.search.search_prev() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
             true
@@ -2310,161 +2242,73 @@ impl DataGrid {
 
     /// Search using regular expression
     pub fn search_regex(&mut self, pattern: String, case_sensitive: bool) -> Result<usize, GridError> {
-        use regex::RegexBuilder;
+        let count = self.search.search_regex(pattern, case_sensitive, &self.grid)?;
 
-        // Build regex with case sensitivity option
-        let regex = match RegexBuilder::new(&pattern)
-            .case_insensitive(!case_sensitive)
-            .build()
-        {
-            Ok(re) => re,
-            Err(e) => {
-                return Err(GridError::InvalidRegex {
-                    pattern: pattern.clone(),
-                    error: e.to_string(),
-                })
-            }
-        };
-
-        self.search.search_query = pattern;
-        self.search.search_case_sensitive = case_sensitive;
-        self.search.search_whole_word = false; // Not applicable for regex
-        self.search.search_results.clear();
-        self.search.current_search_index = None;
-
-        // Search through all cells
-        for row in 0..self.grid.row_count() {
-            for col in 0..self.grid.col_count() {
-                let cell_text = self.grid.get_value_string(row, col);
-
-                if regex.is_match(&cell_text) {
-                    self.search.search_results.push((row, col));
-                }
-            }
-        }
-
-        if !self.search.search_results.is_empty() {
-            self.search.current_search_index = Some(0);
-            let (row, col) = self.search.search_results[0];
+        if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
         }
 
-        Ok(self.search.search_results.len())
+        Ok(count)
     }
 
     /// Validate regex pattern without performing search
     pub fn validate_regex_pattern(&self, pattern: String) -> bool {
-        use regex::Regex;
-        Regex::new(&pattern).is_ok()
+        SearchState::validate_regex_pattern(&pattern)
     }
 
     /// Clear search results
     pub fn clear_search(&mut self) {
-        self.search.search_query.clear();
-        self.search.search_results.clear();
-        self.search.current_search_index = None;
+        self.search.clear_search();
     }
 
     /// Get search result count
     pub fn get_search_result_count(&self) -> usize {
-        self.search.search_results.len()
+        self.search.get_search_result_count()
     }
 
     /// Get current search index (1-based for display)
     pub fn get_current_search_index(&self) -> i32 {
-        if let Some(idx) = self.search.current_search_index {
-            (idx + 1) as i32
-        } else {
-            -1
-        }
+        self.search.get_current_search_index()
     }
 
     /// Check if a cell is a search result
     pub fn is_search_result(&self, row: usize, col: usize) -> bool {
-        self.search.search_results.contains(&(row, col))
+        self.search.is_search_result(row, col)
     }
 
     /// Check if a cell is the current (active) search result
     pub fn is_current_search_result(&self, row: usize, col: usize) -> bool {
-        if let Some(idx) = self.search.current_search_index {
-            if idx < self.search.search_results.len() {
-                self.search.search_results[idx] == (row, col)
-            } else {
-                false
-            }
-        } else {
-            false
-        }
+        self.search.is_current_search_result(row, col)
     }
 
     /// Replace current search result with new text
     pub fn replace_current(&mut self, replacement: String) -> bool {
-        if let Some(idx) = self.search.current_search_index {
-            if idx < self.search.search_results.len() {
-                let (row, col) = self.search.search_results[idx];
-
-                // Parse replacement as number if possible
-                if let Ok(num) = replacement.parse::<f64>() {
-                    self.grid.set_value(row, col, CellValue::Number(num));
-                } else {
-                    self.grid.set_value(row, col, CellValue::Text(replacement));
-                }
-
-                // Move to next search result (or wrap around)
-                self.search_next();
-                true
-            } else {
-                false
+        let result = self.search.replace_current(replacement, &mut self.grid);
+        if result {
+            // Update selection after search state moves to next result
+            if let Some((row, col)) = self.search.get_current_result() {
+                self.select_single_cell(row, col);
+                self.ensure_cell_visible(row, col);
             }
-        } else {
-            false
         }
+        result
     }
 
     /// Replace all search results with new text
     pub fn replace_all(&mut self, replacement: String) -> usize {
-        let count = self.search.search_results.len();
-
-        // Replace all matching cells
-        for (row, col) in &self.search.search_results {
-            // Parse replacement as number if possible
-            if let Ok(num) = replacement.parse::<f64>() {
-                self.grid.set_value(*row, *col, CellValue::Number(num));
-            } else {
-                self.grid.set_value(*row, *col, CellValue::Text(replacement.clone()));
-            }
-        }
-
-        // Clear search results after replacing all
-        self.clear_search();
-        count
+        self.search.replace_all(replacement, &mut self.grid)
     }
 
     /// Replace in selection only
     pub fn replace_in_selection(&mut self, search: String, replacement: String, case_sensitive: bool) -> usize {
-        let mut count = 0;
-        let search_str = if case_sensitive { search.clone() } else { search.to_lowercase() };
-
-        // Get list of selected cells
-        let selected: Vec<(usize, usize)> = self.selection.selected_cells.iter().cloned().collect();
-
-        for (row, col) in selected {
-            let cell_text = self.grid.get_value_string(row, col);
-            let search_text = if case_sensitive { cell_text.clone() } else { cell_text.to_lowercase() };
-
-            if search_text.contains(&search_str) {
-                // Parse replacement as number if possible
-                if let Ok(num) = replacement.parse::<f64>() {
-                    self.grid.set_value(row, col, CellValue::Number(num));
-                } else {
-                    self.grid.set_value(row, col, CellValue::Text(replacement.clone()));
-                }
-                count += 1;
-            }
-        }
-
-        count
+        SearchState::replace_in_selection(
+            search,
+            replacement,
+            case_sensitive,
+            &self.selection.selected_cells,
+            &mut self.grid,
+        )
     }
 
     /// Sort by column
@@ -2608,22 +2452,22 @@ impl DataGrid {
 
     /// Check if undo is available
     pub fn can_undo(&self) -> bool {
-        !self.undo_redo.undo_stack.is_empty()
+        self.undo_redo.can_undo()
     }
 
     /// Check if redo is available
     pub fn can_redo(&self) -> bool {
-        !self.undo_redo.redo_stack.is_empty()
+        self.undo_redo.can_redo()
     }
 
     /// Get undo stack size
     pub fn get_undo_count(&self) -> usize {
-        self.undo_redo.undo_stack.len()
+        self.undo_redo.get_undo_count()
     }
 
     /// Get redo stack size
     pub fn get_redo_count(&self) -> usize {
-        self.undo_redo.redo_stack.len()
+        self.undo_redo.get_redo_count()
     }
 
     /// Clear undo history (useful after initial data load)
@@ -2883,20 +2727,20 @@ impl DataGrid {
         }
 
         // Reserve capacity for selected cells
-        if self.selection.selected_cells.capacity() < expected_cells / 10 {
-            self.selection.selected_cells.reserve(expected_cells / 10);
+        if self.selection.capacity() < expected_cells / 10 {
+            self.selection.reserve(expected_cells / 10);
         }
 
         // Reserve capacity for search results
-        if self.search.search_results.capacity() < expected_cells / 100 {
-            self.search.search_results.reserve(expected_cells / 100);
+        if self.search.capacity() < expected_cells / 100 {
+            self.search.reserve_capacity(expected_cells / 100);
         }
     }
 
     /// Clear all non-essential cached data to free memory
     pub fn clear_caches(&mut self) {
-        self.search.search_results.clear();
-        self.search.search_results.shrink_to_fit();
+        self.search.clear_search();
+        self.search.shrink_to_fit();
 
         self.dirty_cells.clear();
         self.dirty_cells.shrink_to_fit();
@@ -2908,8 +2752,8 @@ impl DataGrid {
     /// Get estimated memory usage in bytes (approximate)
     pub fn get_memory_usage(&self) -> usize {
         let cell_count = self.grid.row_count() * self.grid.col_count();
-        let selected_cells_mem = self.selection.selected_cells.len() * std::mem::size_of::<(usize, usize)>();
-        let search_results_mem = self.search.search_results.len() * std::mem::size_of::<(usize, usize)>();
+        let selected_cells_mem = self.selection.get_selection_count() * std::mem::size_of::<(usize, usize)>();
+        let search_results_mem = self.search.memory_usage();
         let undo_stack_mem = self.undo_redo.undo_stack.capacity() * std::mem::size_of::<EditAction>();
         let redo_stack_mem = self.undo_redo.redo_stack.capacity() * std::mem::size_of::<EditAction>();
         let dirty_cells_mem = self.dirty_cells.len() * std::mem::size_of::<(usize, usize)>();
@@ -2925,7 +2769,7 @@ impl DataGrid {
     /// Compact memory by removing unused allocations
     pub fn compact_memory(&mut self) {
         // Shrink vectors to fit actual data
-        self.search.search_results.shrink_to_fit();
+        self.search.shrink_to_fit();
         self.undo_redo.undo_stack.shrink_to_fit();
         self.undo_redo.redo_stack.shrink_to_fit();
         self.fps_samples.shrink_to_fit();
@@ -2934,8 +2778,8 @@ impl DataGrid {
         if self.dirty_cells.capacity() > self.dirty_cells.len() * 2 {
             self.dirty_cells.shrink_to_fit();
         }
-        if self.selection.selected_cells.capacity() > self.selection.selected_cells.len() * 2 {
-            self.selection.selected_cells.shrink_to_fit();
+        if self.selection.capacity() > self.selection.get_selection_count() * 2 {
+            self.selection.shrink_to_fit();
         }
     }
 
@@ -3016,7 +2860,9 @@ impl DataGrid {
     /// Accepts JSON array: [{"row":0,"col":0,"value":"text","type":"text"}, ...]
     pub fn import_worker_result(&mut self, result_json: &str) -> Result<usize, JsValue> {
         let data: Vec<serde_json::Value> = serde_json::from_str(result_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON: {}", e)
+            })?;
 
         let mut updated_count = 0;
 
@@ -3071,9 +2917,13 @@ impl DataGrid {
     /// ascending_json: JSON array of booleans, e.g. "[true, false]"
     pub fn prepare_sort_data(&self, sort_columns_json: &str, ascending_json: &str) -> Result<String, JsValue> {
         let sort_columns: Vec<usize> = serde_json::from_str(sort_columns_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid sort_columns JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid sort_columns JSON: {}", e)
+            })?;
         let ascending: Vec<bool> = serde_json::from_str(ascending_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid ascending JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid ascending JSON: {}", e)
+            })?;
 
         Ok(format!(
             r#"{{"data":{},"sort_columns":{},"ascending":{}}}"#,
@@ -3087,14 +2937,19 @@ impl DataGrid {
     /// Takes array of row indices representing the new order
     pub fn apply_sorted_indices(&mut self, indices_json: &str) -> Result<(), JsValue> {
         let indices: Vec<usize> = serde_json::from_str(indices_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid indices JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid indices JSON: {}", e)
+            })?;
 
         if indices.len() != self.grid.row_count() {
-            return Err(JsValue::from_str(&format!(
-                "Indices length {} does not match row count {}",
-                indices.len(),
-                self.grid.row_count()
-            )));
+            return Err(GridError::InvalidOperation {
+                operation: "apply_sorted_indices".to_string(),
+                reason: format!(
+                    "Indices length {} does not match row count {}",
+                    indices.len(),
+                    self.grid.row_count()
+                )
+            }.into());
         }
 
         // Create a copy of all rows
