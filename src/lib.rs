@@ -2134,27 +2134,14 @@ impl DataGrid {
 
     /// Find all modified (edited) cells
     pub fn find_modified_cells(&mut self) -> usize {
-        self.search.search_results.clear();
-        self.search.current_search_index = None;
+        let count = self.search.find_modified_cells(&self.grid);
 
-        for row in 0..self.grid.row_count() {
-            for col in 0..self.grid.col_count() {
-                if let Some(cell) = self.grid.get_cell(row, col) {
-                    if cell.modified {
-                        self.search.search_results.push((row, col));
-                    }
-                }
-            }
-        }
-
-        if !self.search.search_results.is_empty() {
-            self.search.current_search_index = Some(0);
-            let (row, col) = self.search.search_results[0];
+        if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
         }
 
-        self.search.search_results.len()
+        count
     }
 
     /// Clear modified flags from all cells
@@ -2201,8 +2188,7 @@ impl DataGrid {
     pub fn search_text_with_options(&mut self, query: String, case_sensitive: bool, whole_word: bool) -> usize {
         let count = self.search.search_text_with_options(query, case_sensitive, whole_word, &self.grid);
 
-        if count > 0 && self.search.current_search_index.is_some() {
-            let (row, col) = self.search.search_results[0];
+        if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
         }
@@ -2236,8 +2222,7 @@ impl DataGrid {
     pub fn search_regex(&mut self, pattern: String, case_sensitive: bool) -> Result<usize, GridError> {
         let count = self.search.search_regex(pattern, case_sensitive, &self.grid)?;
 
-        if count > 0 && self.search.current_search_index.is_some() {
-            let (row, col) = self.search.search_results[0];
+        if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
             self.ensure_cell_visible(row, col);
         }
@@ -2280,12 +2265,9 @@ impl DataGrid {
         let result = self.search.replace_current(replacement, &mut self.grid);
         if result {
             // Update selection after search state moves to next result
-            if let Some(idx) = self.search.current_search_index {
-                if idx < self.search.search_results.len() {
-                    let (row, col) = self.search.search_results[idx];
-                    self.select_single_cell(row, col);
-                    self.ensure_cell_visible(row, col);
-                }
+            if let Some((row, col)) = self.search.get_current_result() {
+                self.select_single_cell(row, col);
+                self.ensure_cell_visible(row, col);
             }
         }
         result
@@ -2728,15 +2710,15 @@ impl DataGrid {
         }
 
         // Reserve capacity for search results
-        if self.search.search_results.capacity() < expected_cells / 100 {
-            self.search.search_results.reserve(expected_cells / 100);
+        if self.search.capacity() < expected_cells / 100 {
+            self.search.reserve_capacity(expected_cells / 100);
         }
     }
 
     /// Clear all non-essential cached data to free memory
     pub fn clear_caches(&mut self) {
-        self.search.search_results.clear();
-        self.search.search_results.shrink_to_fit();
+        self.search.clear_search();
+        self.search.shrink_to_fit();
 
         self.dirty_cells.clear();
         self.dirty_cells.shrink_to_fit();
@@ -2749,7 +2731,7 @@ impl DataGrid {
     pub fn get_memory_usage(&self) -> usize {
         let cell_count = self.grid.row_count() * self.grid.col_count();
         let selected_cells_mem = self.selection.get_selection_count() * std::mem::size_of::<(usize, usize)>();
-        let search_results_mem = self.search.search_results.len() * std::mem::size_of::<(usize, usize)>();
+        let search_results_mem = self.search.memory_usage();
         let undo_stack_mem = self.undo_redo.undo_stack.capacity() * std::mem::size_of::<EditAction>();
         let redo_stack_mem = self.undo_redo.redo_stack.capacity() * std::mem::size_of::<EditAction>();
         let dirty_cells_mem = self.dirty_cells.len() * std::mem::size_of::<(usize, usize)>();
@@ -2765,7 +2747,7 @@ impl DataGrid {
     /// Compact memory by removing unused allocations
     pub fn compact_memory(&mut self) {
         // Shrink vectors to fit actual data
-        self.search.search_results.shrink_to_fit();
+        self.search.shrink_to_fit();
         self.undo_redo.undo_stack.shrink_to_fit();
         self.undo_redo.redo_stack.shrink_to_fit();
         self.fps_samples.shrink_to_fit();

@@ -296,35 +296,60 @@ impl SearchState {
 
         count
     }
-}
 
-/// Helper to ensure a cell is visible in the viewport
-pub fn ensure_cell_visible(row: usize, col: usize, grid: &Grid, viewport: &mut Viewport) {
-    let cell_x = grid.col_x_position(col);
-    let cell_y = grid.row_y_position(row);
-    let cell_width = grid.col_width(col);
-    let cell_height = grid.row_height(row);
+    /// Find modified cells and store them as search results
+    pub fn find_modified_cells(&mut self, grid: &Grid) -> usize {
+        self.search_results.clear();
+        self.current_search_index = None;
 
-    let mut scroll_x = viewport.scroll_x;
-    let mut scroll_y = viewport.scroll_y;
+        for row in 0..grid.row_count() {
+            for col in 0..grid.col_count() {
+                if let Some(cell) = grid.get_cell(row, col) {
+                    if cell.modified {
+                        self.search_results.push((row, col));
+                    }
+                }
+            }
+        }
 
-    // Check horizontal visibility
-    if cell_x < scroll_x {
-        scroll_x = cell_x;
-    } else if cell_x + cell_width > scroll_x + viewport.canvas_width {
-        scroll_x = cell_x + cell_width - viewport.canvas_width;
+        if !self.search_results.is_empty() {
+            self.current_search_index = Some(0);
+        }
+
+        self.search_results.len()
     }
 
-    // Check vertical visibility
-    if cell_y < scroll_y {
-        scroll_y = cell_y;
-    } else if cell_y + cell_height > scroll_y + viewport.canvas_height {
-        scroll_y = cell_y + cell_height - viewport.canvas_height;
+    /// Get the first search result if available
+    pub fn get_first_result(&self) -> Option<(usize, usize)> {
+        self.search_results.first().copied()
     }
 
-    // Update scroll if changed
-    if scroll_x != viewport.scroll_x || scroll_y != viewport.scroll_y {
-        viewport.set_scroll(scroll_x, scroll_y, grid);
-        viewport.update_visible_range(grid);
+    /// Get the current search result if available
+    pub fn get_current_result(&self) -> Option<(usize, usize)> {
+        if let Some(idx) = self.current_search_index {
+            self.search_results.get(idx).copied()
+        } else {
+            None
+        }
+    }
+
+    /// Reserve capacity for search results
+    pub fn reserve_capacity(&mut self, additional: usize) {
+        self.search_results.reserve(additional);
+    }
+
+    /// Get capacity of search results vector
+    pub fn capacity(&self) -> usize {
+        self.search_results.capacity()
+    }
+
+    /// Shrink search results vector to fit
+    pub fn shrink_to_fit(&mut self) {
+        self.search_results.shrink_to_fit();
+    }
+
+    /// Get memory usage of search results
+    pub fn memory_usage(&self) -> usize {
+        self.search_results.len() * std::mem::size_of::<(usize, usize)>()
     }
 }
