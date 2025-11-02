@@ -106,6 +106,7 @@ impl TextRenderer {
     }
 
     /// Update font configuration
+    #[allow(dead_code)]
     pub fn set_font(&mut self, config: FontConfig) {
         self.font_string = Self::build_font_string(&config);
         self.context.set_font(&self.font_string);
@@ -118,6 +119,7 @@ impl TextRenderer {
     }
 
     /// Render all visible text in the grid
+    #[allow(dead_code)]
     pub fn render(&self, grid: &Grid, viewport: &Viewport, selection: &SelectionState) {
         self.render_with_search(grid, viewport, selection, &[], None);
     }
@@ -193,6 +195,7 @@ impl TextRenderer {
     }
 
     /// Render a single cell's text
+    #[allow(dead_code)]
     fn render_cell(&self, grid: &Grid, viewport: &Viewport, row: usize, col: usize) {
         self.render_cell_with_search(grid, viewport, row, col, &[], None);
     }
@@ -415,6 +418,7 @@ impl TextRenderer {
     }
 
     /// Render a single cell's text with search highlighting
+    #[allow(dead_code)]
     fn render_cell_with_search(
         &self,
         grid: &Grid,
@@ -598,6 +602,7 @@ impl TextRenderer {
     }
 
     /// Render cell with selection highlight
+    #[allow(dead_code)]
     pub fn render_cell_selection(&self, grid: &Grid, viewport: &Viewport, row: usize, col: usize) {
         let grid_x = grid.col_x_position(col);
         let grid_y = grid.row_y_position(row);
@@ -632,21 +637,25 @@ impl TextRenderer {
     }
 
     /// Get font height
+    #[allow(dead_code)]
     pub fn font_height(&self) -> f32 {
         self.font_config.size * 1.2 // Line height factor
     }
 
     /// Set text color
+    #[allow(dead_code)]
     pub fn set_text_color(&mut self, color: String) {
         self.text_color = color;
     }
 
     /// Set header text color
+    #[allow(dead_code)]
     pub fn set_header_text_color(&mut self, color: String) {
         self.header_text_color = color;
     }
 
     /// Set selection colors
+    #[allow(dead_code)]
     pub fn set_selection_colors(&mut self, bg_color: String, text_color: String) {
         self.selected_bg_color = bg_color;
         self.selected_text_color = text_color;

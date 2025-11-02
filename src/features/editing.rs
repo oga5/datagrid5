@@ -61,6 +61,7 @@ impl EditingState {
     }
 
     /// Get the currently editing cell
+    #[allow(dead_code)]
     pub fn editing_cell(&self) -> Option<(usize, usize)> {
         self.editing_cell
     }
@@ -86,6 +87,7 @@ impl EditingState {
     }
 
     /// Handle double-click for editing
+    #[allow(dead_code)]
     pub fn handle_double_click(&mut self, event: MouseEvent, grid: &Grid, viewport: &Viewport) -> Option<Vec<usize>> {
         let x = event.offset_x() as f32;
         let y = event.offset_y() as f32;

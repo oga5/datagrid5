@@ -3,10 +3,12 @@ use crate::GridError;
 use std::collections::HashSet;
 
 /// Clipboard operations for copying and pasting cells
+#[allow(dead_code)]
 pub struct ClipboardOps;
 
 impl ClipboardOps {
     /// Copy selected cells to TSV (Tab-Separated Values) format
+    #[allow(dead_code)]
     pub fn copy_selected_cells(
         selected_cells: &HashSet<(usize, usize)>,
         grid: &Grid,
@@ -56,6 +58,7 @@ impl ClipboardOps {
     }
 
     /// Cut selected cells (copy and then clear)
+    #[allow(dead_code)]
     pub fn cut_selected_cells(
         selected_cells: &HashSet<(usize, usize)>,
         grid: &mut Grid,
@@ -73,6 +76,7 @@ impl ClipboardOps {
     }
 
     /// Paste cells from TSV (Tab-Separated Values) format
+    #[allow(dead_code)]
     pub fn paste_cells(
         tsv_text: String,
         selection_anchor: Option<(usize, usize)>,

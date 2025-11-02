@@ -127,6 +127,7 @@ impl Viewport {
     }
 
     /// Get visible column count
+    #[allow(dead_code)]
     pub fn visible_col_count(&self) -> usize {
         if self.last_visible_col >= self.first_visible_col {
             self.last_visible_col - self.first_visible_col + 1
@@ -175,6 +176,7 @@ impl Viewport {
     }
 
     /// Convert grid cell position to canvas coordinates
+    #[allow(dead_code)]
     pub fn cell_to_canvas(&self, row: usize, col: usize, grid: &Grid) -> (f32, f32) {
         let x = grid.col_x_position(col) - self.scroll_x;
         let y = grid.row_y_position(row) - self.scroll_y;
@@ -182,6 +184,7 @@ impl Viewport {
     }
 
     /// Check if cell is visible
+    #[allow(dead_code)]
     pub fn is_cell_visible(&self, row: usize, col: usize) -> bool {
         row >= self.first_visible_row
             && row <= self.last_visible_row

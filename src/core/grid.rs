@@ -21,6 +21,7 @@ impl ColumnGroup {
     }
 
     /// Get the span (number of columns) of this group
+    #[allow(dead_code)]
     pub fn span(&self) -> usize {
         if self.end_col >= self.start_col {
             self.end_col - self.start_col + 1
@@ -34,6 +35,7 @@ impl ColumnGroup {
 #[derive(Clone, Debug)]
 pub struct ColumnConfig {
     pub display_name: String,       // Display name shown in header
+    #[allow(dead_code)]
     pub internal_name: String,      // Internal unique identifier
     pub width: f32,                 // Column width in pixels
     pub data_type: DataType,        // Data type (Text, Number, Date, Boolean)
@@ -61,21 +63,25 @@ impl ColumnConfig {
         }
     }
 
+    #[allow(dead_code)]
     pub fn with_width(mut self, width: f32) -> Self {
         self.width = width;
         self
     }
 
+    #[allow(dead_code)]
     pub fn with_data_type(mut self, data_type: DataType) -> Self {
         self.data_type = data_type;
         self
     }
 
+    #[allow(dead_code)]
     pub fn with_editable(mut self, editable: bool) -> Self {
         self.editable = editable;
         self
     }
 
+    #[allow(dead_code)]
     pub fn with_validation(mut self, pattern: String, message: String) -> Self {
         self.validation_pattern = Some(pattern);
         self.validation_message = message;
@@ -290,6 +296,7 @@ impl Grid {
     }
 
     /// Resize grid
+    #[allow(dead_code)]
     pub fn resize(&mut self, rows: usize, cols: usize) {
         // Remove cells outside new bounds
         self.cells.retain(|&(r, c), _| r < rows && c < cols);
@@ -316,12 +323,14 @@ impl Grid {
     }
 
     /// Clear all cells
+    #[allow(dead_code)]
     pub fn clear(&mut self) {
         self.cells.clear();
         self.cell_borders.clear();
     }
 
     /// Fill grid with sample data (for testing)
+    #[allow(dead_code)]
     pub fn fill_sample_data(&mut self) {
         // Header row
         for col in 0..self.cols {
@@ -701,6 +710,7 @@ impl Grid {
     }
 
     /// Get multi-column sort state
+    #[allow(dead_code)]
     pub fn get_sort_columns(&self) -> &[(usize, bool)] {
         &self.sort_columns
     }
@@ -736,6 +746,7 @@ impl Grid {
     }
 
     /// Get frozen row bounds (y positions)
+    #[allow(dead_code)]
     pub fn frozen_row_bounds(&self) -> (f32, f32) {
         if self.frozen_rows == 0 {
             return (0.0, 0.0);
@@ -749,6 +760,7 @@ impl Grid {
     }
 
     /// Get frozen column bounds (x positions)
+    #[allow(dead_code)]
     pub fn frozen_col_bounds(&self) -> (f32, f32) {
         if self.frozen_cols == 0 {
             return (0.0, 0.0);
@@ -846,6 +858,7 @@ impl Grid {
     }
 
     /// Get column index by internal name
+    #[allow(dead_code)]
     pub fn get_column_by_name(&self, name: &str) -> Option<usize> {
         self.column_configs
             .iter()
@@ -946,6 +959,7 @@ impl Grid {
     }
 
     /// Get mutable borders for a specific cell
+    #[allow(dead_code)]
     pub fn get_cell_borders_mut(&mut self, row: usize, col: usize) -> Option<&mut CellBorders> {
         self.cell_borders.get_mut(&(row, col))
     }

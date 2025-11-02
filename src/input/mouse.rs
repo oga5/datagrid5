@@ -35,6 +35,7 @@ impl MouseHandler {
         self.is_selecting = false;
     }
 
+    #[allow(dead_code)]
     pub fn mouse_move(&mut self, x: f32, y: f32) -> Option<(f32, f32)> {
         if self.is_dragging || self.is_selecting {
             let dx = x - self.last_x;

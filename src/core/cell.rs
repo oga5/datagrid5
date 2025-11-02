@@ -62,6 +62,7 @@ impl fmt::Display for CellValue {
 
 /// Cell border configuration for individual borders
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub struct CellBorder {
     pub color: u32,      // RGBA color as u32
     pub width: f32,      // Border width in pixels
@@ -101,10 +102,12 @@ impl Cell {
         }
     }
 
+    #[allow(dead_code)]
     pub fn with_text(text: impl Into<String>) -> Self {
         Self::new(CellValue::Text(text.into()))
     }
 
+    #[allow(dead_code)]
     pub fn with_number(num: f64) -> Self {
         Self::new(CellValue::Number(num))
     }

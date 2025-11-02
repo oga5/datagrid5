@@ -223,6 +223,7 @@ impl UndoRedoState {
     }
 
     /// Record an action for undo
+    #[allow(dead_code)]
     pub fn record_action(&mut self, action: EditAction) {
         self.undo_stack.push(action);
         // Clear redo stack when new action is recorded
@@ -260,6 +261,7 @@ impl UndoRedoState {
     }
 
     /// Get cell style for undo tracking
+    #[allow(dead_code)]
     pub fn get_cell_style(grid: &Grid, row: usize, col: usize) -> CellStyle {
         if let Some(cell) = grid.get_cell(row, col) {
             CellStyle {

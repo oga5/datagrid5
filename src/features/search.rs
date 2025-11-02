@@ -1,4 +1,4 @@
-use crate::core::{cell::CellValue, Grid, Viewport};
+use crate::core::{cell::CellValue, Grid};
 use crate::GridError;
 use std::collections::HashSet;
 
@@ -29,6 +29,7 @@ impl SearchState {
     }
 
     /// Search for text (case-insensitive, substring matching)
+    #[allow(dead_code)]
     pub fn search_text(&mut self, query: String, grid: &Grid) -> usize {
         self.search_text_with_options(query, false, false, grid)
     }
