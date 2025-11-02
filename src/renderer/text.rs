@@ -31,6 +31,27 @@ impl Default for FontConfig {
     }
 }
 
+/// Cell rendering position information
+struct CellPosition {
+    canvas_x: f32,
+    canvas_y: f32,
+    width: f32,
+    height: f32,
+}
+
+/// Cell rendering context with calculated positions and clipping info
+struct CellRenderContext {
+    pos: CellPosition,
+    bg_x: f32,
+    bg_y: f32,
+    bg_width: f32,
+    bg_height: f32,
+    clip_x: f32,
+    clip_y: f32,
+    clip_width: f32,
+    clip_height: f32,
+}
+
 /// Text renderer using Canvas 2D API
 pub struct TextRenderer {
     context: CanvasRenderingContext2d,
@@ -176,6 +197,176 @@ impl TextRenderer {
         self.render_cell_with_search(grid, viewport, row, col, &[], None);
     }
 
+    /// Calculate cell position on canvas
+    fn calculate_cell_position(
+        &self,
+        grid: &Grid,
+        viewport: &Viewport,
+        row: usize,
+        col: usize,
+        is_frozen_row: bool,
+        is_frozen_col: bool,
+    ) -> CellPosition {
+        let grid_x = grid.col_x_position(col);
+        let grid_y = grid.row_y_position(row);
+
+        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
+        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
+
+        let scroll_x = if is_frozen_col { 0.0 } else { viewport.scroll_x };
+        let scroll_y = if is_frozen_row { 0.0 } else { viewport.scroll_y };
+
+        let canvas_x = grid_x - scroll_x + header_offset_x;
+        let canvas_y = grid_y - scroll_y + header_offset_y;
+
+        CellPosition {
+            canvas_x,
+            canvas_y,
+            width: grid.col_width(col),
+            height: grid.row_height(row),
+        }
+    }
+
+    /// Calculate rendering context with clipping regions
+    fn calculate_render_context(
+        &self,
+        grid: &Grid,
+        viewport: &Viewport,
+        pos: CellPosition,
+        is_frozen_row: bool,
+        is_frozen_col: bool,
+    ) -> CellRenderContext {
+        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
+        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
+
+        // Background clipping
+        let bg_x = pos.canvas_x.max(header_offset_x);
+        let bg_width = if pos.canvas_x < header_offset_x {
+            (pos.width - (header_offset_x - pos.canvas_x) - 1.0).max(0.0)
+        } else {
+            (pos.width - 1.0).max(0.0)
+        };
+
+        let bg_y = pos.canvas_y.max(header_offset_y);
+        let bg_height = if pos.canvas_y < header_offset_y {
+            (pos.height - (header_offset_y - pos.canvas_y) - 1.0).max(0.0)
+        } else {
+            (pos.height - 1.0).max(0.0)
+        };
+
+        // Text clipping
+        let clip_x = if !is_frozen_col {
+            pos.canvas_x.max(header_offset_x)
+        } else {
+            pos.canvas_x
+        };
+
+        let clip_y = if !is_frozen_row {
+            pos.canvas_y.max(header_offset_y)
+        } else {
+            pos.canvas_y
+        };
+
+        let clip_right = (pos.canvas_x + pos.width).min(viewport.canvas_width);
+        let clip_bottom = (pos.canvas_y + pos.height).min(viewport.canvas_height);
+        let clip_width = clip_right - clip_x;
+        let clip_height = clip_bottom - clip_y;
+
+        CellRenderContext {
+            pos,
+            bg_x,
+            bg_y,
+            bg_width,
+            bg_height,
+            clip_x,
+            clip_y,
+            clip_width,
+            clip_height,
+        }
+    }
+
+    /// Render cell background with appropriate color
+    fn render_cell_background(
+        &self,
+        grid: &Grid,
+        ctx: &CellRenderContext,
+        row: usize,
+        col: usize,
+        is_selected: bool,
+        is_current_match: bool,
+        is_search_match: bool,
+    ) {
+        let (bg_x, bg_y, bg_width, bg_height) = (ctx.bg_x, ctx.bg_y, ctx.bg_width, ctx.bg_height);
+
+        if is_selected {
+            self.context.set_fill_style_str(&self.selected_bg_color);
+            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+        } else if is_current_match {
+            self.context.set_fill_style_str("rgba(255, 165, 0, 0.6)");
+            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+        } else if is_search_match {
+            self.context.set_fill_style_str("rgba(255, 255, 0, 0.3)");
+            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+        } else if let Some(cell) = grid.get_cell(row, col) {
+            if let Some(bg_color) = cell.bg_color {
+                let bg_str = u32_to_rgba_string(bg_color);
+                self.context.set_fill_style_str(&bg_str);
+                self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+            } else {
+                self.context.set_fill_style_str("#FFFFFF");
+                self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+            }
+        } else {
+            self.context.set_fill_style_str("#FFFFFF");
+            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+        }
+    }
+
+    /// Apply font style for cell
+    fn apply_cell_font_style(&self, grid: &Grid, row: usize, col: usize, is_selected: bool) {
+        if let Some(cell) = grid.get_cell(row, col) {
+            // Set text color
+            let text_color = if let Some(fg_color) = cell.fg_color {
+                u32_to_rgba_string(fg_color)
+            } else if is_selected {
+                self.selected_text_color.clone()
+            } else if row == 0 {
+                self.header_text_color.clone()
+            } else {
+                self.text_color.clone()
+            };
+            self.context.set_fill_style_str(&text_color);
+
+            // Set font style
+            let font_weight = if cell.font_bold { "700" } else { "400" };
+            let font_style = if cell.font_italic { "italic" } else { "normal" };
+            let font_string = format!("{} {} {}px {}", font_style, font_weight, self.font_config.size, self.font_config.family);
+            self.context.set_font(&font_string);
+        } else {
+            self.context.set_fill_style_str(&self.text_color);
+            self.context.set_font(&self.font_string);
+        }
+    }
+
+    /// Render cell text with clipping
+    fn render_cell_text_clipped(&self, text: &str, ctx: &CellRenderContext) {
+        if ctx.clip_width <= 0.0 || ctx.clip_height <= 0.0 {
+            return;
+        }
+
+        let padding = 5.0;
+        let text_x = ctx.pos.canvas_x + padding;
+        let text_y = ctx.pos.canvas_y + ctx.pos.height / 2.0 + self.font_config.size / 3.0;
+
+        self.context.save();
+        self.context.begin_path();
+        self.context.rect(ctx.clip_x as f64, ctx.clip_y as f64, ctx.clip_width as f64, ctx.clip_height as f64);
+        self.context.clip();
+        let _ = self.context.fill_text(text, text_x as f64, text_y as f64);
+        self.context.restore();
+        self.context.set_font(&self.font_string);
+    }
+
     /// Render cell with frozen row/column support
     fn render_cell_with_search_frozen(
         &self,
@@ -189,176 +380,38 @@ impl TextRenderer {
         is_frozen_row: bool,
         is_frozen_col: bool,
     ) {
+        // Early return for empty cells
         let text = grid.get_value_string(row, col);
         if text.is_empty() {
             return;
         }
 
-        // Calculate cell position on canvas
-        let grid_x = grid.col_x_position(col);
-        let grid_y = grid.row_y_position(row);
+        // Calculate position
+        let pos = self.calculate_cell_position(grid, viewport, row, col, is_frozen_row, is_frozen_col);
 
-        // Apply header offset if headers are shown
-        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
-        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
-
-        // For frozen rows/cols, don't apply scroll offset
-        let scroll_x = if is_frozen_col { 0.0 } else { viewport.scroll_x };
-        let scroll_y = if is_frozen_row { 0.0 } else { viewport.scroll_y };
-
-        let canvas_x = grid_x - scroll_x + header_offset_x;
-        let canvas_y = grid_y - scroll_y + header_offset_y;
-
-        let width = grid.col_width(col);
-        let height = grid.row_height(row);
-
-        // Check if cell is visible
-        if canvas_x + width < 0.0 || canvas_x > viewport.canvas_width
-            || canvas_y + height < 0.0 || canvas_y > viewport.canvas_height
+        // Check visibility
+        if pos.canvas_x + pos.width < 0.0 || pos.canvas_x > viewport.canvas_width
+            || pos.canvas_y + pos.height < 0.0 || pos.canvas_y > viewport.canvas_height
         {
             return;
         }
 
-        // Get cell data
-        let cell = grid.get_cell(row, col);
+        // Calculate render context
+        let ctx = self.calculate_render_context(grid, viewport, pos, is_frozen_row, is_frozen_col);
+
+        // Determine cell state
         let is_selected = selection.is_selected(row, col);
-
-        // Check if this cell is a search result
         let is_search_match = search_results.contains(&(row, col));
-        let is_current_match = if let Some(idx) = current_search_index {
-            idx < search_results.len() && search_results[idx] == (row, col)
-        } else {
-            false
-        };
+        let is_current_match = current_search_index
+            .map(|idx| idx < search_results.len() && search_results[idx] == (row, col))
+            .unwrap_or(false);
 
-        // Draw cell background
-        // Clip background to avoid drawing over row headers (horizontal)
-        let bg_x = if canvas_x < header_offset_x {
-            header_offset_x
-        } else {
-            canvas_x
-        };
-        let bg_width = if canvas_x < header_offset_x {
-            (width - (header_offset_x - canvas_x) - 1.0).max(0.0)
-        } else {
-            (width - 1.0).max(0.0)
-        };
+        // Render background
+        self.render_cell_background(grid, &ctx, row, col, is_selected, is_current_match, is_search_match);
 
-        // Clip background to avoid drawing over column headers (vertical)
-        let bg_y = if canvas_y < header_offset_y {
-            header_offset_y
-        } else {
-            canvas_y
-        };
-        let bg_height = if canvas_y < header_offset_y {
-            (height - (header_offset_y - canvas_y) - 1.0).max(0.0)
-        } else {
-            (height - 1.0).max(0.0)
-        };
-
-        // Priority order: selected > current_match > search_match > cell.bg_color > default white
-        if is_selected {
-            self.context.set_fill_style_str(&self.selected_bg_color);
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
-        } else if is_current_match {
-            self.context.set_fill_style_str("rgba(255, 165, 0, 0.6)");
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
-        } else if is_search_match {
-            self.context.set_fill_style_str("rgba(255, 255, 0, 0.3)");
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
-        } else if let Some(cell) = cell {
-            if let Some(bg_color) = cell.bg_color {
-                let bg_str = u32_to_rgba_string(bg_color);
-                self.context.set_fill_style_str(&bg_str);
-                self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
-            } else {
-                // Draw default white background for consistent grid line appearance
-                self.context.set_fill_style_str("#FFFFFF");
-                self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
-            }
-        } else {
-            // Draw default white background for empty cells
-            self.context.set_fill_style_str("#FFFFFF");
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
-        }
-
-        // Set text color
-        let text_color = if let Some(cell) = cell {
-            if let Some(fg_color) = cell.fg_color {
-                u32_to_rgba_string(fg_color)
-            } else if is_selected {
-                self.selected_text_color.clone()
-            } else if row == 0 {
-                self.header_text_color.clone()
-            } else {
-                self.text_color.clone()
-            }
-        } else {
-            self.text_color.clone()
-        };
-        self.context.set_fill_style_str(&text_color);
-
-        // Set font style
-        if let Some(cell) = cell {
-            let mut font_weight = "400".to_string();
-            let mut font_style = "normal".to_string();
-
-            if cell.font_bold {
-                font_weight = "700".to_string();
-            }
-            if cell.font_italic {
-                font_style = "italic".to_string();
-            }
-
-            let font_string = format!("{} {} {}px {}", font_style, font_weight, self.font_config.size, self.font_config.family);
-            self.context.set_font(&font_string);
-        } else {
-            self.context.set_font(&self.font_string);
-        }
-
-        // Draw text with padding and clipping
-        let padding = 5.0;
-        let text_x = canvas_x + padding;
-        let text_y = canvas_y + height / 2.0 + self.font_config.size / 3.0;
-
-        // Save canvas state and set up clipping region
-        self.context.save();
-        self.context.begin_path();
-
-        // Calculate clipping region, avoiding header areas
-        // For non-frozen columns, ensure text doesn't render over the row header area
-        let clip_x = if !is_frozen_col {
-            canvas_x.max(header_offset_x)
-        } else {
-            canvas_x
-        };
-
-        // For non-frozen rows, ensure text doesn't render over the column header area
-        let clip_y = if !is_frozen_row {
-            canvas_y.max(header_offset_y)
-        } else {
-            canvas_y
-        };
-
-        let clip_right = (canvas_x + width).min(viewport.canvas_width);
-        let clip_bottom = (canvas_y + height).min(viewport.canvas_height);
-        let clip_width = clip_right - clip_x;
-        let clip_height = clip_bottom - clip_y;
-
-        // Only draw if there's visible area
-        if clip_width > 0.0 && clip_height > 0.0 {
-            self.context.rect(clip_x as f64, clip_y as f64, clip_width as f64, clip_height as f64);
-            self.context.clip();
-
-            // Draw text within clipping region
-            let _ = self.context.fill_text(&text, text_x as f64, text_y as f64);
-        }
-
-        // Restore canvas state (removes clipping)
-        self.context.restore();
-
-        // Reset font
-        self.context.set_font(&self.font_string);
+        // Apply font style and render text
+        self.apply_cell_font_style(grid, row, col, is_selected);
+        self.render_cell_text_clipped(&text, &ctx);
     }
 
     /// Render a single cell's text with search highlighting
