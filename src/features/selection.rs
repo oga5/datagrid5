@@ -139,4 +139,63 @@ impl SelectionState {
 
         self.selection_anchor = Some((0, col));
     }
+
+    /// Check if selection is empty
+    pub fn is_empty(&self) -> bool {
+        self.selected_cells.is_empty()
+    }
+
+    /// Get selection anchor
+    pub fn get_selection_anchor(&self) -> Option<(usize, usize)> {
+        self.selection_anchor
+    }
+
+    /// Set selection anchor
+    pub fn set_selection_anchor(&mut self, anchor: Option<(usize, usize)>) {
+        self.selection_anchor = anchor;
+    }
+
+    /// Get selected cells as a vector (sorted by row, then col)
+    pub fn get_cells_sorted(&self) -> Vec<(usize, usize)> {
+        let mut cells: Vec<(usize, usize)> = self.selected_cells.iter().copied().collect();
+        cells.sort_by(|a, b| {
+            if a.0 == b.0 {
+                a.1.cmp(&b.1)
+            } else {
+                a.0.cmp(&b.0)
+            }
+        });
+        cells
+    }
+
+    /// Get selected cells as a vector (unsorted)
+    pub fn get_cells(&self) -> Vec<(usize, usize)> {
+        self.selected_cells.iter().copied().collect()
+    }
+
+    /// Reserve capacity for selected cells
+    pub fn reserve(&mut self, additional: usize) {
+        self.selected_cells.reserve(additional);
+    }
+
+    /// Shrink to fit selected cells
+    pub fn shrink_to_fit(&mut self) {
+        self.selected_cells.shrink_to_fit();
+    }
+
+    /// Get capacity of selected_cells HashSet
+    pub fn capacity(&self) -> usize {
+        self.selected_cells.capacity()
+    }
+
+    /// Get selected row indices (unique, sorted)
+    pub fn get_selected_row_indices(&self) -> Vec<usize> {
+        let mut rows: Vec<usize> = self.selected_cells
+            .iter()
+            .map(|(row, _)| *row)
+            .collect();
+        rows.sort_unstable();
+        rows.dedup();
+        rows
+    }
 }

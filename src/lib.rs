@@ -357,7 +357,7 @@ impl DataGrid {
             }
 
             self.mouse_handler.select_cell(row, col);
-            log::debug!("Selected {} cells", self.selection.selected_cells.len());
+            log::debug!("Selected {} cells", self.selection.get_selection_count());
         } else {
             // Clicked outside grid, clear selection
             if !ctrl {
@@ -411,12 +411,12 @@ impl DataGrid {
                 // Normal click: Single selection and start drag selection
                 log::debug!("Calling select_single_cell({}, {})", row, col);
                 self.select_single_cell(row, col);
-                log::debug!("After select_single_cell, selected_cells.len={}", self.selection.selected_cells.len());
+                log::debug!("After select_single_cell, selected_cells.len={}", self.selection.get_selection_count());
                 self.mouse_handler.start_selection(x, y);
             }
 
             self.mouse_handler.select_cell(row, col);
-            log::debug!("Selected {} cells", self.selection.selected_cells.len());
+            log::debug!("Selected {} cells", self.selection.get_selection_count());
         } else {
             log::debug!("Clicked outside grid area");
             // Clicked outside grid, clear selection
@@ -459,7 +459,7 @@ impl DataGrid {
             self.select_single_cell(row, col);
             self.mouse_handler.start_selection(x, y);
             self.mouse_handler.select_cell(row, col);
-            log::debug!("Selected {} cells", self.selection.selected_cells.len());
+            log::debug!("Selected {} cells", self.selection.get_selection_count());
         } else {
             log::debug!("No cell found at coordinates");
             // Clicked outside grid, clear selection
@@ -967,12 +967,12 @@ impl DataGrid {
                 }
                 NavigationCommand::Delete => {
                     // Clear cell content for all selected cells
-                    if !self.selection.selected_cells.is_empty() {
+                    if !self.selection.is_empty() {
                         // Collect old values for undo
                         let mut cells_to_clear = Vec::new();
-                        for (row, col) in self.selection.selected_cells.iter() {
-                            let old_value = self.grid.get_value(*row, *col);
-                            cells_to_clear.push((*row, *col, old_value));
+                        for (row, col) in self.selection.get_cells() {
+                            let old_value = self.grid.get_value(row, col);
+                            cells_to_clear.push((row, col, old_value));
                         }
 
                         // Clear all cells
@@ -985,7 +985,7 @@ impl DataGrid {
                         self.undo_redo.undo_stack.push(action);
                         self.undo_redo.redo_stack.clear();
 
-                        log::debug!("Cleared {} cell(s)", self.selection.selected_cells.len());
+                        log::debug!("Cleared {} cell(s)", self.selection.get_selection_count());
                         return true; // Force render
                     } else if let Some((row, col)) = current {
                         // Single cell clear
@@ -1184,10 +1184,10 @@ impl DataGrid {
             if let Some((new_row, new_col)) = new_selection {
                 if shift {
                     // Shift is pressed: extend selection (range selection)
-                    if self.selection.selection_anchor.is_none() {
+                    if self.selection.get_selection_anchor().is_none() {
                         // No anchor yet, set current cell as anchor
                         if let Some((row, col)) = current {
-                            self.selection.selection_anchor = Some((row, col));
+                            self.selection.set_selection_anchor(Some((row, col)));
                         }
                     }
                     // Extend selection to new cell
@@ -1310,10 +1310,10 @@ impl DataGrid {
             if let Some((new_row, new_col)) = new_selection {
                 if shift {
                     // Shift is pressed: extend selection (range selection)
-                    if self.selection.selection_anchor.is_none() {
+                    if self.selection.get_selection_anchor().is_none() {
                         // No anchor yet, set current cell as anchor
                         if let Some((row, col)) = current {
-                            self.selection.selection_anchor = Some((row, col));
+                            self.selection.set_selection_anchor(Some((row, col)));
                         }
                     }
                     // Extend selection to new cell
@@ -1520,25 +1520,20 @@ impl DataGrid {
     /// Get selected cells as a JSON array of [row, col] pairs
     /// Returns: "[[row1, col1], [row2, col2], ...]"
     pub fn get_selected_cells(&self) -> String {
-        let cells: Vec<Vec<usize>> = self.selection.selected_cells
-            .iter()
-            .map(|(row, col)| vec![*row, *col])
-            .collect();
-        serde_json::to_string(&cells).unwrap_or_else(|_| "[]".to_string())
+        self.selection.get_selected_cells()
     }
 
     /// Get the currently selected cell (first cell in selection)
     /// Returns: "[row, col]" or null if no selection
     pub fn get_selected_cell(&self) -> Option<String> {
-        self.selection.selected_cells
-            .iter()
-            .next()
+        self.selection.get_cells()
+            .first()
             .map(|(row, col)| format!("[{},{}]", row, col))
     }
 
     /// Get selection count
     pub fn get_selection_count(&self) -> usize {
-        self.selection.selected_cells.len()
+        self.selection.get_selection_count()
     }
 
     /// Select a single cell and make it the active cell
@@ -1568,19 +1563,12 @@ impl DataGrid {
     /// Copy selected cells to TSV (Tab-Separated Values) format
     /// Returns a string with cells separated by tabs and rows separated by newlines
     pub fn copy_selected_cells(&self) -> String {
-        if self.selection.selected_cells.is_empty() {
+        if self.selection.is_empty() {
             return String::new();
         }
 
-        // Sort selected cells by row, then by column
-        let mut cells: Vec<(usize, usize)> = self.selection.selected_cells.iter().copied().collect();
-        cells.sort_by(|a, b| {
-            if a.0 == b.0 {
-                a.1.cmp(&b.1)
-            } else {
-                a.0.cmp(&b.0)
-            }
-        });
+        // Get sorted selected cells
+        let cells = self.selection.get_cells_sorted();
 
         // Find the bounding box
         let min_row = cells.iter().map(|(r, _)| r).min().unwrap();
@@ -1592,7 +1580,7 @@ impl DataGrid {
         let mut result = String::new();
         for row in *min_row..=*max_row {
             for col in *min_col..=*max_col {
-                if self.selection.selected_cells.contains(&(row, col)) {
+                if self.selection.is_selected(row, col) {
                     let value = self.grid.get_value_string(row, col);
                     result.push_str(&value);
                 } else {
@@ -1618,7 +1606,7 @@ impl DataGrid {
         let clipboard_text = self.copy_selected_cells();
 
         // Then clear all selected cells
-        let cells_to_clear: Vec<(usize, usize)> = self.selection.selected_cells.iter().copied().collect();
+        let cells_to_clear = self.selection.get_cells();
         for (row, col) in cells_to_clear {
             self.grid.set_value(row, col, CellValue::Empty);
         }
@@ -1634,17 +1622,10 @@ impl DataGrid {
         }
 
         // Determine starting position (focus cell or first selected cell)
-        let (start_row, start_col) = if let Some(anchor) = self.selection.selection_anchor {
+        let (start_row, start_col) = if let Some(anchor) = self.selection.get_selection_anchor() {
             anchor
-        } else if !self.selection.selected_cells.is_empty() {
-            let mut cells: Vec<(usize, usize)> = self.selection.selected_cells.iter().copied().collect();
-            cells.sort_by(|a, b| {
-                if a.0 == b.0 {
-                    a.1.cmp(&b.1)
-                } else {
-                    a.0.cmp(&b.0)
-                }
-            });
+        } else if !self.selection.is_empty() {
+            let cells = self.selection.get_cells_sorted();
             cells[0]
         } else {
             return Err(GridError::PasteFailed {
@@ -2076,15 +2057,7 @@ impl DataGrid {
     /// Get unique row indices from selected cells
     /// Returns JSON array of row indices, e.g., "[0, 2, 5]"
     pub fn get_selected_row_indices(&self) -> String {
-        let mut rows: Vec<usize> = self.selection.selected_cells
-            .iter()
-            .map(|(row, _)| *row)
-            .collect();
-
-        // Remove duplicates and sort
-        rows.sort_unstable();
-        rows.dedup();
-
+        let rows = self.selection.get_selected_row_indices();
         serde_json::to_string(&rows).unwrap_or_else(|_| "[]".to_string())
     }
 
@@ -2750,8 +2723,8 @@ impl DataGrid {
         }
 
         // Reserve capacity for selected cells
-        if self.selection.selected_cells.capacity() < expected_cells / 10 {
-            self.selection.selected_cells.reserve(expected_cells / 10);
+        if self.selection.capacity() < expected_cells / 10 {
+            self.selection.reserve(expected_cells / 10);
         }
 
         // Reserve capacity for search results
@@ -2775,7 +2748,7 @@ impl DataGrid {
     /// Get estimated memory usage in bytes (approximate)
     pub fn get_memory_usage(&self) -> usize {
         let cell_count = self.grid.row_count() * self.grid.col_count();
-        let selected_cells_mem = self.selection.selected_cells.len() * std::mem::size_of::<(usize, usize)>();
+        let selected_cells_mem = self.selection.get_selection_count() * std::mem::size_of::<(usize, usize)>();
         let search_results_mem = self.search.search_results.len() * std::mem::size_of::<(usize, usize)>();
         let undo_stack_mem = self.undo_redo.undo_stack.capacity() * std::mem::size_of::<EditAction>();
         let redo_stack_mem = self.undo_redo.redo_stack.capacity() * std::mem::size_of::<EditAction>();
@@ -2801,8 +2774,8 @@ impl DataGrid {
         if self.dirty_cells.capacity() > self.dirty_cells.len() * 2 {
             self.dirty_cells.shrink_to_fit();
         }
-        if self.selection.selected_cells.capacity() > self.selection.selected_cells.len() * 2 {
-            self.selection.selected_cells.shrink_to_fit();
+        if self.selection.capacity() > self.selection.get_selection_count() * 2 {
+            self.selection.shrink_to_fit();
         }
     }
 
