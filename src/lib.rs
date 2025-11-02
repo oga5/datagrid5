@@ -66,11 +66,15 @@ impl DataGrid {
         // Get container div
         let container = document
             .get_element_by_id(container_id)
-            .ok_or_else(|| JsValue::from_str(&format!("Container '{}' not found", container_id)))?;
+            .ok_or_else(|| GridError::ElementNotFound {
+                element_id: container_id.to_string()
+            })?;
 
         // Parse options
         let options: serde_json::Value = serde_json::from_str(options_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid JSON options: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON options: {}", e)
+            })?;
 
         let rows = options["rows"].as_u64().unwrap_or(100) as usize;
         let cols = options["cols"].as_u64().unwrap_or(26) as usize;
@@ -567,7 +571,10 @@ impl DataGrid {
             }
             "delete_row" => {
                 if self.grid.row_count() <= 1 {
-                    return Err(JsValue::from_str("Cannot delete the last row"));
+                    return Err(GridError::InvalidOperation {
+                        operation: "delete_row".to_string(),
+                        reason: "Cannot delete the last row".to_string()
+                    }.into());
                 }
                 self.delete_row(row);
                 Ok(format!("Deleted row {}", row))
@@ -590,19 +597,28 @@ impl DataGrid {
             }
             "move_row_up" => {
                 if row == 0 {
-                    return Err(JsValue::from_str("Cannot move first row up"));
+                    return Err(GridError::InvalidOperation {
+                        operation: "move_row_up".to_string(),
+                        reason: "Cannot move first row up".to_string()
+                    }.into());
                 }
                 self.swap_rows(row, row - 1);
                 Ok(format!("Moved row {} up", row))
             }
             "move_row_down" => {
                 if row >= self.grid.row_count() - 1 {
-                    return Err(JsValue::from_str("Cannot move last row down"));
+                    return Err(GridError::InvalidOperation {
+                        operation: "move_row_down".to_string(),
+                        reason: "Cannot move last row down".to_string()
+                    }.into());
                 }
                 self.swap_rows(row, row + 1);
                 Ok(format!("Moved row {} down", row))
             }
-            _ => Err(JsValue::from_str(&format!("Unknown operation: {}", operation)))
+            _ => Err(GridError::InvalidOperation {
+                operation: operation.to_string(),
+                reason: "Unknown operation".to_string()
+            }.into())
         }
     }
 
@@ -774,7 +790,9 @@ impl DataGrid {
     /// Example: "[[0, 0, 1, \"text\"], [1, 1, 2, \"123\"]]"
     pub fn set_cells_batch(&mut self, cells_data_json: &str) -> Result<(), JsValue> {
         let cells_data: Vec<Vec<String>> = serde_json::from_str(cells_data_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid cells_data JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid cells_data JSON: {}", e)
+            })?;
 
         for cell_data in cells_data {
             if cell_data.len() < 4 {
@@ -812,7 +830,9 @@ impl DataGrid {
         log::debug!("load_data_json called with {} bytes", data_json.len());
 
         let data: Vec<serde_json::Value> = serde_json::from_str(data_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid JSON data: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON data: {}", e)
+            })?;
 
         log::debug!("Parsed {} cell data entries", data.len());
 
@@ -2013,7 +2033,9 @@ impl DataGrid {
     pub fn delete_rows(&mut self, indices_json: String) -> Result<(), JsValue> {
         // Parse indices
         let indices: Vec<usize> = serde_json::from_str(&indices_json)
-            .map_err(|e| JsValue::from_str(&format!("Failed to parse indices: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Failed to parse indices: {}", e)
+            })?;
 
         if indices.is_empty() {
             return Ok(());
@@ -2838,7 +2860,9 @@ impl DataGrid {
     /// Accepts JSON array: [{"row":0,"col":0,"value":"text","type":"text"}, ...]
     pub fn import_worker_result(&mut self, result_json: &str) -> Result<usize, JsValue> {
         let data: Vec<serde_json::Value> = serde_json::from_str(result_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON: {}", e)
+            })?;
 
         let mut updated_count = 0;
 
@@ -2893,9 +2917,13 @@ impl DataGrid {
     /// ascending_json: JSON array of booleans, e.g. "[true, false]"
     pub fn prepare_sort_data(&self, sort_columns_json: &str, ascending_json: &str) -> Result<String, JsValue> {
         let sort_columns: Vec<usize> = serde_json::from_str(sort_columns_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid sort_columns JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid sort_columns JSON: {}", e)
+            })?;
         let ascending: Vec<bool> = serde_json::from_str(ascending_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid ascending JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid ascending JSON: {}", e)
+            })?;
 
         Ok(format!(
             r#"{{"data":{},"sort_columns":{},"ascending":{}}}"#,
@@ -2909,14 +2937,19 @@ impl DataGrid {
     /// Takes array of row indices representing the new order
     pub fn apply_sorted_indices(&mut self, indices_json: &str) -> Result<(), JsValue> {
         let indices: Vec<usize> = serde_json::from_str(indices_json)
-            .map_err(|e| JsValue::from_str(&format!("Invalid indices JSON: {}", e)))?;
+            .map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid indices JSON: {}", e)
+            })?;
 
         if indices.len() != self.grid.row_count() {
-            return Err(JsValue::from_str(&format!(
-                "Indices length {} does not match row count {}",
-                indices.len(),
-                self.grid.row_count()
-            )));
+            return Err(GridError::InvalidOperation {
+                operation: "apply_sorted_indices".to_string(),
+                reason: format!(
+                    "Indices length {} does not match row count {}",
+                    indices.len(),
+                    self.grid.row_count()
+                )
+            }.into());
         }
 
         // Create a copy of all rows

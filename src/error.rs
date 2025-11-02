@@ -25,6 +25,12 @@ pub enum GridError {
     /// Shader compilation failed
     ShaderError { error: String },
 
+    /// DOM element not found
+    ElementNotFound { element_id: String },
+
+    /// Invalid operation attempted
+    InvalidOperation { operation: String, reason: String },
+
     /// Generic operation error
     OperationError { message: String },
 }
@@ -52,6 +58,12 @@ impl fmt::Display for GridError {
             }
             GridError::ShaderError { error } => {
                 write!(f, "Shader error: {}", error)
+            }
+            GridError::ElementNotFound { element_id } => {
+                write!(f, "Element '{}' not found", element_id)
+            }
+            GridError::InvalidOperation { operation, reason } => {
+                write!(f, "Invalid operation '{}': {}", operation, reason)
             }
             GridError::OperationError { message } => {
                 write!(f, "{}", message)
