@@ -1,0 +1,7 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "datagrid5-playground",
+  "compatibility_date": "2026-12-29",
+  "workers_dev": true,
+  "assets": { "directory": ".", "not_found_handling": "404-page" }
+}

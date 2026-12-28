@@ -632,9 +632,9 @@ const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
 
 ### Playground
 
-`demo/index.html` を直接開くか、`demo/` の4ファイルを同じディレクトリに置いて静的配信できます。初期データは架空の企業の売上100列×10,000行です。DataGrid5 の Rust コアでデータを管理し、表示範囲だけを HTML で描画します。列見出しでソート、セルのダブルクリックで編集できます。売上推移は参照専用です。変更は再読み込みで消えます。
+`demo/index.html` を直接開くか、`demo/` をCloudflare Workersへデプロイして利用できます。静的ファイルとして配信する場合は `demo/` の4ファイルを同じディレクトリに置いてください。初期データは架空の企業の売上100列×10,000行です。DataGrid5 の Rust コアでデータを管理し、表示範囲だけを HTML で描画します。列見出しでソート、セルのダブルクリックで編集できます。売上推移は参照専用です。変更は再読み込みで消えます。
 
-Rust 側を変更した場合は、wasm32-unknown-unknown ターゲットと wasm-bindgen クレートと同じバージョンの wasm-bindgen-cli を用意し、`./build_playground.sh` で `demo/engine.js` を再生成してください。
+Cloudflareへ公開するにはWranglerでログインしてから `cd demo && wrangler deploy` を実行します。Wranglerの設定とREADMEは公開対象から除外されます。Rust 側を変更した場合は、`./build_playground.sh` で `demo/engine.js` を再生成してください。
 
 **🚀 [ライブデモサイト](https://oga5.github.io/datagrid5/)**
 
