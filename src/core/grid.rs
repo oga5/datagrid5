@@ -392,6 +392,11 @@ impl Grid {
         result
     }
 
+    #[cfg(feature = "playground")]
+    pub fn reserve_cells(&mut self, count: usize) {
+        self.cells.reserve(count);
+    }
+
     pub fn row_id(&self, index: usize) -> Option<usize> {
         self.order.get(index).copied()
     }

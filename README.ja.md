@@ -8,6 +8,8 @@
 
 DataGrid5は、RustとWebAssemblyで構築された高性能で機能豊富なデータグリッドコンポーネントです。WebGLを使用したGPUアクセラレーションレンダリングにより、Excelライクな機能を提供します。
 
+[Playground で100万セルを試す](https://oga5.github.io/datagrid5/demo/)
+
 🌐 **[ライブデモ](https://oga5.github.io/datagrid5/)** | [English README](./README.md) | [ドキュメント](./docs/) | [サンプル](./examples/) | [DataGridWrapper ガイド](./www/README.md)
 
 ## ✨ 特徴
@@ -627,6 +629,12 @@ const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
 ## 🌐 ライブデモ
 
 ブラウザでDataGrid5を試してみましょう：
+
+### Playground
+
+`demo/index.html` を直接開くか、`demo/` の4ファイルを同じディレクトリに置いて静的配信できます。初期データは架空の企業の売上100列×10,000行です。DataGrid5 の Rust コアでデータを管理し、表示範囲だけを HTML で描画します。列見出しでソート、セルのダブルクリックで編集できます。売上推移は参照専用です。変更は再読み込みで消えます。
+
+Rust 側を変更した場合は、wasm32-unknown-unknown ターゲットと wasm-bindgen クレートと同じバージョンの wasm-bindgen-cli を用意し、`./build_playground.sh` で `demo/engine.js` を再生成してください。
 
 **🚀 [ライブデモサイト](https://oga5.github.io/datagrid5/)**
 

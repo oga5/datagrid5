@@ -3,6 +3,8 @@ mod core;
 mod error;
 mod features;
 mod input;
+#[cfg(feature = "playground")]
+mod playground;
 mod renderer;
 
 use std::collections::HashSet;

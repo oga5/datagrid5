@@ -9,6 +9,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
       - run: cargo +stable fmt --check
-      - run: cargo +stable clippy --all-targets -- -D warnings
-      - run: cargo +stable test
+      - run: cargo +stable clippy --features playground --all-targets -- -D warnings
+      - run: cargo +stable test --features playground
       - run: cargo +stable build --release --target wasm32-unknown-unknown
