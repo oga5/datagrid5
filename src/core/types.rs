@@ -48,9 +48,15 @@ impl Color {
     }
 
     /// Convert to CSS rgba() string
-    pub fn to_rgba_string(&self) -> String {
+    pub fn to_rgba_string(self) -> String {
         let a = self.alpha() as f32 / 255.0;
-        format!("rgba({}, {}, {}, {})", self.red(), self.green(), self.blue(), a)
+        format!(
+            "rgba({}, {}, {}, {})",
+            self.red(),
+            self.green(),
+            self.blue(),
+            a
+        )
     }
 }
 
@@ -86,7 +92,7 @@ impl CellCoordinate {
     }
 
     /// Convert to tuple
-    pub fn to_tuple(&self) -> (usize, usize) {
+    pub fn to_tuple(self) -> (usize, usize) {
         (self.row, self.col)
     }
 
@@ -98,7 +104,10 @@ impl CellCoordinate {
 
 impl From<(usize, usize)> for CellCoordinate {
     fn from(tuple: (usize, usize)) -> Self {
-        Self { row: tuple.0, col: tuple.1 }
+        Self {
+            row: tuple.0,
+            col: tuple.1,
+        }
     }
 }
 

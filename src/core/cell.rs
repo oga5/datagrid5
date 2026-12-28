@@ -10,8 +10,9 @@ pub enum DataType {
 }
 
 /// Represents the value stored in a grid cell
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub enum CellValue {
+    #[default]
     Empty,
     Text(String),
     Number(f64),
@@ -33,30 +34,19 @@ impl PartialEq for CellValue {
 }
 
 impl CellValue {
-    pub fn to_string(&self) -> String {
-        match self {
-            CellValue::Empty => String::new(),
-            CellValue::Text(s) => s.clone(),
-            CellValue::Number(n) => n.to_string(),
-            CellValue::Boolean(b) => b.to_string(),
-            CellValue::Date(d) => d.clone(),
-        }
-    }
-
     pub fn is_empty(&self) -> bool {
         matches!(self, CellValue::Empty)
     }
 }
 
-impl Default for CellValue {
-    fn default() -> Self {
-        CellValue::Empty
-    }
-}
-
 impl fmt::Display for CellValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.to_string())
+        match self {
+            Self::Empty => Ok(()),
+            Self::Text(s) | Self::Date(s) => f.write_str(s),
+            Self::Number(n) => write!(f, "{n}"),
+            Self::Boolean(b) => write!(f, "{b}"),
+        }
     }
 }
 
@@ -64,8 +54,8 @@ impl fmt::Display for CellValue {
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
 pub struct CellBorder {
-    pub color: u32,      // RGBA color as u32
-    pub width: f32,      // Border width in pixels
+    pub color: u32, // RGBA color as u32
+    pub width: f32, // Border width in pixels
 }
 
 /// Collection of borders for a cell (stored separately from Cell for memory efficiency)
@@ -82,7 +72,7 @@ pub struct CellBorders {
 pub struct Cell {
     pub value: CellValue,
     pub editable: bool,
-    pub modified: bool, // Track if cell has been edited
+    pub modified: bool,        // Track if cell has been edited
     pub bg_color: Option<u32>, // RGBA color as u32
     pub fg_color: Option<u32>,
     pub font_bold: bool,

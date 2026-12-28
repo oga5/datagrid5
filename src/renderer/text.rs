@@ -115,7 +115,8 @@ impl TextRenderer {
 
     /// Clear the canvas
     pub fn clear(&self, width: f32, height: f32) {
-        self.context.clear_rect(0.0, 0.0, width as f64, height as f64);
+        self.context
+            .clear_rect(0.0, 0.0, width as f64, height as f64);
     }
 
     /// Render all visible text in the grid
@@ -130,7 +131,7 @@ impl TextRenderer {
         viewport: &Viewport,
         selection: &SelectionState,
         search_results: &[(usize, usize)],
-        current_search_index: Option<usize>
+        current_search_index: Option<usize>,
     ) {
         // Clear canvas first
         self.clear(viewport.canvas_width, viewport.canvas_height);
@@ -141,9 +142,13 @@ impl TextRenderer {
         }
 
         let first_row = viewport.first_visible_row;
-        let last_row = viewport.last_visible_row.min(grid.row_count().saturating_sub(1));
+        let last_row = viewport
+            .last_visible_row
+            .min(grid.row_count().saturating_sub(1));
         let first_col = viewport.first_visible_col;
-        let last_col = viewport.last_visible_col.min(grid.col_count().saturating_sub(1));
+        let last_col = viewport
+            .last_visible_col
+            .min(grid.col_count().saturating_sub(1));
 
         // Get frozen bounds
         let frozen_rows = grid.frozen_rows;
@@ -158,9 +163,18 @@ impl TextRenderer {
         // Region 1: Frozen rows × Frozen cols (top-left)
         if frozen_rows > 0 && frozen_cols > 0 {
             for row in 0..frozen_rows.min(grid.row_count()) {
-                if grid.is_row_filtered(row) { continue; }
+                if grid.is_row_filtered(row) {
+                    continue;
+                }
                 for col in 0..frozen_cols.min(grid.col_count()) {
-                    self.render_cell_with_search_frozen(grid, viewport, selection, row, col, search_results, current_search_index, true, true);
+                    self.render_cell_with_search_frozen(
+                        grid,
+                        viewport,
+                        selection,
+                        (row, col),
+                        search_results,
+                        current_search_index,
+                    );
                 }
             }
         }
@@ -168,9 +182,18 @@ impl TextRenderer {
         // Region 2: Frozen rows × Scrollable cols (top-right)
         if frozen_rows > 0 {
             for row in 0..frozen_rows.min(grid.row_count()) {
-                if grid.is_row_filtered(row) { continue; }
+                if grid.is_row_filtered(row) {
+                    continue;
+                }
                 for col in first_col.max(frozen_cols)..=last_col {
-                    self.render_cell_with_search_frozen(grid, viewport, selection, row, col, search_results, current_search_index, true, false);
+                    self.render_cell_with_search_frozen(
+                        grid,
+                        viewport,
+                        selection,
+                        (row, col),
+                        search_results,
+                        current_search_index,
+                    );
                 }
             }
         }
@@ -178,18 +201,36 @@ impl TextRenderer {
         // Region 3: Scrollable rows × Frozen cols (bottom-left)
         if frozen_cols > 0 {
             for row in first_row.max(frozen_rows)..=last_row {
-                if grid.is_row_filtered(row) { continue; }
+                if grid.is_row_filtered(row) {
+                    continue;
+                }
                 for col in 0..frozen_cols.min(grid.col_count()) {
-                    self.render_cell_with_search_frozen(grid, viewport, selection, row, col, search_results, current_search_index, false, true);
+                    self.render_cell_with_search_frozen(
+                        grid,
+                        viewport,
+                        selection,
+                        (row, col),
+                        search_results,
+                        current_search_index,
+                    );
                 }
             }
         }
 
         // Region 4: Scrollable rows × Scrollable cols (bottom-right)
         for row in first_row.max(frozen_rows)..=last_row {
-            if grid.is_row_filtered(row) { continue; }
+            if grid.is_row_filtered(row) {
+                continue;
+            }
             for col in first_col.max(frozen_cols)..=last_col {
-                self.render_cell_with_search_frozen(grid, viewport, selection, row, col, search_results, current_search_index, false, false);
+                self.render_cell_with_search_frozen(
+                    grid,
+                    viewport,
+                    selection,
+                    (row, col),
+                    search_results,
+                    current_search_index,
+                );
             }
         }
     }
@@ -213,11 +254,27 @@ impl TextRenderer {
         let grid_x = grid.col_x_position(col);
         let grid_y = grid.row_y_position(row);
 
-        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
-        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
+        let header_offset_x = if grid.show_headers {
+            grid.row_header_width
+        } else {
+            0.0
+        };
+        let header_offset_y = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.0
+        };
 
-        let scroll_x = if is_frozen_col { 0.0 } else { viewport.scroll_x };
-        let scroll_y = if is_frozen_row { 0.0 } else { viewport.scroll_y };
+        let scroll_x = if is_frozen_col {
+            0.0
+        } else {
+            viewport.scroll_x
+        };
+        let scroll_y = if is_frozen_row {
+            0.0
+        } else {
+            viewport.scroll_y
+        };
 
         let canvas_x = grid_x - scroll_x + header_offset_x;
         let canvas_y = grid_y - scroll_y + header_offset_y;
@@ -239,8 +296,16 @@ impl TextRenderer {
         is_frozen_row: bool,
         is_frozen_col: bool,
     ) -> CellRenderContext {
-        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
-        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
+        let header_offset_x = if grid.show_headers {
+            grid.row_header_width
+        } else {
+            0.0
+        };
+        let header_offset_y = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.0
+        };
 
         // Background clipping
         let bg_x = pos.canvas_x.max(header_offset_x);
@@ -293,8 +358,7 @@ impl TextRenderer {
         &self,
         grid: &Grid,
         ctx: &CellRenderContext,
-        row: usize,
-        col: usize,
+        (row, col): (usize, usize),
         is_selected: bool,
         is_current_match: bool,
         is_search_match: bool,
@@ -303,25 +367,31 @@ impl TextRenderer {
 
         if is_selected {
             self.context.set_fill_style_str(&self.selected_bg_color);
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+            self.context
+                .fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
         } else if is_current_match {
             self.context.set_fill_style_str("rgba(255, 165, 0, 0.6)");
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+            self.context
+                .fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
         } else if is_search_match {
             self.context.set_fill_style_str("rgba(255, 255, 0, 0.3)");
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+            self.context
+                .fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
         } else if let Some(cell) = grid.get_cell(row, col) {
             if let Some(bg_color) = cell.bg_color {
                 let bg_str = u32_to_rgba_string(bg_color);
                 self.context.set_fill_style_str(&bg_str);
-                self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+                self.context
+                    .fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
             } else {
                 self.context.set_fill_style_str("#FFFFFF");
-                self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+                self.context
+                    .fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
             }
         } else {
             self.context.set_fill_style_str("#FFFFFF");
-            self.context.fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
+            self.context
+                .fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
         }
     }
 
@@ -343,7 +413,10 @@ impl TextRenderer {
             // Set font style
             let font_weight = if cell.font_bold { "700" } else { "400" };
             let font_style = if cell.font_italic { "italic" } else { "normal" };
-            let font_string = format!("{} {} {}px {}", font_style, font_weight, self.font_config.size, self.font_config.family);
+            let font_string = format!(
+                "{} {} {}px {}",
+                font_style, font_weight, self.font_config.size, self.font_config.family
+            );
             self.context.set_font(&font_string);
         } else {
             self.context.set_fill_style_str(&self.text_color);
@@ -363,7 +436,12 @@ impl TextRenderer {
 
         self.context.save();
         self.context.begin_path();
-        self.context.rect(ctx.clip_x as f64, ctx.clip_y as f64, ctx.clip_width as f64, ctx.clip_height as f64);
+        self.context.rect(
+            ctx.clip_x as f64,
+            ctx.clip_y as f64,
+            ctx.clip_width as f64,
+            ctx.clip_height as f64,
+        );
         self.context.clip();
         let _ = self.context.fill_text(text, text_x as f64, text_y as f64);
         self.context.restore();
@@ -376,13 +454,12 @@ impl TextRenderer {
         grid: &Grid,
         viewport: &Viewport,
         selection: &SelectionState,
-        row: usize,
-        col: usize,
+        (row, col): (usize, usize),
         search_results: &[(usize, usize)],
         current_search_index: Option<usize>,
-        is_frozen_row: bool,
-        is_frozen_col: bool,
     ) {
+        let is_frozen_row = row < grid.frozen_rows;
+        let is_frozen_col = col < grid.frozen_cols;
         // Early return for empty cells
         let text = grid.get_value_string(row, col);
         if text.is_empty() {
@@ -390,11 +467,14 @@ impl TextRenderer {
         }
 
         // Calculate position
-        let pos = self.calculate_cell_position(grid, viewport, row, col, is_frozen_row, is_frozen_col);
+        let pos =
+            self.calculate_cell_position(grid, viewport, row, col, is_frozen_row, is_frozen_col);
 
         // Check visibility
-        if pos.canvas_x + pos.width < 0.0 || pos.canvas_x > viewport.canvas_width
-            || pos.canvas_y + pos.height < 0.0 || pos.canvas_y > viewport.canvas_height
+        if pos.canvas_x + pos.width < 0.0
+            || pos.canvas_x > viewport.canvas_width
+            || pos.canvas_y + pos.height < 0.0
+            || pos.canvas_y > viewport.canvas_height
         {
             return;
         }
@@ -410,7 +490,14 @@ impl TextRenderer {
             .unwrap_or(false);
 
         // Render background
-        self.render_cell_background(grid, &ctx, row, col, is_selected, is_current_match, is_search_match);
+        self.render_cell_background(
+            grid,
+            &ctx,
+            (row, col),
+            is_selected,
+            is_current_match,
+            is_search_match,
+        );
 
         // Apply font style and render text
         self.apply_cell_font_style(grid, row, col, is_selected);
@@ -426,7 +513,7 @@ impl TextRenderer {
         row: usize,
         col: usize,
         search_results: &[(usize, usize)],
-        current_search_index: Option<usize>
+        current_search_index: Option<usize>,
     ) {
         let text = grid.get_value_string(row, col);
         if text.is_empty() {
@@ -438,8 +525,16 @@ impl TextRenderer {
         let grid_y = grid.row_y_position(row);
 
         // Apply header offset if headers are shown
-        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
-        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
+        let header_offset_x = if grid.show_headers {
+            grid.row_header_width
+        } else {
+            0.0
+        };
+        let header_offset_y = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.0
+        };
 
         let canvas_x = grid_x - viewport.scroll_x + header_offset_x;
         let canvas_y = grid_y - viewport.scroll_y + header_offset_y;
@@ -448,8 +543,10 @@ impl TextRenderer {
         let height = grid.row_height(row);
 
         // Check if cell is visible
-        if canvas_x + width < 0.0 || canvas_x > viewport.canvas_width
-            || canvas_y + height < 0.0 || canvas_y > viewport.canvas_height
+        if canvas_x + width < 0.0
+            || canvas_x > viewport.canvas_width
+            || canvas_y + height < 0.0
+            || canvas_y > viewport.canvas_height
         {
             return;
         }
@@ -556,7 +653,10 @@ impl TextRenderer {
                 if cell.font_bold {
                     font_style.push_str("bold ");
                 }
-                font_style.push_str(&format!("{}px {}", self.font_config.size, self.font_config.family));
+                font_style.push_str(&format!(
+                    "{}px {}",
+                    self.font_config.size, self.font_config.family
+                ));
                 self.context.set_font(&font_style);
             } else {
                 self.context.set_font(&self.font_string);
@@ -571,7 +671,7 @@ impl TextRenderer {
         let text_y = canvas_y + height / 2.0;
 
         // Save context for clipping
-        let _ = self.context.save();
+        self.context.save();
 
         // Calculate clipping region, avoiding header areas
         let clip_x = canvas_x.max(header_offset_x);
@@ -598,7 +698,7 @@ impl TextRenderer {
         }
 
         // Restore context (also restores font)
-        let _ = self.context.restore();
+        self.context.restore();
     }
 
     /// Render cell with selection highlight
@@ -608,8 +708,16 @@ impl TextRenderer {
         let grid_y = grid.row_y_position(row);
 
         // Apply header offset if headers are shown
-        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
-        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
+        let header_offset_x = if grid.show_headers {
+            grid.row_header_width
+        } else {
+            0.0
+        };
+        let header_offset_y = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.0
+        };
 
         let canvas_x = grid_x - viewport.scroll_x + header_offset_x;
         let canvas_y = grid_y - viewport.scroll_y + header_offset_y;
@@ -671,23 +779,28 @@ impl TextRenderer {
         let header_border = "#cccccc";
 
         // Draw top-left corner cell (all-select button area)
-        self.context.set_fill_style_str(&header_bg);
-        self.context.fill_rect(0.0, 0.0,
-            row_header_width as f64,
-            col_header_height as f64);
+        self.context.set_fill_style_str(header_bg);
+        self.context
+            .fill_rect(0.0, 0.0, row_header_width as f64, col_header_height as f64);
 
         // Border for corner
-        self.context.set_stroke_style_str(&header_border);
+        self.context.set_stroke_style_str(header_border);
         self.context.set_line_width(1.0);
-        self.context.stroke_rect(0.0, 0.0,
-            row_header_width as f64,
-            col_header_height as f64);
+        self.context
+            .stroke_rect(0.0, 0.0, row_header_width as f64, col_header_height as f64);
 
         // Render column headers
-        self.render_column_headers(grid, viewport, row_header_width, col_header_height, header_bg, header_border);
+        self.render_column_headers(grid, viewport, header_bg, header_border);
 
         // Render row headers
-        self.render_row_headers(grid, viewport, row_header_width, col_header_height, header_bg, header_border);
+        self.render_row_headers(
+            grid,
+            viewport,
+            row_header_width,
+            col_header_height,
+            header_bg,
+            header_border,
+        );
     }
 
     /// Render column headers (A, B, C, ...) with optional multi-level grouping
@@ -695,20 +808,34 @@ impl TextRenderer {
         &self,
         grid: &Grid,
         viewport: &Viewport,
-        row_header_width: f32,
-        col_header_height: f32,
         header_bg: &str,
         header_border: &str,
     ) {
         let first_col = viewport.first_visible_col;
-        let last_col = viewport.last_visible_col.min(grid.col_count().saturating_sub(1));
+        let last_col = viewport
+            .last_visible_col
+            .min(grid.col_count().saturating_sub(1));
 
         // If we have column groups, render multi-level headers
         if grid.header_levels > 1 && !grid.column_groups.is_empty() {
-            self.render_grouped_column_headers(grid, viewport, row_header_width, header_bg, header_border, first_col, last_col);
+            self.render_grouped_column_headers(
+                grid,
+                viewport,
+                header_bg,
+                header_border,
+                first_col,
+                last_col,
+            );
         } else {
             // Render simple single-level headers
-            self.render_simple_column_headers(grid, viewport, row_header_width, col_header_height, header_bg, header_border, first_col, last_col);
+            self.render_simple_column_headers(
+                grid,
+                viewport,
+                header_bg,
+                header_border,
+                first_col,
+                last_col,
+            );
         }
     }
 
@@ -717,13 +844,13 @@ impl TextRenderer {
         &self,
         grid: &Grid,
         viewport: &Viewport,
-        row_header_width: f32,
-        col_header_height: f32,
         header_bg: &str,
         header_border: &str,
         first_col: usize,
         last_col: usize,
     ) {
+        let row_header_width = grid.row_header_width;
+        let col_header_height = grid.col_header_height;
         for col in first_col..=last_col {
             let grid_x = grid.col_x_position(col);
             let canvas_x = grid_x - viewport.scroll_x + row_header_width;
@@ -748,7 +875,7 @@ impl TextRenderer {
             }
 
             // Draw header background (clipped to not overlap top-left corner)
-            self.context.set_fill_style_str(&header_bg);
+            self.context.set_fill_style_str(header_bg);
             self.context.fill_rect(
                 draw_x as f64,
                 0.0,
@@ -757,7 +884,7 @@ impl TextRenderer {
             );
 
             // Draw header border (clipped to not overlap top-left corner)
-            self.context.set_stroke_style_str(&header_border);
+            self.context.set_stroke_style_str(header_border);
             self.context.set_line_width(1.0);
             self.context.stroke_rect(
                 draw_x as f64,
@@ -806,7 +933,9 @@ impl TextRenderer {
                 );
                 self.context.clip();
 
-                let _ = self.context.fill_text(&display_text, text_x as f64, text_y as f64);
+                let _ = self
+                    .context
+                    .fill_text(&display_text, text_x as f64, text_y as f64);
 
                 self.context.restore();
             }
@@ -821,12 +950,12 @@ impl TextRenderer {
         &self,
         grid: &Grid,
         viewport: &Viewport,
-        row_header_width: f32,
         header_bg: &str,
         header_border: &str,
         first_col: usize,
         last_col: usize,
     ) {
+        let row_header_width = grid.row_header_width;
         let header_row_height = grid.header_row_height;
 
         // Render group headers for each level (0 to header_levels - 2)
@@ -875,7 +1004,7 @@ impl TextRenderer {
                 );
 
                 // Draw group border
-                self.context.set_stroke_style_str(&header_border);
+                self.context.set_stroke_style_str(header_border);
                 self.context.set_line_width(1.0);
                 self.context.stroke_rect(
                     visible_x as f64,
@@ -903,7 +1032,9 @@ impl TextRenderer {
                 );
                 self.context.clip();
 
-                let _ = self.context.fill_text(&group.label, text_x as f64, text_y as f64);
+                let _ = self
+                    .context
+                    .fill_text(&group.label, text_x as f64, text_y as f64);
 
                 self.context.restore();
 
@@ -938,7 +1069,7 @@ impl TextRenderer {
             }
 
             // Draw header background (clipped)
-            self.context.set_fill_style_str(&header_bg);
+            self.context.set_fill_style_str(header_bg);
             self.context.fill_rect(
                 draw_x as f64,
                 col_header_y as f64,
@@ -947,7 +1078,7 @@ impl TextRenderer {
             );
 
             // Draw header border (clipped)
-            self.context.set_stroke_style_str(&header_border);
+            self.context.set_stroke_style_str(header_border);
             self.context.set_line_width(1.0);
             self.context.stroke_rect(
                 draw_x as f64,
@@ -991,7 +1122,9 @@ impl TextRenderer {
                 );
                 self.context.clip();
 
-                let _ = self.context.fill_text(&display_text, text_x as f64, text_y as f64);
+                let _ = self
+                    .context
+                    .fill_text(&display_text, text_x as f64, text_y as f64);
 
                 self.context.restore();
             }
@@ -1012,7 +1145,9 @@ impl TextRenderer {
         header_border: &str,
     ) {
         let first_row = viewport.first_visible_row;
-        let last_row = viewport.last_visible_row.min(grid.row_count().saturating_sub(1));
+        let last_row = viewport
+            .last_visible_row
+            .min(grid.row_count().saturating_sub(1));
 
         for row in first_row..=last_row {
             let grid_y = grid.row_y_position(row);
@@ -1041,7 +1176,7 @@ impl TextRenderer {
             }
 
             // Draw header background (clipped)
-            self.context.set_fill_style_str(&header_bg);
+            self.context.set_fill_style_str(header_bg);
             self.context.fill_rect(
                 0.0,
                 draw_y as f64,
@@ -1050,7 +1185,7 @@ impl TextRenderer {
             );
 
             // Draw header border (clipped)
-            self.context.set_stroke_style_str(&header_border);
+            self.context.set_stroke_style_str(header_border);
             self.context.set_line_width(1.0);
             self.context.stroke_rect(
                 0.0,
@@ -1081,7 +1216,9 @@ impl TextRenderer {
                 );
                 self.context.clip();
 
-                let _ = self.context.fill_text(&row_number, text_x as f64, text_y as f64);
+                let _ = self
+                    .context
+                    .fill_text(&row_number, text_x as f64, text_y as f64);
 
                 self.context.restore();
             }

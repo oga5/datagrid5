@@ -3,9 +3,7 @@ use crate::core::{Grid, Viewport};
 use crate::features::selection::SelectionState;
 use crate::GridError;
 use wasm_bindgen::JsCast;
-use web_sys::{
-    HtmlCanvasElement, WebGlBuffer, WebGlRenderingContext, WebGlUniformLocation,
-};
+use web_sys::{HtmlCanvasElement, WebGlBuffer, WebGlRenderingContext, WebGlUniformLocation};
 
 /// WebGL-based grid renderer
 pub struct WebGLRenderer {
@@ -100,8 +98,7 @@ impl WebGLRenderer {
     pub fn resize(&mut self, width: f32, height: f32) {
         self.canvas_width = width;
         self.canvas_height = height;
-        self.context
-            .viewport(0, 0, width as i32, height as i32);
+        self.context.viewport(0, 0, width as i32, height as i32);
     }
 
     /// Clear the canvas
@@ -117,12 +114,23 @@ impl WebGLRenderer {
         self.context.use_program(Some(&self.shader_program.program));
 
         // Set resolution uniform (same for all regions)
-        self.context
-            .uniform2f(Some(&self.u_resolution), self.canvas_width, self.canvas_height);
+        self.context.uniform2f(
+            Some(&self.u_resolution),
+            self.canvas_width,
+            self.canvas_height,
+        );
 
         // Calculate header offset
-        let header_offset_x = if grid.show_headers { grid.row_header_width } else { 0.0 };
-        let header_offset_y = if grid.show_headers { grid.col_header_height } else { 0.0 };
+        let header_offset_x = if grid.show_headers {
+            grid.row_header_width
+        } else {
+            0.0
+        };
+        let header_offset_y = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.0
+        };
 
         let frozen_rows = grid.frozen_rows;
         let frozen_cols = grid.frozen_cols;
@@ -135,12 +143,9 @@ impl WebGLRenderer {
 
         // Region 1: Frozen rows × Frozen cols (top-left) - no scroll
         if frozen_rows > 0 && frozen_cols > 0 {
-            self.context.uniform2f(
-                Some(&self.u_translation),
-                header_offset_x,
-                header_offset_y,
-            );
-            self.render_region(grid, selection, viewport, 0, frozen_rows, 0, frozen_cols);
+            self.context
+                .uniform2f(Some(&self.u_translation), header_offset_x, header_offset_y);
+            self.render_region(grid, selection, 0, frozen_rows, 0, frozen_cols);
         }
 
         // Region 2: Frozen rows × Scrollable cols (top-right) - horizontal scroll
@@ -153,11 +158,13 @@ impl WebGLRenderer {
             self.render_region(
                 grid,
                 selection,
-                viewport,
                 0,
                 frozen_rows,
                 frozen_cols.max(viewport.first_visible_col),
-                viewport.last_visible_col.min(grid.col_count().saturating_sub(1)) + 1,
+                viewport
+                    .last_visible_col
+                    .min(grid.col_count().saturating_sub(1))
+                    + 1,
             );
         }
 
@@ -171,9 +178,11 @@ impl WebGLRenderer {
             self.render_region(
                 grid,
                 selection,
-                viewport,
                 frozen_rows.max(viewport.first_visible_row),
-                viewport.last_visible_row.min(grid.row_count().saturating_sub(1)) + 1,
+                viewport
+                    .last_visible_row
+                    .min(grid.row_count().saturating_sub(1))
+                    + 1,
                 0,
                 frozen_cols,
             );
@@ -188,11 +197,16 @@ impl WebGLRenderer {
         self.render_region(
             grid,
             selection,
-            viewport,
             frozen_rows.max(viewport.first_visible_row),
-            viewport.last_visible_row.min(grid.row_count().saturating_sub(1)) + 1,
+            viewport
+                .last_visible_row
+                .min(grid.row_count().saturating_sub(1))
+                + 1,
             frozen_cols.max(viewport.first_visible_col),
-            viewport.last_visible_col.min(grid.col_count().saturating_sub(1)) + 1,
+            viewport
+                .last_visible_col
+                .min(grid.col_count().saturating_sub(1))
+                + 1,
         );
 
         // Note: Text rendering will be done via Canvas 2D API overlay
@@ -203,7 +217,6 @@ impl WebGLRenderer {
         &self,
         grid: &Grid,
         selection: &SelectionState,
-        _viewport: &Viewport,
         row_start: usize,
         row_end: usize,
         col_start: usize,
@@ -217,7 +230,9 @@ impl WebGLRenderer {
         self.render_grid_lines_region(grid, row_start, row_end, col_start, col_end);
 
         // Render cell backgrounds for this region
-        self.render_cell_backgrounds_region(grid, selection, row_start, row_end, col_start, col_end);
+        self.render_cell_backgrounds_region(
+            grid, selection, row_start, row_end, col_start, col_end,
+        );
 
         // Render cell borders for this region
         self.render_cell_borders_region(grid, row_start, row_end, col_start, col_end);
@@ -328,9 +343,7 @@ impl WebGLRenderer {
                 let x2 = x + width;
                 let y2 = y + height;
 
-                positions.extend_from_slice(&[
-                    x1, y1, x2, y1, x1, y2, x1, y2, x2, y1, x2, y2,
-                ]);
+                positions.extend_from_slice(&[x1, y1, x2, y1, x1, y2, x1, y2, x2, y1, x2, y2]);
 
                 for _ in 0..6 {
                     colors.extend_from_slice(&bg_color);
@@ -417,8 +430,10 @@ impl WebGLRenderer {
         self.context.enable_vertex_attrib_array(self.a_position);
 
         // Set color buffer
-        self.context
-            .bind_buffer(WebGlRenderingContext::ARRAY_BUFFER, Some(&self.color_buffer));
+        self.context.bind_buffer(
+            WebGlRenderingContext::ARRAY_BUFFER,
+            Some(&self.color_buffer),
+        );
 
         unsafe {
             let colors_array = js_sys::Float32Array::view(colors);
@@ -440,8 +455,11 @@ impl WebGLRenderer {
         self.context.enable_vertex_attrib_array(self.a_color);
 
         // Draw
-        self.context
-            .draw_arrays(WebGlRenderingContext::LINES, 0, (positions.len() / 2) as i32);
+        self.context.draw_arrays(
+            WebGlRenderingContext::LINES,
+            0,
+            (positions.len() / 2) as i32,
+        );
     }
 
     /// Draw triangles
@@ -476,8 +494,10 @@ impl WebGLRenderer {
         self.context.enable_vertex_attrib_array(self.a_position);
 
         // Set color buffer
-        self.context
-            .bind_buffer(WebGlRenderingContext::ARRAY_BUFFER, Some(&self.color_buffer));
+        self.context.bind_buffer(
+            WebGlRenderingContext::ARRAY_BUFFER,
+            Some(&self.color_buffer),
+        );
 
         unsafe {
             let colors_array = js_sys::Float32Array::view(colors);

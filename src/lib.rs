@@ -1,3 +1,4 @@
+mod api;
 mod core;
 mod error;
 mod features;
@@ -9,11 +10,13 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlCanvasElement, KeyboardEvent, MouseEvent, WheelEvent};
 
-use core::{cell::CellBorder, Cell, CellBorders, CellValue, ColumnConfig, DataType, Grid, Viewport};
+use core::{
+    cell::CellBorder, Cell, CellBorders, CellValue, ColumnConfig, DataType, Grid, Viewport,
+};
 pub use error::GridError;
 use features::{
-    editing::EditingState, resize::ResizeState, search::SearchState,
-    selection::SelectionState, undo_redo::UndoRedoState, EditAction, CellStyle,
+    editing::EditingState, resize::ResizeState, search::SearchState, selection::SelectionState,
+    undo_redo::UndoRedoState, CellStyle, EditAction,
 };
 use input::{KeyboardHandler, MouseHandler, NavigationCommand};
 use renderer::{TextRenderer, WebGLRenderer};
@@ -40,13 +43,13 @@ pub struct DataGrid {
     search: SearchState,
     undo_redo: UndoRedoState,
     // Performance monitoring
-    fps_samples: Vec<f64>,      // Store last N frame times
-    last_frame_time: f64,       // Timestamp of last frame
-    frame_count: u32,           // Total frame count
-    render_time_ms: f64,        // Last render time in ms
+    fps_samples: Vec<f64>, // Store last N frame times
+    last_frame_time: f64,  // Timestamp of last frame
+    frame_count: u32,      // Total frame count
+    render_time_ms: f64,   // Last render time in ms
     // Differential rendering
     dirty_cells: HashSet<(usize, usize)>, // Cells that need re-rendering
-    needs_full_render: bool,    // Flag to force full re-render
+    needs_full_render: bool,              // Flag to force full re-render
 }
 
 #[wasm_bindgen]
@@ -64,16 +67,17 @@ impl DataGrid {
             .ok_or("No document")?;
 
         // Get container div
-        let container = document
-            .get_element_by_id(container_id)
-            .ok_or_else(|| GridError::ElementNotFound {
-                element_id: container_id.to_string()
-            })?;
+        let container =
+            document
+                .get_element_by_id(container_id)
+                .ok_or_else(|| GridError::ElementNotFound {
+                    element_id: container_id.to_string(),
+                })?;
 
         // Parse options
-        let options: serde_json::Value = serde_json::from_str(options_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid JSON options: {}", e)
+        let options: serde_json::Value =
+            serde_json::from_str(options_json).map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON options: {}", e),
             })?;
 
         let rows = options["rows"].as_u64().unwrap_or(100) as usize;
@@ -108,7 +112,10 @@ impl DataGrid {
 
         text_canvas.set_width(width);
         text_canvas.set_height(height);
-        text_canvas.set_attribute("style", "position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none;")?;
+        text_canvas.set_attribute(
+            "style",
+            "position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none;",
+        )?;
 
         // Append canvases to container
         container.append_child(&webgl_canvas)?;
@@ -183,11 +190,11 @@ impl DataGrid {
         let mut viewport = Viewport::new(canvas_width, canvas_height);
         viewport.update_visible_range(&grid);
 
-        let webgl_renderer = WebGLRenderer::new(&webgl_canvas)
-            .map_err(|e: GridError| JsValue::from(e))?;
+        let webgl_renderer =
+            WebGLRenderer::new(&webgl_canvas).map_err(|e: GridError| JsValue::from(e))?;
 
-        let text_renderer = TextRenderer::new(&text_canvas)
-            .map_err(|e: GridError| JsValue::from(e))?;
+        let text_renderer =
+            TextRenderer::new(&text_canvas).map_err(|e: GridError| JsValue::from(e))?;
 
         let mouse_handler = MouseHandler::new();
         let keyboard_handler = KeyboardHandler::new();
@@ -217,7 +224,12 @@ impl DataGrid {
 
     /// Create a new DataGrid instance with two canvas IDs (WebGL and text overlay)
     #[wasm_bindgen(constructor)]
-    pub fn new(webgl_canvas_id: &str, text_canvas_id: &str, rows: usize, cols: usize) -> Result<DataGrid, JsValue> {
+    pub fn new(
+        webgl_canvas_id: &str,
+        text_canvas_id: &str,
+        rows: usize,
+        cols: usize,
+    ) -> Result<DataGrid, JsValue> {
         // Set panic hook for better error messages
         #[cfg(feature = "console_error_panic_hook")]
         console_error_panic_hook::set_once();
@@ -249,11 +261,11 @@ impl DataGrid {
         let mut viewport = Viewport::new(canvas_width, canvas_height);
         viewport.update_visible_range(&grid);
 
-        let webgl_renderer = WebGLRenderer::new(&webgl_canvas)
-            .map_err(|e: GridError| JsValue::from(e))?;
+        let webgl_renderer =
+            WebGLRenderer::new(&webgl_canvas).map_err(|e: GridError| JsValue::from(e))?;
 
-        let text_renderer = TextRenderer::new(&text_canvas)
-            .map_err(|e: GridError| JsValue::from(e))?;
+        let text_renderer =
+            TextRenderer::new(&text_canvas).map_err(|e: GridError| JsValue::from(e))?;
 
         let mouse_handler = MouseHandler::new();
         let keyboard_handler = KeyboardHandler::new();
@@ -284,7 +296,8 @@ impl DataGrid {
     /// Render the grid
     pub fn render(&self) {
         // Render WebGL layer (grid lines and backgrounds)
-        self.webgl_renderer.render(&self.grid, &self.viewport, &self.selection);
+        self.webgl_renderer
+            .render(&self.grid, &self.viewport, &self.selection);
 
         // Render text layer on top with search highlight info
         self.text_renderer.render_with_search(
@@ -292,7 +305,7 @@ impl DataGrid {
             &self.viewport,
             &self.selection,
             &self.search.search_results,
-            self.search.current_search_index
+            self.search.current_search_index,
         );
     }
 
@@ -402,7 +415,13 @@ impl DataGrid {
 
         // Check if clicked on a cell
         if let Some((row, col)) = self.viewport.canvas_to_cell(x, y, &self.grid) {
-            log::debug!("Clicked cell: ({}, {}), shift={}, ctrl={}", row, col, shift, ctrl);
+            log::debug!(
+                "Clicked cell: ({}, {}), shift={}, ctrl={}",
+                row,
+                col,
+                shift,
+                ctrl
+            );
             if shift {
                 // Shift+Click: Range selection
                 self.select_range(row, col);
@@ -415,7 +434,10 @@ impl DataGrid {
                 // Normal click: Single selection and start drag selection
                 log::debug!("Calling select_single_cell({}, {})", row, col);
                 self.select_single_cell(row, col);
-                log::debug!("After select_single_cell, selected_cells.len={}", self.selection.get_selection_count());
+                log::debug!(
+                    "After select_single_cell, selected_cells.len={}",
+                    self.selection.get_selection_count()
+                );
                 self.mouse_handler.start_selection(x, y);
             }
 
@@ -506,26 +528,17 @@ impl DataGrid {
 
         // Check if on row header
         if let Some(row) = self.viewport.canvas_to_row_header(x, y, &self.grid) {
-            return format!(
-                r#"{{"type":"row","row":{},"col":null}}"#,
-                row
-            );
+            return format!(r#"{{"type":"row","row":{},"col":null}}"#, row);
         }
 
         // Check if on column header
         if let Some(col) = self.viewport.canvas_to_column_header(x, y, &self.grid) {
-            return format!(
-                r#"{{"type":"column","row":null,"col":{}}}"#,
-                col
-            );
+            return format!(r#"{{"type":"column","row":null,"col":{}}}"#, col);
         }
 
         // Check if on cell
         if let Some((row, col)) = self.viewport.canvas_to_cell(x, y, &self.grid) {
-            return format!(
-                r#"{{"type":"cell","row":{},"col":{}}}"#,
-                row, col
-            );
+            return format!(r#"{{"type":"cell","row":{},"col":{}}}"#, row, col);
         }
 
         // Not on grid
@@ -559,7 +572,11 @@ impl DataGrid {
     }
 
     /// Execute row context menu operation
-    pub fn execute_row_operation(&mut self, operation: &str, row: usize) -> Result<String, JsValue> {
+    pub fn execute_row_operation(
+        &mut self,
+        operation: &str,
+        row: usize,
+    ) -> Result<String, JsValue> {
         match operation {
             "insert_row_above" => {
                 self.insert_row(row);
@@ -573,8 +590,9 @@ impl DataGrid {
                 if self.grid.row_count() <= 1 {
                     return Err(GridError::InvalidOperation {
                         operation: "delete_row".to_string(),
-                        reason: "Cannot delete the last row".to_string()
-                    }.into());
+                        reason: "Cannot delete the last row".to_string(),
+                    }
+                    .into());
                 }
                 self.delete_row(row);
                 Ok(format!("Deleted row {}", row))
@@ -590,17 +608,17 @@ impl DataGrid {
                 let mut cells = Vec::new();
                 for col in 0..self.grid.col_count() {
                     cells.push(self.grid.get_value_string(row, col));
-                    self.grid.set_value(row, col, CellValue::Empty);
-                    self.dirty_cells.insert((row, col));
                 }
+                self.apply_edits((0..self.grid.col_count()).map(|c| (row, c, "")));
                 Ok(cells.join("\t"))
             }
             "move_row_up" => {
                 if row == 0 {
                     return Err(GridError::InvalidOperation {
                         operation: "move_row_up".to_string(),
-                        reason: "Cannot move first row up".to_string()
-                    }.into());
+                        reason: "Cannot move first row up".to_string(),
+                    }
+                    .into());
                 }
                 self.swap_rows(row, row - 1);
                 Ok(format!("Moved row {} up", row))
@@ -609,16 +627,18 @@ impl DataGrid {
                 if row >= self.grid.row_count() - 1 {
                     return Err(GridError::InvalidOperation {
                         operation: "move_row_down".to_string(),
-                        reason: "Cannot move last row down".to_string()
-                    }.into());
+                        reason: "Cannot move last row down".to_string(),
+                    }
+                    .into());
                 }
                 self.swap_rows(row, row + 1);
                 Ok(format!("Moved row {} down", row))
             }
             _ => Err(GridError::InvalidOperation {
                 operation: operation.to_string(),
-                reason: "Unknown operation".to_string()
-            }.into())
+                reason: "Unknown operation".to_string(),
+            }
+            .into()),
         }
     }
 
@@ -628,149 +648,43 @@ impl DataGrid {
             return;
         }
 
-        for col in 0..self.grid.col_count() {
-            let val1 = self.grid.get_value(row1, col).clone();
-            let val2 = self.grid.get_value(row2, col).clone();
-            self.grid.set_value(row1, col, val2);
-            self.grid.set_value(row2, col, val1);
-            self.dirty_cells.insert((row1, col));
-            self.dirty_cells.insert((row2, col));
-        }
+        self.grid.swap_rows(row1, row2);
+        self.invalidate_positions();
+        self.needs_full_render = true;
     }
 
-    /// Set cell value
-    pub fn set_cell_value(&mut self, row: usize, col: usize, value: &str) {
-        // Record old value for undo
-        let old_value = self.grid.get_value(row, col).clone();
-
-        // Try to parse as number
-        let new_value = if let Ok(num) = value.parse::<f64>() {
-            CellValue::Number(num)
-        } else {
-            CellValue::Text(value.to_string())
-        };
-
-        // Only record if value actually changed
-        if old_value != new_value {
-            self.grid.set_value(row, col, new_value.clone());
-
-            // Mark cell as modified
-            if let Some(cell) = self.grid.get_cell_mut(row, col) {
-                cell.modified = true;
+    fn apply_edits<'a>(
+        &mut self,
+        edits: impl IntoIterator<Item = (usize, usize, &'a str)>,
+    ) -> usize {
+        let mut cells = Vec::new();
+        for (row, col, text) in edits {
+            if let Some(change) = self.grid.edit(row, col, text) {
+                self.dirty_cells.insert((row, col));
+                cells.push(change);
             }
-
-            // Mark cell as dirty for differential rendering
-            self.dirty_cells.insert((row, col));
-
-            // Record action for undo
-            let action = EditAction::SetValue {
-                row,
-                col,
-                old_value,
-                new_value,
-            };
-
-            self.undo_redo.undo_stack.push(action);
-
-            // Clear redo stack on new edit
-            self.undo_redo.redo_stack.clear();
         }
-    }
-
-    /// Set cell value without recording to undo stack (useful for bulk data loading)
-    pub fn set_cell_value_no_undo(&mut self, row: usize, col: usize, value: &str) {
-        // Try to parse as number
-        let new_value = if let Ok(num) = value.parse::<f64>() {
-            CellValue::Number(num)
-        } else {
-            CellValue::Text(value.to_string())
-        };
-
-        self.grid.set_value(row, col, new_value);
-
-        // Mark cell as modified
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.modified = true;
+        let count = cells.len();
+        if count > 0 {
+            self.undo_redo
+                .record_action(EditAction::SetMultipleCells { cells });
         }
-
-        // Mark cell as dirty for differential rendering
-        self.dirty_cells.insert((row, col));
-        // Note: We do NOT record to undo stack
-    }
-
-    /// Get cell value
-    pub fn get_cell_value(&self, row: usize, col: usize) -> String {
-        self.grid.get_value_string(row, col)
-    }
-
-    /// Get grid dimensions
-    pub fn get_dimensions(&self) -> Vec<usize> {
-        vec![self.grid.row_count(), self.grid.col_count()]
-    }
-
-    /// Get row count
-    pub fn row_count(&self) -> usize {
-        self.grid.row_count()
-    }
-
-    /// Get column count
-    pub fn col_count(&self) -> usize {
-        self.grid.col_count()
-    }
-
-    /// Get viewport info
-    pub fn get_viewport_info(&self) -> String {
-        format!(
-            "Visible: rows {}-{}, cols {}-{}",
-            self.viewport.first_visible_row,
-            self.viewport.last_visible_row,
-            self.viewport.first_visible_col,
-            self.viewport.last_visible_col
-        )
-    }
-
-    /// Get visible cell range for lazy loading (returns [first_row, last_row, first_col, last_col])
-    pub fn get_visible_range(&self) -> Vec<usize> {
-        vec![
-            self.viewport.first_visible_row,
-            self.viewport.last_visible_row,
-            self.viewport.first_visible_col,
-            self.viewport.last_visible_col,
-        ]
-    }
-
-    /// Get viewport information as JSON string
-    /// Returns: "[canvas_width, canvas_height, scroll_y, scroll_x]"
-    pub fn get_viewport_info_array(&self) -> String {
-        format!(
-            "[{},{},{},{}]",
-            self.viewport.canvas_width,
-            self.viewport.canvas_height,
-            self.viewport.scroll_y,
-            self.viewport.scroll_x
-        )
-    }
-
-    /// Get maximum scroll values as JSON string
-    /// Returns: "[max_scroll_x, max_scroll_y]"
-    pub fn get_max_scroll(&self) -> String {
-        let header_offset_x = if self.grid.show_headers { self.grid.row_header_width } else { 0.0 };
-        let header_offset_y = if self.grid.show_headers { self.grid.col_header_height } else { 0.0 };
-
-        let viewport_width = self.viewport.canvas_width - header_offset_x;
-        let viewport_height = self.viewport.canvas_height - header_offset_y;
-
-        let max_scroll_x = (self.grid.total_width() - viewport_width).max(0.0);
-        let max_scroll_y = (self.grid.total_height() - viewport_height).max(0.0);
-
-        format!("[{},{}]", max_scroll_x, max_scroll_y)
+        count
     }
 
     /// Get total content size (including headers) as JSON string
     /// Returns: "[total_width, total_height]"
     pub fn get_total_size(&self) -> String {
-        let header_offset_x = if self.grid.show_headers { self.grid.row_header_width } else { 0.0 };
-        let header_offset_y = if self.grid.show_headers { self.grid.col_header_height } else { 0.0 };
+        let header_offset_x = if self.grid.show_headers {
+            self.grid.row_header_width
+        } else {
+            0.0
+        };
+        let header_offset_y = if self.grid.show_headers {
+            self.grid.col_header_height
+        } else {
+            0.0
+        };
 
         let total_width = self.grid.total_width() + header_offset_x;
         let total_height = self.grid.total_height() + header_offset_y;
@@ -789,36 +703,46 @@ impl DataGrid {
     /// value_type: 0=empty, 1=text, 2=number, 3=boolean
     /// Example: "[[0, 0, 1, \"text\"], [1, 1, 2, \"123\"]]"
     pub fn set_cells_batch(&mut self, cells_data_json: &str) -> Result<(), JsValue> {
-        let cells_data: Vec<Vec<String>> = serde_json::from_str(cells_data_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid cells_data JSON: {}", e)
+        let data: Vec<[serde_json::Value; 4]> =
+            serde_json::from_str(cells_data_json).map_err(|e| GridError::InvalidJson {
+                error: e.to_string(),
             })?;
-
-        for cell_data in cells_data {
-            if cell_data.len() < 4 {
+        let index = |v: &serde_json::Value| {
+            v.as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .or_else(|| v.as_str()?.parse().ok())
+        };
+        for [r, c, kind, value] in data {
+            let (Some(row), Some(col), Some(kind)) = (index(&r), index(&c), index(&kind)) else {
                 continue;
-            }
-
-            let row = cell_data[0].parse::<usize>().unwrap_or(0);
-            let col = cell_data[1].parse::<usize>().unwrap_or(0);
-            let value_type = cell_data[2].parse::<u8>().unwrap_or(0);
-            let value_data = &cell_data[3];
-
-            if row >= self.grid.row_count() || col >= self.grid.col_count() {
-                continue;
-            }
-
-            let cell_value = match value_type {
-                1 => CellValue::Text(value_data.clone()),
-                2 => CellValue::Number(value_data.parse::<f64>().unwrap_or(0.0)),
-                3 => CellValue::Boolean(value_data == "true" || value_data == "1"),
-                _ => CellValue::Empty,
             };
-
-            self.grid.set_value(row, col, cell_value);
+            if !self.grid.can_edit(row, col) {
+                continue;
+            }
+            let text = value
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| value.to_string());
+            let cell = match kind {
+                0 => CellValue::Empty,
+                1 => CellValue::Text(text),
+                2 => match text.parse::<f64>() {
+                    Ok(n) if n.is_finite() => CellValue::Number(n),
+                    _ => continue,
+                },
+                3 => match text.as_str() {
+                    "true" | "1" => CellValue::Boolean(true),
+                    "false" | "0" => CellValue::Boolean(false),
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            if !self.grid.valid_input(row, col, &cell.to_string()) {
+                continue;
+            }
+            self.grid.set_value(row, col, cell);
             self.dirty_cells.insert((row, col));
         }
-
         Ok(())
     }
 
@@ -829,9 +753,9 @@ impl DataGrid {
     pub fn load_data_json(&mut self, data_json: &str) -> Result<(), JsValue> {
         log::debug!("load_data_json called with {} bytes", data_json.len());
 
-        let data: Vec<serde_json::Value> = serde_json::from_str(data_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid JSON data: {}", e)
+        let data: Vec<serde_json::Value> =
+            serde_json::from_str(data_json).map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON data: {}", e),
             })?;
 
         log::debug!("Parsed {} cell data entries", data.len());
@@ -847,7 +771,9 @@ impl DataGrid {
             }
 
             // Get column data type if configured
-            let expected_type = self.grid.get_column_config(col)
+            let expected_type = self
+                .grid
+                .get_column_config(col)
                 .map(|c| c.data_type.clone());
 
             let cell_value = match &cell_data["value"] {
@@ -863,9 +789,7 @@ impl DataGrid {
                             }
                         }
                         Some(DataType::Date) => CellValue::Date(s.clone()),
-                        Some(DataType::Boolean) => {
-                            CellValue::Boolean(s == "true" || s == "1")
-                        }
+                        Some(DataType::Boolean) => CellValue::Boolean(s == "true" || s == "1"),
                         _ => CellValue::Text(s.clone()),
                     }
                 }
@@ -889,14 +813,24 @@ impl DataGrid {
             }
         }
 
-        log::debug!("load_data_json completed. Loaded {} cells, {} dirty cells", loaded_count, self.dirty_cells.len());
+        log::debug!(
+            "load_data_json completed. Loaded {} cells, {} dirty cells",
+            loaded_count,
+            self.dirty_cells.len()
+        );
 
         Ok(())
     }
 
     /// Load data for a specific range (for lazy loading)
     /// Returns true if data is already loaded, false if needs loading
-    pub fn is_range_loaded(&self, start_row: usize, end_row: usize, start_col: usize, end_col: usize) -> bool {
+    pub fn is_range_loaded(
+        &self,
+        start_row: usize,
+        end_row: usize,
+        start_col: usize,
+        end_col: usize,
+    ) -> bool {
         // Check if any cells in the range have data
         let mut has_data = false;
         for row in start_row..=end_row.min(self.grid.row_count().saturating_sub(1)) {
@@ -924,105 +858,64 @@ impl DataGrid {
 
             let new_selection = match command {
                 NavigationCommand::MoveUp => {
-                    current.and_then(|(row, col)| {
-                        if row > 0 {
-                            Some((row - 1, col))
-                        } else {
-                            None
-                        }
-                    })
+                    current.and_then(
+                        |(row, col)| {
+                            if row > 0 {
+                                Some((row - 1, col))
+                            } else {
+                                None
+                            }
+                        },
+                    )
                 }
-                NavigationCommand::MoveDown => {
-                    current.and_then(|(row, col)| {
-                        if row < self.grid.row_count() - 1 {
-                            Some((row + 1, col))
-                        } else {
-                            None
-                        }
-                    })
-                }
+                NavigationCommand::MoveDown => current.and_then(|(row, col)| {
+                    if row < self.grid.row_count() - 1 {
+                        Some((row + 1, col))
+                    } else {
+                        None
+                    }
+                }),
                 NavigationCommand::MoveLeft => {
-                    current.and_then(|(row, col)| {
-                        if col > 0 {
-                            Some((row, col - 1))
-                        } else {
-                            None
-                        }
-                    })
+                    current.and_then(
+                        |(row, col)| {
+                            if col > 0 {
+                                Some((row, col - 1))
+                            } else {
+                                None
+                            }
+                        },
+                    )
                 }
-                NavigationCommand::MoveRight => {
-                    current.and_then(|(row, col)| {
-                        if col < self.grid.col_count() - 1 {
-                            Some((row, col + 1))
-                        } else {
-                            None
-                        }
-                    })
-                }
-                NavigationCommand::PageUp => {
-                    current.map(|(row, col)| {
-                        let page_size = self.viewport.visible_row_count();
-                        let new_row = row.saturating_sub(page_size);
-                        (new_row, col)
-                    })
-                }
-                NavigationCommand::PageDown => {
-                    current.map(|(row, col)| {
-                        let page_size = self.viewport.visible_row_count();
-                        let new_row = (row + page_size).min(self.grid.row_count() - 1);
-                        (new_row, col)
-                    })
-                }
-                NavigationCommand::Home => {
-                    current.map(|(row, _)| (row, 0))
-                }
-                NavigationCommand::End => {
-                    current.map(|(row, _)| (row, self.grid.col_count() - 1))
-                }
-                NavigationCommand::DocumentStart => {
-                    Some((0, 0))
-                }
+                NavigationCommand::MoveRight => current.and_then(|(row, col)| {
+                    if col < self.grid.col_count() - 1 {
+                        Some((row, col + 1))
+                    } else {
+                        None
+                    }
+                }),
+                NavigationCommand::PageUp => current.map(|(row, col)| {
+                    let page_size = self.viewport.visible_row_count();
+                    let new_row = row.saturating_sub(page_size);
+                    (new_row, col)
+                }),
+                NavigationCommand::PageDown => current.map(|(row, col)| {
+                    let page_size = self.viewport.visible_row_count();
+                    let new_row = (row + page_size).min(self.grid.row_count() - 1);
+                    (new_row, col)
+                }),
+                NavigationCommand::Home => current.map(|(row, _)| (row, 0)),
+                NavigationCommand::End => current.map(|(row, _)| (row, self.grid.col_count() - 1)),
+                NavigationCommand::DocumentStart => Some((0, 0)),
                 NavigationCommand::DocumentEnd => {
                     Some((self.grid.row_count() - 1, self.grid.col_count() - 1))
                 }
                 NavigationCommand::Delete => {
-                    // Clear cell content for all selected cells
-                    if !self.selection.is_empty() {
-                        // Collect old values for undo
-                        let mut cells_to_clear = Vec::new();
-                        for (row, col) in self.selection.get_cells() {
-                            let old_value = self.grid.get_value(row, col);
-                            cells_to_clear.push((row, col, old_value));
-                        }
-
-                        // Clear all cells
-                        for (row, col, _) in &cells_to_clear {
-                            self.grid.set_value(*row, *col, CellValue::Empty);
-                        }
-
-                        // Record undo action
-                        let action = EditAction::ClearCells { cells: cells_to_clear };
-                        self.undo_redo.undo_stack.push(action);
-                        self.undo_redo.redo_stack.clear();
-
-                        log::debug!("Cleared {} cell(s)", self.selection.get_selection_count());
-                        return true; // Force render
-                    } else if let Some((row, col)) = current {
-                        // Single cell clear
-                        let old_value = self.grid.get_value(row, col);
-                        self.grid.set_value(row, col, CellValue::Empty);
-
-                        // Record undo action
-                        let action = EditAction::ClearCells {
-                            cells: vec![(row, col, old_value)]
-                        };
-                        self.undo_redo.undo_stack.push(action);
-                        self.undo_redo.redo_stack.clear();
-
-                        log::debug!("Cleared cell: ({}, {})", row, col);
-                        return true; // Force render
+                    let mut selected = self.selection.get_cells();
+                    if selected.is_empty() {
+                        selected.extend(current);
                     }
-                    None
+                    self.apply_edits(selected.into_iter().map(|(r, c)| (r, c, "")));
+                    return true;
                 }
                 NavigationCommand::Undo => {
                     if self.undo() {
@@ -1104,78 +997,72 @@ impl DataGrid {
         let shift = event.shift_key();
 
         // Get navigation command with modifiers
-        if let Some(command) = self.keyboard_handler.handle_key_with_modifiers(&key, ctrl, shift) {
+        if let Some(command) = self
+            .keyboard_handler
+            .handle_key_with_modifiers(&key, ctrl, shift)
+        {
             let current = self.mouse_handler.selected_cell;
 
             let new_selection = match command {
                 NavigationCommand::MoveUp => {
-                    current.and_then(|(row, col)| {
-                        if row > 0 {
-                            Some((row - 1, col))
-                        } else {
-                            None
-                        }
-                    })
+                    current.and_then(
+                        |(row, col)| {
+                            if row > 0 {
+                                Some((row - 1, col))
+                            } else {
+                                None
+                            }
+                        },
+                    )
                 }
-                NavigationCommand::MoveDown => {
-                    current.and_then(|(row, col)| {
-                        if row < self.grid.row_count() - 1 {
-                            Some((row + 1, col))
-                        } else {
-                            None
-                        }
-                    })
-                }
+                NavigationCommand::MoveDown => current.and_then(|(row, col)| {
+                    if row < self.grid.row_count() - 1 {
+                        Some((row + 1, col))
+                    } else {
+                        None
+                    }
+                }),
                 NavigationCommand::MoveLeft => {
-                    current.and_then(|(row, col)| {
-                        if col > 0 {
-                            Some((row, col - 1))
-                        } else {
-                            None
-                        }
-                    })
+                    current.and_then(
+                        |(row, col)| {
+                            if col > 0 {
+                                Some((row, col - 1))
+                            } else {
+                                None
+                            }
+                        },
+                    )
                 }
-                NavigationCommand::MoveRight => {
-                    current.and_then(|(row, col)| {
-                        if col < self.grid.col_count() - 1 {
-                            Some((row, col + 1))
-                        } else {
-                            None
-                        }
-                    })
-                }
-                NavigationCommand::PageUp => {
-                    current.map(|(row, col)| {
-                        let page_size = self.viewport.visible_row_count();
-                        let new_row = row.saturating_sub(page_size);
-                        (new_row, col)
-                    })
-                }
-                NavigationCommand::PageDown => {
-                    current.map(|(row, col)| {
-                        let page_size = self.viewport.visible_row_count();
-                        let new_row = (row + page_size).min(self.grid.row_count() - 1);
-                        (new_row, col)
-                    })
-                }
-                NavigationCommand::Home => {
-                    current.map(|(row, _)| (row, 0))
-                }
-                NavigationCommand::End => {
-                    current.map(|(row, _)| (row, self.grid.col_count() - 1))
-                }
-                NavigationCommand::DocumentStart => {
-                    Some((0, 0))
-                }
+                NavigationCommand::MoveRight => current.and_then(|(row, col)| {
+                    if col < self.grid.col_count() - 1 {
+                        Some((row, col + 1))
+                    } else {
+                        None
+                    }
+                }),
+                NavigationCommand::PageUp => current.map(|(row, col)| {
+                    let page_size = self.viewport.visible_row_count();
+                    let new_row = row.saturating_sub(page_size);
+                    (new_row, col)
+                }),
+                NavigationCommand::PageDown => current.map(|(row, col)| {
+                    let page_size = self.viewport.visible_row_count();
+                    let new_row = (row + page_size).min(self.grid.row_count() - 1);
+                    (new_row, col)
+                }),
+                NavigationCommand::Home => current.map(|(row, _)| (row, 0)),
+                NavigationCommand::End => current.map(|(row, _)| (row, self.grid.col_count() - 1)),
+                NavigationCommand::DocumentStart => Some((0, 0)),
                 NavigationCommand::DocumentEnd => {
                     Some((self.grid.row_count() - 1, self.grid.col_count() - 1))
                 }
                 NavigationCommand::Delete => {
-                    if let Some((row, col)) = current {
-                        self.grid.set_value(row, col, CellValue::Empty);
-                        log::debug!("Cleared cell: ({}, {})", row, col);
+                    let mut selected = self.selection.get_cells();
+                    if selected.is_empty() {
+                        selected.extend(current);
                     }
-                    None
+                    self.apply_edits(selected.into_iter().map(|(r, c)| (r, c, "")));
+                    return true;
                 }
                 NavigationCommand::Undo => {
                     if self.undo() {
@@ -1229,79 +1116,79 @@ impl DataGrid {
     }
 
     /// Handle keyboard with key string and modifier flags (called from JavaScript)
-    pub fn handle_keyboard_with_modifiers_key(&mut self, key: &str, ctrl: bool, shift: bool) -> bool {
+    pub fn handle_keyboard_with_modifiers_key(
+        &mut self,
+        key: &str,
+        ctrl: bool,
+        shift: bool,
+    ) -> bool {
         // Get navigation command with modifiers
-        if let Some(command) = self.keyboard_handler.handle_key_with_modifiers(key, ctrl, shift) {
+        if let Some(command) = self
+            .keyboard_handler
+            .handle_key_with_modifiers(key, ctrl, shift)
+        {
             let current = self.mouse_handler.selected_cell;
 
             let new_selection = match command {
                 NavigationCommand::MoveUp => {
-                    current.and_then(|(row, col)| {
-                        if row > 0 {
-                            Some((row - 1, col))
-                        } else {
-                            None
-                        }
-                    })
+                    current.and_then(
+                        |(row, col)| {
+                            if row > 0 {
+                                Some((row - 1, col))
+                            } else {
+                                None
+                            }
+                        },
+                    )
                 }
-                NavigationCommand::MoveDown => {
-                    current.and_then(|(row, col)| {
-                        if row < self.grid.row_count() - 1 {
-                            Some((row + 1, col))
-                        } else {
-                            None
-                        }
-                    })
-                }
+                NavigationCommand::MoveDown => current.and_then(|(row, col)| {
+                    if row < self.grid.row_count() - 1 {
+                        Some((row + 1, col))
+                    } else {
+                        None
+                    }
+                }),
                 NavigationCommand::MoveLeft => {
-                    current.and_then(|(row, col)| {
-                        if col > 0 {
-                            Some((row, col - 1))
-                        } else {
-                            None
-                        }
-                    })
+                    current.and_then(
+                        |(row, col)| {
+                            if col > 0 {
+                                Some((row, col - 1))
+                            } else {
+                                None
+                            }
+                        },
+                    )
                 }
-                NavigationCommand::MoveRight => {
-                    current.and_then(|(row, col)| {
-                        if col < self.grid.col_count() - 1 {
-                            Some((row, col + 1))
-                        } else {
-                            None
-                        }
-                    })
-                }
-                NavigationCommand::PageUp => {
-                    current.map(|(row, col)| {
-                        let page_size = self.viewport.visible_row_count();
-                        let new_row = row.saturating_sub(page_size);
-                        (new_row, col)
-                    })
-                }
-                NavigationCommand::PageDown => {
-                    current.map(|(row, col)| {
-                        let page_size = self.viewport.visible_row_count();
-                        let new_row = (row + page_size).min(self.grid.row_count() - 1);
-                        (new_row, col)
-                    })
-                }
-                NavigationCommand::Home => {
-                    current.map(|(row, _)| (row, 0))
-                }
-                NavigationCommand::End => {
-                    current.map(|(row, _)| (row, self.grid.col_count() - 1))
-                }
-                NavigationCommand::DocumentStart => {
-                    Some((0, 0))
-                }
+                NavigationCommand::MoveRight => current.and_then(|(row, col)| {
+                    if col < self.grid.col_count() - 1 {
+                        Some((row, col + 1))
+                    } else {
+                        None
+                    }
+                }),
+                NavigationCommand::PageUp => current.map(|(row, col)| {
+                    let page_size = self.viewport.visible_row_count();
+                    let new_row = row.saturating_sub(page_size);
+                    (new_row, col)
+                }),
+                NavigationCommand::PageDown => current.map(|(row, col)| {
+                    let page_size = self.viewport.visible_row_count();
+                    let new_row = (row + page_size).min(self.grid.row_count() - 1);
+                    (new_row, col)
+                }),
+                NavigationCommand::Home => current.map(|(row, _)| (row, 0)),
+                NavigationCommand::End => current.map(|(row, _)| (row, self.grid.col_count() - 1)),
+                NavigationCommand::DocumentStart => Some((0, 0)),
                 NavigationCommand::DocumentEnd => {
                     Some((self.grid.row_count() - 1, self.grid.col_count() - 1))
                 }
                 NavigationCommand::Delete => {
-                    if let Some((row, col)) = current {
-                        self.grid.set_value(row, col, CellValue::Empty);
+                    let mut selected = self.selection.get_cells();
+                    if selected.is_empty() {
+                        selected.extend(current);
                     }
-                    None
+                    self.apply_edits(selected.into_iter().map(|(r, c)| (r, c, "")));
+                    return true;
                 }
                 NavigationCommand::Undo => {
                     if self.undo() {
@@ -1402,57 +1289,11 @@ impl DataGrid {
         }
     }
 
-    /// Start editing a cell (called from JavaScript)
-    pub fn start_edit(&mut self, row: usize, col: usize) -> bool {
-        // Use the EditingState's start_edit method
-        self.editing.start_edit(row, col, &self.grid)
-    }
-
-    /// End editing mode
-    pub fn end_edit(&mut self) {
-        // Use the EditingState's end_edit method
-        self.editing.end_edit();
-    }
-
-    /// Check if currently editing
-    pub fn is_editing(&self) -> bool {
-        // Use the EditingState's is_editing method
-        self.editing.is_editing()
-    }
-
-    /// Update cell value during editing
-    pub fn update_cell_value(&mut self, row: usize, col: usize, value: String) {
-        // Record old value for undo
-        let old_value = self.grid.get_value(row, col);
-        let new_value = CellValue::Text(value.clone());
-
-        log::info!("[UndoRedo] Recording cell edit: ({}, {}) \"{}\" -> \"{}\"",
-                   row, col,
-                   old_value.to_string(),
-                   new_value.to_string());
-
-        // Update the cell
-        self.editing.update_cell_value(row, col, value, &mut self.grid);
-
-        // Record undo action
-        let action = EditAction::SetValue {
-            row,
-            col,
-            old_value: old_value.clone(),
-            new_value: new_value.clone(),
-        };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-
-        log::info!("[UndoRedo] Undo stack size: {}, Can undo: {}",
-                   self.undo_redo.undo_stack.len(),
-                   !self.undo_redo.undo_stack.is_empty());
-    }
-
     /// Get cell position for editing (returns canvas coordinates)
     pub fn get_cell_edit_rect(&self, row: usize, col: usize) -> Vec<f32> {
         // Use the EditingState's get_cell_edit_rect method
-        self.editing.get_cell_edit_rect(row, col, &self.grid, &self.viewport)
+        self.editing
+            .get_cell_edit_rect(row, col, &self.grid, &self.viewport)
     }
 
     /// Handle double-click for editing
@@ -1486,13 +1327,15 @@ impl DataGrid {
     /// Returns: "col" for column resize, "row" for row resize, "none" otherwise
     pub fn check_resize_handle(&self, x: f32, y: f32) -> String {
         // Use ResizeState's check_resize_handle method
-        self.resize.check_resize_handle(x, y, &self.grid, &self.viewport)
+        self.resize
+            .check_resize_handle(x, y, &self.grid, &self.viewport)
     }
 
     /// Start column or row resize
     pub fn start_resize(&mut self, x: f32, y: f32, resize_type: &str) -> bool {
         // Use ResizeState's start_resize method with viewport information
-        self.resize.start_resize(x, y, resize_type, &self.grid, &self.viewport)
+        self.resize
+            .start_resize(x, y, resize_type, &self.grid, &self.viewport)
     }
 
     /// Update resize during drag
@@ -1529,7 +1372,12 @@ impl DataGrid {
 
     /// Select range from anchor to target cell
     fn select_range(&mut self, target_row: usize, target_col: usize) {
-        self.selection.select_range(target_row, target_col, self.grid.row_count(), self.grid.col_count())
+        self.selection.select_range(
+            target_row,
+            target_col,
+            self.grid.row_count(),
+            self.grid.col_count(),
+        )
     }
 
     /// Clear all selections
@@ -1546,7 +1394,8 @@ impl DataGrid {
     /// Get the currently selected cell (first cell in selection)
     /// Returns: "[row, col]" or null if no selection
     pub fn get_selected_cell(&self) -> Option<String> {
-        self.selection.get_cells()
+        self.selection
+            .get_cells()
             .first()
             .map(|(row, col)| format!("[{},{}]", row, col))
     }
@@ -1567,359 +1416,20 @@ impl DataGrid {
 
     /// Select all cells (Ctrl+A)
     pub fn select_all(&mut self) {
-        self.selection.select_all(self.grid.row_count(), self.grid.col_count());
+        self.selection
+            .select_all(self.grid.row_count(), self.grid.col_count());
     }
 
     /// Select entire row
     pub fn select_row(&mut self, row: usize) {
-        self.selection.select_row(row, self.grid.row_count(), self.grid.col_count());
+        self.selection
+            .select_row(row, self.grid.row_count(), self.grid.col_count());
     }
 
     /// Select entire column
     pub fn select_col(&mut self, col: usize) {
-        self.selection.select_col(col, self.grid.row_count(), self.grid.col_count());
-    }
-
-    /// Copy selected cells to TSV (Tab-Separated Values) format
-    /// Returns a string with cells separated by tabs and rows separated by newlines
-    pub fn copy_selected_cells(&self) -> String {
-        if self.selection.is_empty() {
-            return String::new();
-        }
-
-        // Get sorted selected cells
-        let cells = self.selection.get_cells_sorted();
-
-        // Find the bounding box
-        let min_row = cells.iter().map(|(r, _)| r).min().unwrap();
-        let max_row = cells.iter().map(|(r, _)| r).max().unwrap();
-        let min_col = cells.iter().map(|(_, c)| c).min().unwrap();
-        let max_col = cells.iter().map(|(_, c)| c).max().unwrap();
-
-        // Build TSV string
-        let mut result = String::new();
-        for row in *min_row..=*max_row {
-            for col in *min_col..=*max_col {
-                if self.selection.is_selected(row, col) {
-                    let value = self.grid.get_value_string(row, col);
-                    result.push_str(&value);
-                } else {
-                    // Empty cell in the rectangular selection
-                    result.push_str("");
-                }
-
-                if col < *max_col {
-                    result.push('\t');
-                }
-            }
-            if row < *max_row {
-                result.push('\n');
-            }
-        }
-
-        result
-    }
-
-    /// Cut selected cells (copy and then clear)
-    pub fn cut_selected_cells(&mut self) -> String {
-        // First copy the cells
-        let clipboard_text = self.copy_selected_cells();
-
-        // Then clear all selected cells
-        let cells_to_clear = self.selection.get_cells();
-        for (row, col) in cells_to_clear {
-            self.grid.set_value(row, col, CellValue::Empty);
-        }
-
-        clipboard_text
-    }
-
-    /// Paste cells from TSV (Tab-Separated Values) format
-    /// Pastes starting from the current focus cell
-    pub fn paste_cells(&mut self, tsv_text: String) -> Result<(), GridError> {
-        if tsv_text.is_empty() {
-            return Ok(());
-        }
-
-        // Determine starting position (focus cell or first selected cell)
-        let (start_row, start_col) = if let Some(anchor) = self.selection.get_selection_anchor() {
-            anchor
-        } else if !self.selection.is_empty() {
-            let cells = self.selection.get_cells_sorted();
-            cells[0]
-        } else {
-            return Err(GridError::PasteFailed {
-                reason: "No cell selected for paste".to_string(),
-            });
-        };
-
-        // Parse TSV and paste, recording old and new values for undo/redo
-        let mut changed_cells = Vec::new();
-        let lines: Vec<&str> = tsv_text.lines().collect();
-
-        for (row_offset, line) in lines.iter().enumerate() {
-            let target_row = start_row + row_offset;
-            if target_row >= self.grid.row_count() {
-                break; // Don't paste beyond grid bounds
-            }
-
-            let values: Vec<&str> = line.split('\t').collect();
-            for (col_offset, value) in values.iter().enumerate() {
-                let target_col = start_col + col_offset;
-                if target_col >= self.grid.col_count() {
-                    break; // Don't paste beyond grid bounds
-                }
-
-                // Record old value for undo
-                let old_value = self.grid.get_value(target_row, target_col);
-
-                // Create cell value
-                let new_value = if value.is_empty() {
-                    CellValue::Empty
-                } else if let Ok(num) = value.parse::<f64>() {
-                    CellValue::Number(num)
-                } else if *value == "true" || *value == "false" {
-                    CellValue::Boolean(*value == "true")
-                } else {
-                    CellValue::Text(value.to_string())
-                };
-
-                self.grid.set_value(target_row, target_col, new_value.clone());
-                changed_cells.push((target_row, target_col, old_value, new_value));
-            }
-        }
-
-        // Record undo action for all pasted cells
-        if !changed_cells.is_empty() {
-            let action = EditAction::SetMultipleCells { cells: changed_cells };
-            self.undo_redo.undo_stack.push(action);
-            self.undo_redo.redo_stack.clear();
-        }
-
-        Ok(())
-    }
-
-    /// Helper: Get current cell style (for undo tracking)
-    fn get_cell_style(&self, row: usize, col: usize) -> CellStyle {
-        if let Some(cell) = self.grid.get_cell(row, col) {
-            CellStyle {
-                bg_color: cell.bg_color,
-                fg_color: cell.fg_color,
-                font_bold: cell.font_bold,
-                font_italic: cell.font_italic,
-            }
-        } else {
-            CellStyle {
-                bg_color: None,
-                fg_color: None,
-                font_bold: false,
-                font_italic: false,
-            }
-        }
-    }
-
-    /// Set background color for a cell (RGBA as u32: 0xRRGGBBAA)
-    pub fn set_cell_bg_color(&mut self, row: usize, col: usize, color: u32) {
-        let old_style = self.get_cell_style(row, col);
-
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.bg_color = Some(color);
-        } else {
-            // Create cell if it doesn't exist
-            let mut cell = Cell::empty();
-            cell.bg_color = Some(color);
-            self.grid.set_cell(row, col, cell);
-        }
-
-        let new_style = self.get_cell_style(row, col);
-        let action = EditAction::SetStyle { row, col, old_style, new_style };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-    }
-
-    /// Set background color for a cell without recording to undo stack (useful for bulk styling)
-    pub fn set_cell_bg_color_no_undo(&mut self, row: usize, col: usize, color: u32) {
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.bg_color = Some(color);
-        } else {
-            // Create cell if it doesn't exist
-            let mut cell = Cell::empty();
-            cell.bg_color = Some(color);
-            self.grid.set_cell(row, col, cell);
-        }
-        // Note: We do NOT record to undo stack
-    }
-
-    /// Set foreground (text) color for a cell (RGBA as u32: 0xRRGGBBAA)
-    pub fn set_cell_fg_color(&mut self, row: usize, col: usize, color: u32) {
-        let old_style = self.get_cell_style(row, col);
-
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.fg_color = Some(color);
-        } else {
-            let mut cell = Cell::empty();
-            cell.fg_color = Some(color);
-            self.grid.set_cell(row, col, cell);
-        }
-
-        let new_style = self.get_cell_style(row, col);
-        let action = EditAction::SetStyle { row, col, old_style, new_style };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-    }
-
-    /// Set font style for a cell
-    pub fn set_cell_font_style(&mut self, row: usize, col: usize, bold: bool, italic: bool) {
-        let old_style = self.get_cell_style(row, col);
-
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.font_bold = bold;
-            cell.font_italic = italic;
-        } else {
-            let mut cell = Cell::empty();
-            cell.font_bold = bold;
-            cell.font_italic = italic;
-            self.grid.set_cell(row, col, cell);
-        }
-
-        let new_style = self.get_cell_style(row, col);
-        let action = EditAction::SetStyle { row, col, old_style, new_style };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-    }
-
-    /// Clear background color for a cell
-    pub fn clear_cell_bg_color(&mut self, row: usize, col: usize) {
-        let old_style = self.get_cell_style(row, col);
-
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.bg_color = None;
-        }
-
-        let new_style = self.get_cell_style(row, col);
-        let action = EditAction::SetStyle { row, col, old_style, new_style };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-    }
-
-    /// Clear foreground color for a cell
-    pub fn clear_cell_fg_color(&mut self, row: usize, col: usize) {
-        let old_style = self.get_cell_style(row, col);
-
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.fg_color = None;
-        }
-
-        let new_style = self.get_cell_style(row, col);
-        let action = EditAction::SetStyle { row, col, old_style, new_style };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-    }
-
-    /// Set cell style (background, foreground, font) in one call
-    pub fn set_cell_style(
-        &mut self,
-        row: usize,
-        col: usize,
-        bg_color: Option<u32>,
-        fg_color: Option<u32>,
-        bold: bool,
-        italic: bool,
-    ) {
-        let old_style = self.get_cell_style(row, col);
-
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.bg_color = bg_color;
-            cell.fg_color = fg_color;
-            cell.font_bold = bold;
-            cell.font_italic = italic;
-        } else {
-            let mut cell = Cell::empty();
-            cell.bg_color = bg_color;
-            cell.fg_color = fg_color;
-            cell.font_bold = bold;
-            cell.font_italic = italic;
-            self.grid.set_cell(row, col, cell);
-        }
-
-        let new_style = self.get_cell_style(row, col);
-        let action = EditAction::SetStyle { row, col, old_style, new_style };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-    }
-
-    /// Set custom border for a cell (top, right, bottom, or left)
-    /// side: 0=top, 1=right, 2=bottom, 3=left
-    pub fn set_cell_border(&mut self, row: usize, col: usize, side: u8, color: u32, width: f32) {
-        // Get or create borders for this cell
-        let mut borders = self.grid.get_cell_borders(row, col)
-            .cloned()
-            .unwrap_or_default();
-
-        let border = Some(CellBorder { color, width });
-        match side {
-            0 => borders.top = border,
-            1 => borders.right = border,
-            2 => borders.bottom = border,
-            3 => borders.left = border,
-            _ => {}
-        }
-
-        self.grid.set_cell_borders_at(row, col, borders);
-    }
-
-    /// Set all borders for a cell at once
-    pub fn set_cell_borders(&mut self, row: usize, col: usize, color: u32, width: f32) {
-        let border = Some(CellBorder { color, width });
-        let borders = CellBorders {
-            top: border.clone(),
-            right: border.clone(),
-            bottom: border.clone(),
-            left: border,
-        };
-        self.grid.set_cell_borders_at(row, col, borders);
-    }
-
-    /// Clear border for a cell side
-    /// side: 0=top, 1=right, 2=bottom, 3=left, 4=all
-    pub fn clear_cell_border(&mut self, row: usize, col: usize, side: u8) {
-        if side == 4 {
-            // Clear all borders by removing the entry
-            self.grid.remove_cell_borders(row, col);
-        } else if let Some(borders) = self.grid.get_cell_borders(row, col) {
-            // Clone borders and modify
-            let mut new_borders = borders.clone();
-            match side {
-                0 => new_borders.top = None,
-                1 => new_borders.right = None,
-                2 => new_borders.bottom = None,
-                3 => new_borders.left = None,
-                _ => {}
-            }
-            // If all borders are None, remove the entry; otherwise update it
-            if new_borders.top.is_none() && new_borders.right.is_none()
-                && new_borders.bottom.is_none() && new_borders.left.is_none() {
-                self.grid.remove_cell_borders(row, col);
-            } else {
-                self.grid.set_cell_borders_at(row, col, new_borders);
-            }
-        }
-    }
-
-    // ========== Column Grouping API ==========
-
-    /// Add a column group for multi-level headers
-    /// @param label - Group label text
-    /// @param start_col - First column in group (0-indexed)
-    /// @param end_col - Last column in group (0-indexed, inclusive)
-    /// @param level - Header level (0 = top level, 1 = second level, etc.)
-    pub fn add_column_group(&mut self, label: String, start_col: usize, end_col: usize, level: usize) {
-        self.grid.add_column_group(label, start_col, end_col, level);
-    }
-
-    /// Clear all column groups (revert to single-level headers)
-    pub fn clear_column_groups(&mut self) {
-        self.grid.clear_column_groups();
+        self.selection
+            .select_col(col, self.grid.row_count(), self.grid.col_count());
     }
 
     /// Set the height of each header row (default: 30px)
@@ -1956,9 +1466,11 @@ impl DataGrid {
     /// Returns JSON string: {"pattern": "regex", "message": "error msg"} or empty string if no validation
     pub fn get_column_validation(&self, col: usize) -> String {
         if let Some((pattern, message)) = self.grid.get_column_validation(col) {
-            return format!(r#"{{"pattern":"{}","message":"{}"}}"#,
-                         pattern.replace("\\", "\\\\").replace("\"", "\\\""),
-                         message.replace("\\", "\\\\").replace("\"", "\\\""));
+            return format!(
+                r#"{{"pattern":"{}","message":"{}"}}"#,
+                pattern.replace("\\", "\\\\").replace("\"", "\\\""),
+                message.replace("\\", "\\\\").replace("\"", "\\\"")
+            );
         }
         String::new()
     }
@@ -1981,10 +1493,14 @@ impl DataGrid {
     /// Returns: "[true, false, true, ...]"
     pub fn get_all_column_editable_status(&self) -> String {
         let status = self.grid.get_all_column_editable_status();
-        format!("[{}]", status.iter()
-            .map(|b| b.to_string())
-            .collect::<Vec<_>>()
-            .join(","))
+        format!(
+            "[{}]",
+            status
+                .iter()
+                .map(|b| b.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        )
     }
 
     /// Set column header name
@@ -1994,154 +1510,6 @@ impl DataGrid {
         if col < self.grid.column_configs.len() {
             self.grid.column_configs[col].display_name = name.to_string();
         }
-    }
-
-    /// Insert a row at the specified position
-    pub fn insert_row(&mut self, at_index: usize) {
-        // Record action for undo (insert is opposite of delete, so we store as DeleteRow)
-        let action = EditAction::DeleteRow {
-            index: at_index,
-            cells: Vec::new(), // Empty row being inserted
-        };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-
-        self.grid.insert_row(at_index);
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-    }
-
-    /// Delete a row at the specified position
-    pub fn delete_row(&mut self, index: usize) {
-        // Save cells before deletion for undo
-        let cells = self.grid.get_row_cells(index);
-
-        let action = EditAction::InsertRow {
-            index,
-            cells,
-        };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-
-        self.grid.delete_row(index);
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-    }
-
-    /// Delete multiple rows at once
-    /// @param indices - JSON array of row indices to delete, e.g., "[0, 2, 5]"
-    pub fn delete_rows(&mut self, indices_json: String) -> Result<(), JsValue> {
-        // Parse indices
-        let indices: Vec<usize> = serde_json::from_str(&indices_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Failed to parse indices: {}", e)
-            })?;
-
-        if indices.is_empty() {
-            return Ok(());
-        }
-
-        // Sort indices in descending order to delete from bottom to top
-        // This prevents index shifting issues
-        let mut sorted_indices = indices.clone();
-        sorted_indices.sort_unstable();
-        sorted_indices.reverse();
-
-        // Save all rows for undo
-        let mut deleted_rows = Vec::new();
-        for &index in &sorted_indices {
-            if index < self.grid.row_count() {
-                let cells = self.grid.get_row_cells(index);
-                deleted_rows.push((index, cells));
-            }
-        }
-
-        // Record undo action
-        let action = EditAction::DeleteRows {
-            rows: deleted_rows.clone(),
-        };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-
-        // Delete rows from bottom to top
-        for &index in &sorted_indices {
-            if index < self.grid.row_count() {
-                self.grid.delete_row(index);
-            }
-        }
-
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-
-        Ok(())
-    }
-
-    /// Get unique row indices from selected cells
-    /// Returns JSON array of row indices, e.g., "[0, 2, 5]"
-    pub fn get_selected_row_indices(&self) -> String {
-        let rows = self.selection.get_selected_row_indices();
-        serde_json::to_string(&rows).unwrap_or_else(|_| "[]".to_string())
-    }
-
-    /// Insert a column at the specified position
-    pub fn insert_column(&mut self, at_index: usize) {
-        // Record action for undo (insert is opposite of delete, so we store as DeleteColumn)
-        let action = EditAction::DeleteColumn {
-            index: at_index,
-            cells: Vec::new(), // Empty column being inserted
-        };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-
-        self.grid.insert_column(at_index);
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-    }
-
-    /// Delete a column at the specified position
-    pub fn delete_column(&mut self, index: usize) {
-        // Save cells before deletion for undo
-        let cells = self.grid.get_column_cells(index);
-
-        let action = EditAction::InsertColumn {
-            index,
-            cells,
-        };
-        self.undo_redo.undo_stack.push(action);
-        self.undo_redo.redo_stack.clear();
-
-        self.grid.delete_column(index);
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-    }
-
-    /// Delete all empty rows (rows with no non-empty cells)
-    pub fn delete_empty_rows(&mut self) -> usize {
-        let mut rows_to_delete = Vec::new();
-
-        // Find all empty rows
-        for row in 0..self.grid.row_count() {
-            let mut is_empty = true;
-            for col in 0..self.grid.col_count() {
-                if !self.grid.get_value(row, col).is_empty() {
-                    is_empty = false;
-                    break;
-                }
-            }
-            if is_empty {
-                rows_to_delete.push(row);
-            }
-        }
-
-        // Delete rows from bottom to top to maintain indices
-        let count = rows_to_delete.len();
-        for row in rows_to_delete.iter().rev() {
-            self.delete_row(*row);
-        }
-
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-        count
     }
 
     /// Check if a row is empty (all cells are empty)
@@ -2207,8 +1575,15 @@ impl DataGrid {
     }
 
     /// Search for text with options
-    pub fn search_text_with_options(&mut self, query: String, case_sensitive: bool, whole_word: bool) -> usize {
-        let count = self.search.search_text_with_options(query, case_sensitive, whole_word, &self.grid);
+    pub fn search_text_with_options(
+        &mut self,
+        query: String,
+        case_sensitive: bool,
+        whole_word: bool,
+    ) -> usize {
+        let count =
+            self.search
+                .search_text_with_options(query, case_sensitive, whole_word, &self.grid);
 
         if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
@@ -2241,8 +1616,14 @@ impl DataGrid {
     }
 
     /// Search using regular expression
-    pub fn search_regex(&mut self, pattern: String, case_sensitive: bool) -> Result<usize, GridError> {
-        let count = self.search.search_regex(pattern, case_sensitive, &self.grid)?;
+    pub fn search_regex(
+        &mut self,
+        pattern: String,
+        case_sensitive: bool,
+    ) -> Result<usize, GridError> {
+        let count = self
+            .search
+            .search_regex(pattern, case_sensitive, &self.grid)?;
 
         if let Some((row, col)) = self.search.get_first_result() {
             self.select_single_cell(row, col);
@@ -2284,7 +1665,11 @@ impl DataGrid {
 
     /// Replace current search result with new text
     pub fn replace_current(&mut self, replacement: String) -> bool {
-        let result = self.search.replace_current(replacement, &mut self.grid);
+        let Some((row, col)) = self.search.get_current_result() else {
+            return false;
+        };
+        let result = self.apply_edits([(row, col, replacement.as_str())]) > 0;
+        self.search.search_next();
         if result {
             // Update selection after search state moves to next result
             if let Some((row, col)) = self.search.get_current_result() {
@@ -2297,111 +1682,41 @@ impl DataGrid {
 
     /// Replace all search results with new text
     pub fn replace_all(&mut self, replacement: String) -> usize {
-        self.search.replace_all(replacement, &mut self.grid)
-    }
-
-    /// Replace in selection only
-    pub fn replace_in_selection(&mut self, search: String, replacement: String, case_sensitive: bool) -> usize {
-        SearchState::replace_in_selection(
-            search,
-            replacement,
-            case_sensitive,
-            &self.selection.selected_cells,
-            &mut self.grid,
+        let targets = std::mem::take(&mut self.search.search_results);
+        self.search.clear_search();
+        self.apply_edits(
+            targets
+                .into_iter()
+                .map(|(r, c)| (r, c, replacement.as_str())),
         )
     }
 
-    /// Sort by column
-    pub fn sort_by_column(&mut self, col: usize, ascending: bool) {
-        self.grid.sort_by_column(col, ascending);
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-    }
-
-    /// Toggle sort on column (click column header)
-    pub fn toggle_column_sort(&mut self, col: usize) {
-        // If already sorting by this column, toggle direction
-        if self.grid.sort_column == Some(col) {
-            self.sort_by_column(col, !self.grid.sort_ascending);
+    /// Replace in selection only
+    pub fn replace_in_selection(
+        &mut self,
+        search: String,
+        replacement: String,
+        case_sensitive: bool,
+    ) -> usize {
+        let query = if case_sensitive {
+            search
         } else {
-            // Otherwise, sort ascending
-            self.sort_by_column(col, true);
-        }
-    }
-
-    /// Get sort state for a column as JSON object
-    /// Returns: "{\"is_sorted\": true/false, \"is_ascending\": true/false}"
-    pub fn get_column_sort_state(&self, col: usize) -> String {
-        let (is_sorted, is_ascending) = if self.grid.sort_column == Some(col) {
-            (true, self.grid.sort_ascending)
-        } else {
-            (false, true)
+            search.to_lowercase()
         };
-        format!(r#"{{"is_sorted":{},"is_ascending":{}}}"#, is_sorted, is_ascending)
-    }
-
-    /// Add column to multi-column sort (for Shift+Click)
-    pub fn add_multi_column_sort(&mut self, col: usize, ascending: bool) {
-        self.grid.add_sort_column(col, ascending);
-        self.clear_selection();
-        self.viewport.update_visible_range(&self.grid);
-    }
-
-    /// Toggle column in multi-column sort
-    pub fn toggle_multi_column_sort(&mut self, col: usize) {
-        // Check if column is already in sort list
-        let existing = self.grid.sort_columns.iter()
-            .find(|(c, _)| *c == col)
-            .map(|(_, asc)| *asc);
-
-        match existing {
-            Some(true) => {
-                // Currently ascending, switch to descending
-                self.add_multi_column_sort(col, false);
+        let mut targets = self.selection.get_cells();
+        targets.retain(|&(r, c)| {
+            let text = self.grid.get_value_string(r, c);
+            if case_sensitive {
+                text.contains(&query)
+            } else {
+                text.to_lowercase().contains(&query)
             }
-            Some(false) => {
-                // Currently descending, remove from sort
-                self.grid.sort_columns.retain(|(c, _)| *c != col);
-                if self.grid.sort_columns.is_empty() {
-                    self.grid.sort_column = None;
-                } else {
-                    self.grid.sort_by_multiple_columns();
-                }
-                self.viewport.update_visible_range(&self.grid);
-            }
-            None => {
-                // Not in sort list, add as ascending
-                self.add_multi_column_sort(col, true);
-            }
-        }
-    }
-
-    /// Clear multi-column sort
-    pub fn clear_multi_column_sort(&mut self) {
-        self.grid.clear_multi_column_sort();
-        self.viewport.update_visible_range(&self.grid);
-    }
-
-    /// Get multi-column sort state as JSON array of [col, ascending] pairs
-    /// Returns: "[[col1, 1], [col2, 0], ...]" where 1=ascending, 0=descending
-    pub fn get_multi_column_sort_state(&self) -> String {
-        let state: Vec<Vec<u32>> = self.grid.sort_columns.iter()
-            .map(|(col, asc)| vec![*col as u32, if *asc { 1 } else { 0 }])
-            .collect();
-        serde_json::to_string(&state).unwrap_or_else(|_| "[]".to_string())
-    }
-
-    /// Check if a column is in multi-column sort
-    /// Returns JSON: "{\"is_sorted\": bool, \"is_ascending\": bool, \"sort_priority\": number}"
-    pub fn get_column_multi_sort_state(&self, col: usize) -> String {
-        if let Some((priority, (_, ascending))) = self.grid.sort_columns.iter()
-            .enumerate()
-            .find(|(_, (c, _))| *c == col)
-        {
-            format!(r#"{{"is_sorted":true,"is_ascending":{},"sort_priority":{}}}"#, ascending, priority)
-        } else {
-            r#"{"is_sorted":false,"is_ascending":true,"sort_priority":-1}"#.to_string()
-        }
+        });
+        self.apply_edits(
+            targets
+                .into_iter()
+                .map(|(r, c)| (r, c, replacement.as_str())),
+        )
     }
 
     /// Freeze first N rows
@@ -2432,52 +1747,6 @@ impl DataGrid {
     /// Set frozen column count
     pub fn set_frozen_cols(&mut self, count: usize) {
         self.grid.frozen_cols = count;
-    }
-
-    /// Undo last edit action
-    pub fn undo(&mut self) -> bool {
-        log::info!("[UndoRedo] Undo requested - stack size: {}", self.undo_redo.undo_stack.len());
-        let result = self.undo_redo.undo(&mut self.grid, &mut self.viewport);
-        log::info!("[UndoRedo] Undo completed: {}, remaining: {}", result, self.undo_redo.undo_stack.len());
-        result
-    }
-
-    /// Redo last undone action
-    pub fn redo(&mut self) -> bool {
-        log::info!("[UndoRedo] Redo requested - stack size: {}", self.undo_redo.redo_stack.len());
-        let result = self.undo_redo.redo(&mut self.grid, &mut self.viewport);
-        log::info!("[UndoRedo] Redo completed: {}, remaining: {}", result, self.undo_redo.redo_stack.len());
-        result
-    }
-
-    /// Check if undo is available
-    pub fn can_undo(&self) -> bool {
-        self.undo_redo.can_undo()
-    }
-
-    /// Check if redo is available
-    pub fn can_redo(&self) -> bool {
-        self.undo_redo.can_redo()
-    }
-
-    /// Get undo stack size
-    pub fn get_undo_count(&self) -> usize {
-        self.undo_redo.get_undo_count()
-    }
-
-    /// Get redo stack size
-    pub fn get_redo_count(&self) -> usize {
-        self.undo_redo.get_redo_count()
-    }
-
-    /// Clear undo history (useful after initial data load)
-    pub fn clear_undo_history(&mut self) {
-        self.undo_redo.clear_undo_history();
-    }
-
-    /// Clear redo history
-    pub fn clear_redo_history(&mut self) {
-        self.undo_redo.clear_redo_history();
     }
 
     /// Auto-fit column width to content
@@ -2546,9 +1815,8 @@ impl DataGrid {
 
     /// Filter column by empty cells
     pub fn filter_column_show_non_empty(&mut self, col: usize) {
-        self.grid.apply_column_filter(col, |value| {
-            !matches!(value, CellValue::Empty)
-        });
+        self.grid
+            .apply_column_filter(col, |value| !matches!(value, CellValue::Empty));
         self.viewport.update_visible_range(&self.grid);
     }
 
@@ -2605,7 +1873,8 @@ impl DataGrid {
             return 0.0;
         }
 
-        let avg_frame_time: f64 = self.fps_samples.iter().sum::<f64>() / self.fps_samples.len() as f64;
+        let avg_frame_time: f64 =
+            self.fps_samples.iter().sum::<f64>() / self.fps_samples.len() as f64;
         if avg_frame_time > 0.0 {
             1000.0 / avg_frame_time
         } else {
@@ -2713,14 +1982,6 @@ impl DataGrid {
 
     /// Optimize memory by reserving capacity for expected data size
     pub fn reserve_capacity(&mut self, expected_cells: usize) {
-        // Reserve capacity in undo/redo stacks
-        if self.undo_redo.undo_stack.capacity() < expected_cells {
-            self.undo_redo.undo_stack.reserve(expected_cells);
-        }
-        if self.undo_redo.redo_stack.capacity() < expected_cells {
-            self.undo_redo.redo_stack.reserve(expected_cells);
-        }
-
         // Reserve capacity for dirty cells tracking
         if self.dirty_cells.capacity() < expected_cells {
             self.dirty_cells.reserve(expected_cells);
@@ -2752,26 +2013,28 @@ impl DataGrid {
     /// Get estimated memory usage in bytes (approximate)
     pub fn get_memory_usage(&self) -> usize {
         let cell_count = self.grid.row_count() * self.grid.col_count();
-        let selected_cells_mem = self.selection.get_selection_count() * std::mem::size_of::<(usize, usize)>();
+        let selected_cells_mem =
+            self.selection.get_selection_count() * std::mem::size_of::<(usize, usize)>();
         let search_results_mem = self.search.memory_usage();
-        let undo_stack_mem = self.undo_redo.undo_stack.capacity() * std::mem::size_of::<EditAction>();
-        let redo_stack_mem = self.undo_redo.redo_stack.capacity() * std::mem::size_of::<EditAction>();
         let dirty_cells_mem = self.dirty_cells.len() * std::mem::size_of::<(usize, usize)>();
 
         // Base structure + hash maps + vectors
         let base_mem = std::mem::size_of::<Self>();
         let grid_mem = cell_count * 100; // Approximate per-cell overhead
 
-        base_mem + grid_mem + selected_cells_mem + search_results_mem +
-        undo_stack_mem + redo_stack_mem + dirty_cells_mem
+        base_mem
+            + grid_mem
+            + selected_cells_mem
+            + search_results_mem
+            + self.undo_redo.bytes()
+            + dirty_cells_mem
     }
 
     /// Compact memory by removing unused allocations
     pub fn compact_memory(&mut self) {
         // Shrink vectors to fit actual data
         self.search.shrink_to_fit();
-        self.undo_redo.undo_stack.shrink_to_fit();
-        self.undo_redo.redo_stack.shrink_to_fit();
+        self.undo_redo.shrink_to_fit();
         self.fps_samples.shrink_to_fit();
 
         // Keep dirty_cells and selected_cells at reasonable capacity
@@ -2822,7 +2085,13 @@ impl DataGrid {
 
     /// Export a specific range of data as JSON for worker processing
     /// Returns JSON array for the specified range
-    pub fn export_range_json(&self, start_row: usize, end_row: usize, start_col: usize, end_col: usize) -> String {
+    pub fn export_range_json(
+        &self,
+        start_row: usize,
+        end_row: usize,
+        start_col: usize,
+        end_col: usize,
+    ) -> String {
         let mut data = Vec::new();
 
         let end_row = end_row.min(self.grid.row_count() - 1);
@@ -2859,9 +2128,9 @@ impl DataGrid {
     /// Import processed data from worker thread
     /// Accepts JSON array: [{"row":0,"col":0,"value":"text","type":"text"}, ...]
     pub fn import_worker_result(&mut self, result_json: &str) -> Result<usize, JsValue> {
-        let data: Vec<serde_json::Value> = serde_json::from_str(result_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid JSON: {}", e)
+        let data: Vec<serde_json::Value> =
+            serde_json::from_str(result_json).map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid JSON: {}", e),
             })?;
 
         let mut updated_count = 0;
@@ -2875,20 +2144,30 @@ impl DataGrid {
             }
 
             let cell_value = match cell_data["type"].as_str() {
-                Some("text") => CellValue::Text(cell_data["value"].as_str().unwrap_or("").to_string()),
+                Some("text") => {
+                    CellValue::Text(cell_data["value"].as_str().unwrap_or("").to_string())
+                }
                 Some("number") => {
-                    let val = cell_data["value"].as_f64()
-                        .or_else(|| cell_data["value"].as_str().and_then(|s| s.parse::<f64>().ok()))
+                    let val = cell_data["value"]
+                        .as_f64()
+                        .or_else(|| {
+                            cell_data["value"]
+                                .as_str()
+                                .and_then(|s| s.parse::<f64>().ok())
+                        })
                         .unwrap_or(0.0);
                     CellValue::Number(val)
                 }
                 Some("boolean") => {
-                    let val = cell_data["value"].as_bool()
+                    let val = cell_data["value"]
+                        .as_bool()
                         .or_else(|| cell_data["value"].as_str().map(|s| s == "true"))
                         .unwrap_or(false);
                     CellValue::Boolean(val)
                 }
-                Some("date") => CellValue::Date(cell_data["value"].as_str().unwrap_or("").to_string()),
+                Some("date") => {
+                    CellValue::Date(cell_data["value"].as_str().unwrap_or("").to_string())
+                }
                 _ => CellValue::Empty,
             };
 
@@ -2915,14 +2194,18 @@ impl DataGrid {
     /// Returns JSON with data and sort configuration
     /// sort_columns_json: JSON array of column indices, e.g. "[0, 1]"
     /// ascending_json: JSON array of booleans, e.g. "[true, false]"
-    pub fn prepare_sort_data(&self, sort_columns_json: &str, ascending_json: &str) -> Result<String, JsValue> {
-        let sort_columns: Vec<usize> = serde_json::from_str(sort_columns_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid sort_columns JSON: {}", e)
+    pub fn prepare_sort_data(
+        &self,
+        sort_columns_json: &str,
+        ascending_json: &str,
+    ) -> Result<String, JsValue> {
+        let sort_columns: Vec<usize> =
+            serde_json::from_str(sort_columns_json).map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid sort_columns JSON: {}", e),
             })?;
-        let ascending: Vec<bool> = serde_json::from_str(ascending_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid ascending JSON: {}", e)
+        let ascending: Vec<bool> =
+            serde_json::from_str(ascending_json).map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid ascending JSON: {}", e),
             })?;
 
         Ok(format!(
@@ -2936,9 +2219,9 @@ impl DataGrid {
     /// Apply sorted row indices from worker result
     /// Takes array of row indices representing the new order
     pub fn apply_sorted_indices(&mut self, indices_json: &str) -> Result<(), JsValue> {
-        let indices: Vec<usize> = serde_json::from_str(indices_json)
-            .map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid indices JSON: {}", e)
+        let indices: Vec<usize> =
+            serde_json::from_str(indices_json).map_err(|e| GridError::InvalidJson {
+                error: format!("Invalid indices JSON: {}", e),
             })?;
 
         if indices.len() != self.grid.row_count() {
@@ -2948,31 +2231,20 @@ impl DataGrid {
                     "Indices length {} does not match row count {}",
                     indices.len(),
                     self.grid.row_count()
-                )
-            }.into());
+                ),
+            }
+            .into());
         }
 
-        // Create a copy of all rows
-        let mut row_data: Vec<Vec<CellValue>> = Vec::new();
-        for row in 0..self.grid.row_count() {
-            let mut row_values = Vec::new();
-            for col in 0..self.grid.col_count() {
-                row_values.push(self.grid.get_value(row, col));
+        if !self.grid.reorder(&indices) {
+            return Err(GridError::InvalidOperation {
+                operation: "apply_sorted_indices".into(),
+                reason: "Expected a permutation of row indices".into(),
             }
-            row_data.push(row_values);
+            .into());
         }
-
-        // Reorder rows according to indices
-        for (new_row, &old_row) in indices.iter().enumerate() {
-            if old_row >= row_data.len() {
-                continue;
-            }
-            for (col, value) in row_data[old_row].iter().enumerate() {
-                self.grid.set_value(new_row, col, value.clone());
-                self.dirty_cells.insert((new_row, col));
-            }
-        }
-
+        self.invalidate_positions();
+        self.viewport.update_visible_range(&self.grid);
         Ok(())
     }
 }

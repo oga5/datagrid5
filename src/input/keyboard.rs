@@ -45,7 +45,12 @@ impl KeyboardHandler {
     }
 
     /// Handle keyboard event with modifier keys
-    pub fn handle_key_with_modifiers(&self, key: &str, ctrl: bool, shift: bool) -> Option<NavigationCommand> {
+    pub fn handle_key_with_modifiers(
+        &self,
+        key: &str,
+        ctrl: bool,
+        shift: bool,
+    ) -> Option<NavigationCommand> {
         if ctrl {
             match key {
                 "Home" => Some(NavigationCommand::DocumentStart),

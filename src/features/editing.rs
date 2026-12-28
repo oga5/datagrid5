@@ -2,18 +2,10 @@ use crate::core::{Grid, Viewport};
 use web_sys::MouseEvent;
 
 /// Cell editing functionality for DataGrid
+#[derive(Default)]
 pub struct EditingState {
     pub is_editing: bool,
     pub editing_cell: Option<(usize, usize)>,
-}
-
-impl Default for EditingState {
-    fn default() -> Self {
-        Self {
-            is_editing: false,
-            editing_cell: None,
-        }
-    }
 }
 
 impl EditingState {
@@ -23,24 +15,9 @@ impl EditingState {
 
     /// Start editing a cell
     pub fn start_edit(&mut self, row: usize, col: usize, grid: &Grid) -> bool {
-        // Check if cell is valid
-        if row >= grid.row_count() || col >= grid.col_count() {
+        if !grid.can_edit(row, col) {
             return false;
         }
-
-        // Check if column is editable
-        if !grid.is_column_editable(col) {
-            log::debug!("Column {} is read-only", col);
-            return false;
-        }
-
-        // Check if cell is editable
-        if let Some(cell) = grid.get_cell(row, col) {
-            if !cell.editable {
-                return false;
-            }
-        }
-
         self.is_editing = true;
         self.editing_cell = Some((row, col));
 
@@ -66,17 +43,14 @@ impl EditingState {
         self.editing_cell
     }
 
-    /// Update cell value during editing
-    pub fn update_cell_value(&mut self, row: usize, col: usize, value: String, grid: &mut Grid) {
-        if self.is_editing && self.editing_cell == Some((row, col)) {
-            use crate::core::cell::CellValue;
-            grid.set_value(row, col, CellValue::Text(value.clone()));
-            log::debug!("Updated cell ({}, {}) to: {}", row, col, value);
-        }
-    }
-
     /// Get cell position for editing (returns canvas coordinates)
-    pub fn get_cell_edit_rect(&self, row: usize, col: usize, grid: &Grid, viewport: &Viewport) -> Vec<f32> {
+    pub fn get_cell_edit_rect(
+        &self,
+        row: usize,
+        col: usize,
+        grid: &Grid,
+        viewport: &Viewport,
+    ) -> Vec<f32> {
         // Account for header offsets
         let x = grid.row_header_width + grid.col_x_position(col) - viewport.scroll_x;
         let y = grid.col_header_height + grid.row_y_position(row) - viewport.scroll_y;
@@ -88,7 +62,12 @@ impl EditingState {
 
     /// Handle double-click for editing
     #[allow(dead_code)]
-    pub fn handle_double_click(&mut self, event: MouseEvent, grid: &Grid, viewport: &Viewport) -> Option<Vec<usize>> {
+    pub fn handle_double_click(
+        &mut self,
+        event: MouseEvent,
+        grid: &Grid,
+        viewport: &Viewport,
+    ) -> Option<Vec<usize>> {
         let x = event.offset_x() as f32;
         let y = event.offset_y() as f32;
 

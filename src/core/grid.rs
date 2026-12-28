@@ -1,13 +1,13 @@
-use super::cell::{Cell, CellValue, CellBorders, DataType};
+use super::cell::{Cell, CellBorders, CellValue, DataType};
 use std::collections::{HashMap, HashSet};
 
 /// Column group for multi-level headers
 #[derive(Clone, Debug)]
 pub struct ColumnGroup {
-    pub label: String,           // Group label text
-    pub start_col: usize,        // First column in group (inclusive)
-    pub end_col: usize,          // Last column in group (inclusive)
-    pub level: usize,            // Header level (0 = top, 1 = second, etc.)
+    pub label: String,    // Group label text
+    pub start_col: usize, // First column in group (inclusive)
+    pub end_col: usize,   // Last column in group (inclusive)
+    pub level: usize,     // Header level (0 = top, 1 = second, etc.)
 }
 
 impl ColumnGroup {
@@ -34,17 +34,18 @@ impl ColumnGroup {
 /// Column configuration
 #[derive(Clone, Debug)]
 pub struct ColumnConfig {
-    pub display_name: String,       // Display name shown in header
+    pub display_name: String, // Display name shown in header
     #[allow(dead_code)]
-    pub internal_name: String,      // Internal unique identifier
-    pub width: f32,                 // Column width in pixels
-    pub data_type: DataType,        // Data type (Text, Number, Date, Boolean)
-    pub editable: bool,             // Can cells in this column be edited
-    pub visible: bool,              // Is column visible
-    pub sortable: bool,             // Can column be sorted
-    pub filterable: bool,           // Can column be filtered
-    pub validation_pattern: Option<String>,  // Regex pattern for validation (JavaScript regex syntax)
-    pub validation_message: String, // Error message when validation fails
+    pub internal_name: String, // Internal unique identifier
+    pub width: f32,           // Column width in pixels
+    pub data_type: DataType,  // Data type (Text, Number, Date, Boolean)
+    pub editable: bool,       // Can cells in this column be edited
+    pub visible: bool,        // Is column visible
+    pub sortable: bool,       // Can column be sorted
+    pub filterable: bool,     // Can column be filtered
+    validation_regex: Option<regex::Regex>,
+    pub validation_pattern: Option<String>, // Regex pattern for validation (Rust regex syntax)
+    pub validation_message: String,         // Error message when validation fails
 }
 
 impl ColumnConfig {
@@ -58,6 +59,7 @@ impl ColumnConfig {
             visible: true,
             sortable: true,
             filterable: true,
+            validation_regex: None,
             validation_pattern: None,
             validation_message: String::from("入力値が正しくありません"),
         }
@@ -83,16 +85,30 @@ impl ColumnConfig {
 
     #[allow(dead_code)]
     pub fn with_validation(mut self, pattern: String, message: String) -> Self {
+        self.validation_regex = regex::Regex::new(&pattern).ok();
         self.validation_pattern = Some(pattern);
         self.validation_message = message;
         self
     }
 }
 
+#[derive(Clone)]
+pub struct DeletedRow {
+    pub index: usize,
+    pub id: usize,
+    pub height: f32,
+    pub hidden: bool,
+    pub cells: Vec<(usize, Cell)>,
+    pub borders: Vec<(usize, CellBorders)>,
+}
+
 /// Main grid data structure optimized for sparse data
 pub struct Grid {
     rows: usize,
     cols: usize,
+    // Display positions map to immutable keys in both sparse maps.
+    order: Vec<usize>,
+    next_id: usize,
     // Sparse storage: only store non-empty cells
     // Key: (row, col), Value: Cell
     cells: HashMap<(usize, usize), Cell>,
@@ -106,8 +122,8 @@ pub struct Grid {
 
     // Column grouping for multi-level headers
     pub column_groups: Vec<ColumnGroup>,
-    pub header_levels: usize,            // Number of header rows (1 = normal, 2+ = grouped)
-    pub header_row_height: f32,          // Height of each header row
+    pub header_levels: usize, // Number of header rows (1 = normal, 2+ = grouped)
+    pub header_row_height: f32, // Height of each header row
 
     // Column widths (in pixels)
     col_widths: Vec<f32>,
@@ -121,7 +137,7 @@ pub struct Grid {
 
     // Header dimensions
     pub row_header_width: f32,
-    pub col_header_height: f32,          // Total header height (calculated from header_levels * header_row_height)
+    pub col_header_height: f32, // Total header height (calculated from header_levels * header_row_height)
     pub show_headers: bool,
 
     // Sort state
@@ -137,12 +153,12 @@ pub struct Grid {
     filtered_rows: HashSet<usize>, // Rows that are hidden by filters
 
     // Grid-wide options
-    pub readonly: bool,              // Read-only mode (no editing)
-    pub enable_context_menu: bool,   // Enable right-click context menu
-    pub enable_row_selection: bool,  // Allow row selection
-    pub enable_col_selection: bool,  // Allow column selection
-    pub show_grid_lines: bool,       // Show grid lines
-    pub alternate_row_colors: bool,  // Alternate row background colors
+    pub readonly: bool,             // Read-only mode (no editing)
+    pub enable_context_menu: bool,  // Enable right-click context menu
+    pub enable_row_selection: bool, // Allow row selection
+    pub enable_col_selection: bool, // Allow column selection
+    pub show_grid_lines: bool,      // Show grid lines
+    pub alternate_row_colors: bool, // Alternate row background colors
 }
 
 impl Grid {
@@ -162,6 +178,8 @@ impl Grid {
         Self {
             rows,
             cols,
+            order: (0..rows).collect(),
+            next_id: rows,
             cells: HashMap::new(),
             cell_borders: HashMap::new(),
             column_configs,
@@ -202,43 +220,38 @@ impl Grid {
 
     /// Get cell at position (row, col)
     pub fn get_cell(&self, row: usize, col: usize) -> Option<&Cell> {
-        self.cells.get(&(row, col))
+        self.cells.get(&(*self.order.get(row)?, col))
     }
 
     /// Get mutable cell at position (row, col)
     pub fn get_cell_mut(&mut self, row: usize, col: usize) -> Option<&mut Cell> {
-        self.cells.get_mut(&(row, col))
+        self.cells.get_mut(&(*self.order.get(row)?, col))
     }
 
     /// Set cell at position (row, col)
     pub fn set_cell(&mut self, row: usize, col: usize, cell: Cell) {
         if row < self.rows && col < self.cols {
-            self.cells.insert((row, col), cell);
+            self.cells.insert((self.order[row], col), cell);
         }
     }
 
     /// Set cell value at position (row, col)
     pub fn set_value(&mut self, row: usize, col: usize, value: CellValue) {
         if row < self.rows && col < self.cols {
-            self.cells
-                .entry((row, col))
-                .or_insert_with(Cell::default)
-                .value = value;
+            self.cells.entry((self.order[row], col)).or_default().value = value;
         }
     }
 
     /// Get cell value
     pub fn get_value(&self, row: usize, col: usize) -> CellValue {
-        self.cells
-            .get(&(row, col))
+        self.get_cell(row, col)
             .map(|cell| cell.value.clone())
             .unwrap_or(CellValue::Empty)
     }
 
     /// Get cell value as string
     pub fn get_value_string(&self, row: usize, col: usize) -> String {
-        self.cells
-            .get(&(row, col))
+        self.get_cell(row, col)
             .map(|cell| cell.value.to_string())
             .unwrap_or_default()
     }
@@ -298,11 +311,22 @@ impl Grid {
     /// Resize grid
     #[allow(dead_code)]
     pub fn resize(&mut self, rows: usize, cols: usize) {
+        self.order.truncate(rows);
+        while self.order.len() < rows {
+            self.order.push(self.next_id);
+            self.next_id += 1;
+        }
+        let kept: HashSet<_> = self.order.iter().copied().collect();
+        self.filtered_rows.retain(|id| kept.contains(id));
+        self.column_configs
+            .resize_with(cols, || ColumnConfig::new(String::new(), String::new()));
         // Remove cells outside new bounds
-        self.cells.retain(|&(r, c), _| r < rows && c < cols);
+        self.cells
+            .retain(|&(r, c), _| kept.contains(&r) && c < cols);
 
         // Remove borders outside new bounds
-        self.cell_borders.retain(|&(r, c), _| r < rows && c < cols);
+        self.cell_borders
+            .retain(|&(r, c), _| kept.contains(&r) && c < cols);
 
         // Adjust column widths
         if cols > self.cols {
@@ -368,80 +392,135 @@ impl Grid {
         result
     }
 
-    /// Insert a new row at the specified position
-    pub fn insert_row(&mut self, at_index: usize) {
-        if at_index > self.rows {
-            return;
-        }
+    pub fn row_id(&self, index: usize) -> Option<usize> {
+        self.order.get(index).copied()
+    }
 
-        // Move all cells at or after the insertion point down by one row
-        let mut new_cells = HashMap::new();
-        for ((row, col), cell) in self.cells.drain() {
-            if row >= at_index {
-                new_cells.insert((row + 1, col), cell);
-            } else {
-                new_cells.insert((row, col), cell);
-            }
-        }
-        self.cells = new_cells;
+    pub fn cell_by_id(&mut self, id: usize, col: usize) -> &mut Cell {
+        self.cells.entry((id, col)).or_default()
+    }
 
-        // Move all borders at or after the insertion point down by one row
-        let mut new_borders = HashMap::new();
-        for ((row, col), borders) in self.cell_borders.drain() {
-            if row >= at_index {
-                new_borders.insert((row + 1, col), borders);
-            } else {
-                new_borders.insert((row, col), borders);
-            }
-        }
-        self.cell_borders = new_borders;
+    pub fn insert_row(&mut self, index: usize) -> usize {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.insert_row_with_id(index, id);
+        id
+    }
 
-        // Insert new row height
-        self.row_heights.insert(at_index, self.default_row_height);
+    pub fn insert_row_with_id(&mut self, index: usize, id: usize) {
+        self.order.insert(index, id);
+        self.row_heights.insert(index, self.default_row_height);
         self.rows += 1;
     }
 
-    /// Delete a row at the specified position
-    pub fn delete_row(&mut self, index: usize) {
-        if index >= self.rows || self.rows <= 1 {
-            return;
-        }
-
-        // Remove cells in the deleted row and shift remaining cells up
-        let mut new_cells = HashMap::new();
-        for ((row, col), cell) in self.cells.drain() {
-            if row == index {
-                // Skip cells in deleted row
-                continue;
-            } else if row > index {
-                // Shift rows down
-                new_cells.insert((row - 1, col), cell);
-            } else {
-                new_cells.insert((row, col), cell);
+    pub fn delete_rows(&mut self, indices: &[usize]) -> Vec<DeletedRow> {
+        let mut remove = vec![false; self.rows];
+        for &i in indices {
+            if i < self.rows {
+                remove[i] = true;
             }
         }
-        self.cells = new_cells;
-
-        // Remove borders in the deleted row and shift remaining borders up
-        let mut new_borders = HashMap::new();
-        for ((row, col), borders) in self.cell_borders.drain() {
-            if row == index {
-                // Skip borders in deleted row
-                continue;
-            } else if row > index {
-                // Shift rows down
-                new_borders.insert((row - 1, col), borders);
-            } else {
-                new_borders.insert((row, col), borders);
+        // Preserve the first row when every row was selected.
+        if !remove.is_empty() && remove.iter().all(|&x| x) {
+            remove[0] = false;
+        }
+        let mut deleted = Vec::new();
+        let mut slots = HashMap::new();
+        for (index, &id) in self.order.iter().enumerate() {
+            if remove[index] {
+                slots.insert(id, deleted.len());
+                deleted.push(DeletedRow {
+                    index,
+                    id,
+                    height: self.row_heights[index],
+                    hidden: self.filtered_rows.remove(&id),
+                    cells: Vec::new(),
+                    borders: Vec::new(),
+                });
             }
         }
-        self.cell_borders = new_borders;
-
-        // Remove row height
-        if index < self.row_heights.len() {
-            self.row_heights.remove(index);
+        if deleted.is_empty() {
+            return deleted;
         }
-        self.rows -= 1;
+        self.cells.retain(|&(id, col), cell| {
+            if let Some(&slot) = slots.get(&id) {
+                deleted[slot].cells.push((col, std::mem::take(cell)));
+                return false;
+            }
+            true
+        });
+        self.cell_borders.retain(|&(id, col), borders| {
+            if let Some(&slot) = slots.get(&id) {
+                deleted[slot].borders.push((col, borders.clone()));
+                return false;
+            }
+            true
+        });
+        self.order.retain(|id| !slots.contains_key(id));
+        let mut flags = remove.into_iter();
+        self.row_heights.retain(|_| !flags.next().unwrap());
+        self.rows = self.order.len();
+        deleted
+    }
+
+    pub fn delete_ids(&mut self, ids: HashSet<usize>) -> Vec<DeletedRow> {
+        let indices: Vec<_> = self
+            .order
+            .iter()
+            .enumerate()
+            .filter_map(|(i, id)| ids.contains(id).then_some(i))
+            .collect();
+        self.delete_rows(&indices)
+    }
+
+    pub fn restore_rows(&mut self, rows: &[DeletedRow]) {
+        let mut remaining = std::mem::take(&mut self.order)
+            .into_iter()
+            .zip(std::mem::take(&mut self.row_heights));
+        self.rows += rows.len();
+        self.order.reserve(self.rows);
+        self.row_heights.reserve(self.rows);
+        for row in rows {
+            while self.order.len() < row.index {
+                let (id, height) = remaining.next().unwrap();
+                self.order.push(id);
+                self.row_heights.push(height);
+            }
+            self.order.push(row.id);
+            self.row_heights.push(row.height);
+            if row.hidden {
+                self.filtered_rows.insert(row.id);
+            }
+            for (col, cell) in &row.cells {
+                self.cells.insert((row.id, *col), cell.clone());
+            }
+            for (col, borders) in &row.borders {
+                self.cell_borders.insert((row.id, *col), borders.clone());
+            }
+        }
+        for (id, height) in remaining {
+            self.order.push(id);
+            self.row_heights.push(height);
+        }
+    }
+
+    pub fn reorder(&mut self, indices: &[usize]) -> bool {
+        let mut seen = vec![false; self.rows];
+        if indices.len() != self.rows
+            || indices
+                .iter()
+                .any(|&i| i >= self.rows || std::mem::replace(&mut seen[i], true))
+        {
+            return false;
+        }
+        self.order = indices.iter().map(|&i| self.order[i]).collect();
+        self.row_heights = indices.iter().map(|&i| self.row_heights[i]).collect();
+        true
+    }
+
+    pub fn swap_rows(&mut self, a: usize, b: usize) {
+        self.order.swap(a, b);
+        self.row_heights.swap(a, b);
     }
 
     /// Insert a new column at the specified position
@@ -472,6 +551,13 @@ impl Grid {
         }
         self.cell_borders = new_borders;
 
+        self.column_configs.insert(
+            at_index,
+            ColumnConfig::new(
+                Self::column_index_to_letter(at_index),
+                format!("col_{}", at_index),
+            ),
+        );
         // Insert new column width
         self.col_widths.insert(at_index, self.default_col_width);
         self.cols += 1;
@@ -513,6 +599,7 @@ impl Grid {
         }
         self.cell_borders = new_borders;
 
+        self.column_configs.remove(index);
         // Remove column width
         if index < self.col_widths.len() {
             self.col_widths.remove(index);
@@ -568,29 +655,8 @@ impl Grid {
             }
         });
 
-        // Create mapping from old row to new row
-        let mut row_mapping: HashMap<usize, usize> = HashMap::new();
-        for (new_row, (old_row, _)) in row_values.iter().enumerate() {
-            row_mapping.insert(*old_row, new_row);
-        }
-
-        // Remap all cells to new row positions
-        let mut new_cells = HashMap::new();
-        for ((old_row, col_idx), cell) in self.cells.drain() {
-            if let Some(&new_row) = row_mapping.get(&old_row) {
-                new_cells.insert((new_row, col_idx), cell);
-            }
-        }
-        self.cells = new_cells;
-
-        // Remap row heights
-        let mut new_row_heights = vec![self.default_row_height; self.rows];
-        for (old_row, new_row) in row_mapping {
-            if old_row < self.row_heights.len() && new_row < new_row_heights.len() {
-                new_row_heights[new_row] = self.row_heights[old_row];
-            }
-        }
-        self.row_heights = new_row_heights;
+        let indices: Vec<_> = row_values.into_iter().map(|(i, _)| i).collect();
+        self.reorder(&indices);
 
         // Clear multi-column sort when single column sort is used
         self.sort_columns.clear();
@@ -678,29 +744,8 @@ impl Grid {
             std::cmp::Ordering::Equal
         });
 
-        // Create mapping from old row to new row
-        let mut row_mapping: HashMap<usize, usize> = HashMap::new();
-        for (new_row, (old_row, _)) in row_values.iter().enumerate() {
-            row_mapping.insert(*old_row, new_row);
-        }
-
-        // Remap all cells to new row positions
-        let mut new_cells = HashMap::new();
-        for ((old_row, col_idx), cell) in self.cells.drain() {
-            if let Some(&new_row) = row_mapping.get(&old_row) {
-                new_cells.insert((new_row, col_idx), cell);
-            }
-        }
-        self.cells = new_cells;
-
-        // Remap row heights
-        let mut new_row_heights = vec![self.default_row_height; self.rows];
-        for (old_row, new_row) in row_mapping {
-            if old_row < self.row_heights.len() && new_row < new_row_heights.len() {
-                new_row_heights[new_row] = self.row_heights[old_row];
-            }
-        }
-        self.row_heights = new_row_heights;
+        let indices: Vec<_> = row_values.into_iter().map(|(i, _)| i).collect();
+        self.reorder(&indices);
     }
 
     /// Clear multi-column sort
@@ -725,7 +770,7 @@ impl Grid {
         for row in 0..self.rows {
             let value = self.get_value(row, col);
             if !predicate(&value) {
-                self.filtered_rows.insert(row);
+                self.filtered_rows.insert(self.order[row]);
             }
         }
     }
@@ -737,7 +782,9 @@ impl Grid {
 
     /// Check if a row is filtered (hidden)
     pub fn is_row_filtered(&self, row: usize) -> bool {
-        self.filtered_rows.contains(&row)
+        self.order
+            .get(row)
+            .is_some_and(|id| self.filtered_rows.contains(id))
     }
 
     /// Get count of visible (non-filtered) rows
@@ -772,18 +819,80 @@ impl Grid {
         }
         (0.0, x)
     }
-    /// Get all cells in a specific row (for undo/redo)
-    pub fn get_row_cells(&self, row: usize) -> Vec<(usize, Cell)> {
-        self.cells
+    pub fn column_borders(&self, col: usize) -> Vec<(usize, CellBorders)> {
+        self.cell_borders
             .iter()
-            .filter_map(|((r, c), cell)| {
-                if *r == row {
-                    Some((*c, cell.clone()))
-                } else {
-                    None
-                }
-            })
+            .filter(|((_, c), _)| *c == col)
+            .map(|(&(id, _), b)| (id, b.clone()))
             .collect()
+    }
+
+    pub fn restore_column_borders(&mut self, col: usize, borders: &[(usize, CellBorders)]) {
+        for (id, b) in borders {
+            self.cell_borders.insert((*id, col), b.clone());
+        }
+    }
+
+    pub fn can_edit(&self, row: usize, col: usize) -> bool {
+        !self.readonly
+            && row < self.rows
+            && col < self.cols
+            && self.is_column_editable(col)
+            && self.get_cell(row, col).is_none_or(|c| c.editable)
+    }
+
+    pub fn parse_value(&self, col: usize, text: &str) -> Option<CellValue> {
+        let config = self.column_configs.get(col)?;
+        if text.is_empty() {
+            return Some(CellValue::Empty);
+        }
+        match config.data_type {
+            DataType::Text => Some(CellValue::Text(text.into())),
+            DataType::Date => Some(CellValue::Date(text.into())),
+            DataType::Number => text
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .map(CellValue::Number),
+            DataType::Boolean => match text {
+                "true" | "1" => Some(CellValue::Boolean(true)),
+                "false" | "0" => Some(CellValue::Boolean(false)),
+                _ => None,
+            },
+        }
+    }
+
+    pub fn valid_input(&self, row: usize, col: usize, text: &str) -> bool {
+        if !self.can_edit(row, col) {
+            return false;
+        }
+        let config = &self.column_configs[col];
+        config.validation_pattern.is_none()
+            || config
+                .validation_regex
+                .as_ref()
+                .is_some_and(|re| re.is_match(text))
+    }
+
+    pub fn edit(
+        &mut self,
+        row: usize,
+        col: usize,
+        text: &str,
+    ) -> Option<(usize, usize, CellValue, CellValue)> {
+        if !self.valid_input(row, col, text) {
+            return None;
+        }
+        let new = self.parse_value(col, text)?;
+        let old = self.get_value(row, col);
+        if new == old {
+            return None;
+        }
+        let id = self.order[row];
+        let cell = self.cell_by_id(id, col);
+        cell.value = new.clone();
+        cell.modified = true;
+        Some((id, col, old, new))
     }
 
     /// Get all cells in a specific column (for undo/redo)
@@ -798,13 +907,6 @@ impl Grid {
                 }
             })
             .collect()
-    }
-
-    /// Restore cells for a specific row (for undo)
-    pub fn restore_row_cells(&mut self, row: usize, cells: &[(usize, Cell)]) {
-        for (col, cell) in cells {
-            self.cells.insert((row, *col), cell.clone());
-        }
     }
 
     /// Restore cells for a specific column (for undo)
@@ -868,12 +970,23 @@ impl Grid {
     // ========== Column Group Management ==========
 
     /// Add a column group for multi-level headers
-    pub fn add_column_group(&mut self, label: String, start_col: usize, end_col: usize, level: usize) {
+    pub fn add_column_group(
+        &mut self,
+        label: String,
+        start_col: usize,
+        end_col: usize,
+        level: usize,
+    ) {
         let group = ColumnGroup::new(label, start_col, end_col, level);
         self.column_groups.push(group);
 
         // Update header levels if this group introduces a new level
-        let max_level = self.column_groups.iter().map(|g| g.level).max().unwrap_or(0);
+        let max_level = self
+            .column_groups
+            .iter()
+            .map(|g| g.level)
+            .max()
+            .unwrap_or(0);
         self.header_levels = max_level + 2; // +1 for the level itself (0-indexed), +1 for the column headers row
 
         // Update total header height
@@ -906,6 +1019,7 @@ impl Grid {
     /// Set validation pattern for a column
     pub fn set_column_validation(&mut self, col: usize, pattern: String, message: String) {
         if col < self.column_configs.len() {
+            self.column_configs[col].validation_regex = regex::Regex::new(&pattern).ok();
             self.column_configs[col].validation_pattern = Some(pattern);
             self.column_configs[col].validation_message = message;
         }
@@ -914,6 +1028,7 @@ impl Grid {
     /// Clear validation pattern for a column
     pub fn clear_column_validation(&mut self, col: usize) {
         if col < self.column_configs.len() {
+            self.column_configs[col].validation_regex = None;
             self.column_configs[col].validation_pattern = None;
             self.column_configs[col].validation_message = String::from("入力値が正しくありません");
         }
@@ -923,7 +1038,10 @@ impl Grid {
     pub fn get_column_validation(&self, col: usize) -> Option<(String, String)> {
         if col < self.column_configs.len() {
             if let Some(pattern) = &self.column_configs[col].validation_pattern {
-                return Some((pattern.clone(), self.column_configs[col].validation_message.clone()));
+                return Some((
+                    pattern.clone(),
+                    self.column_configs[col].validation_message.clone(),
+                ));
             }
         }
         None
@@ -955,25 +1073,27 @@ impl Grid {
 
     /// Get borders for a specific cell
     pub fn get_cell_borders(&self, row: usize, col: usize) -> Option<&CellBorders> {
-        self.cell_borders.get(&(row, col))
+        self.cell_borders.get(&(*self.order.get(row)?, col))
     }
 
     /// Get mutable borders for a specific cell
     #[allow(dead_code)]
     pub fn get_cell_borders_mut(&mut self, row: usize, col: usize) -> Option<&mut CellBorders> {
-        self.cell_borders.get_mut(&(row, col))
+        self.cell_borders.get_mut(&(*self.order.get(row)?, col))
     }
 
     /// Set borders for a specific cell
     pub fn set_cell_borders_at(&mut self, row: usize, col: usize, borders: CellBorders) {
         if row < self.rows && col < self.cols {
-            self.cell_borders.insert((row, col), borders);
+            self.cell_borders.insert((self.order[row], col), borders);
         }
     }
 
     /// Remove borders for a specific cell
     pub fn remove_cell_borders(&mut self, row: usize, col: usize) {
-        self.cell_borders.remove(&(row, col));
+        if let Some(&id) = self.order.get(row) {
+            self.cell_borders.remove(&(id, col));
+        }
     }
 }
 

@@ -1,26 +1,14 @@
-use crate::core::{cell::CellValue, Grid};
+use crate::core::Grid;
 use crate::GridError;
-use std::collections::HashSet;
 
 /// Search and replace functionality for DataGrid
+#[derive(Default)]
 pub struct SearchState {
     pub search_query: String,
     pub search_results: Vec<(usize, usize)>,
     pub current_search_index: Option<usize>,
     pub search_case_sensitive: bool,
     pub search_whole_word: bool,
-}
-
-impl Default for SearchState {
-    fn default() -> Self {
-        Self {
-            search_query: String::new(),
-            search_results: Vec::new(),
-            current_search_index: None,
-            search_case_sensitive: false,
-            search_whole_word: false,
-        }
-    }
 }
 
 impl SearchState {
@@ -213,89 +201,6 @@ impl SearchState {
         } else {
             false
         }
-    }
-
-    /// Replace current search result with new text
-    pub fn replace_current(&mut self, replacement: String, grid: &mut Grid) -> bool {
-        if let Some(idx) = self.current_search_index {
-            if idx < self.search_results.len() {
-                let (row, col) = self.search_results[idx];
-
-                // Parse replacement as number if possible
-                if let Ok(num) = replacement.parse::<f64>() {
-                    grid.set_value(row, col, CellValue::Number(num));
-                } else {
-                    grid.set_value(row, col, CellValue::Text(replacement));
-                }
-
-                // Move to next search result (or wrap around)
-                self.search_next();
-                true
-            } else {
-                false
-            }
-        } else {
-            false
-        }
-    }
-
-    /// Replace all search results with new text
-    pub fn replace_all(&mut self, replacement: String, grid: &mut Grid) -> usize {
-        let count = self.search_results.len();
-
-        // Replace all matching cells
-        for (row, col) in &self.search_results {
-            // Parse replacement as number if possible
-            if let Ok(num) = replacement.parse::<f64>() {
-                grid.set_value(*row, *col, CellValue::Number(num));
-            } else {
-                grid.set_value(*row, *col, CellValue::Text(replacement.clone()));
-            }
-        }
-
-        // Clear search results after replacing all
-        self.clear_search();
-        count
-    }
-
-    /// Replace in selection only
-    pub fn replace_in_selection(
-        search: String,
-        replacement: String,
-        case_sensitive: bool,
-        selected_cells: &HashSet<(usize, usize)>,
-        grid: &mut Grid,
-    ) -> usize {
-        let mut count = 0;
-        let search_str = if case_sensitive {
-            search.clone()
-        } else {
-            search.to_lowercase()
-        };
-
-        // Get list of selected cells
-        let selected: Vec<(usize, usize)> = selected_cells.iter().cloned().collect();
-
-        for (row, col) in selected {
-            let cell_text = grid.get_value_string(row, col);
-            let search_text = if case_sensitive {
-                cell_text.clone()
-            } else {
-                cell_text.to_lowercase()
-            };
-
-            if search_text.contains(&search_str) {
-                // Parse replacement as number if possible
-                if let Ok(num) = replacement.parse::<f64>() {
-                    grid.set_value(row, col, CellValue::Number(num));
-                } else {
-                    grid.set_value(row, col, CellValue::Text(replacement.clone()));
-                }
-                count += 1;
-            }
-        }
-
-        count
     }
 
     /// Find modified cells and store them as search results

@@ -91,6 +91,8 @@ impl From<String> for GridError {
 // Conversion from &str for error handling
 impl From<&str> for GridError {
     fn from(message: &str) -> Self {
-        GridError::OperationError { message: message.to_string() }
+        GridError::OperationError {
+            message: message.to_string(),
+        }
     }
 }

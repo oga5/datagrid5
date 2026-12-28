@@ -1,0 +1,102 @@
+use crate::*;
+
+#[wasm_bindgen]
+impl DataGrid {
+    /// Set cell value
+    pub fn set_cell_value(&mut self, row: usize, col: usize, value: &str) {
+        self.apply_edits([(row, col, value)]);
+    }
+
+    /// Set cell value without recording to undo stack (useful for bulk data loading)
+    pub fn set_cell_value_no_undo(&mut self, row: usize, col: usize, value: &str) {
+        let Some(new_value) = self.grid.parse_value(col, value) else {
+            return;
+        };
+        self.grid.set_value(row, col, new_value);
+
+        // Mark cell as modified
+        if let Some(cell) = self.grid.get_cell_mut(row, col) {
+            cell.modified = true;
+        }
+
+        // Mark cell as dirty for differential rendering
+        self.dirty_cells.insert((row, col));
+        // Note: We do NOT record to undo stack
+    }
+
+    /// Get cell value
+    pub fn get_cell_value(&self, row: usize, col: usize) -> String {
+        self.grid.get_value_string(row, col)
+    }
+
+    /// Get grid dimensions
+    pub fn get_dimensions(&self) -> Vec<usize> {
+        vec![self.grid.row_count(), self.grid.col_count()]
+    }
+
+    /// Get row count
+    pub fn row_count(&self) -> usize {
+        self.grid.row_count()
+    }
+
+    /// Get column count
+    pub fn col_count(&self) -> usize {
+        self.grid.col_count()
+    }
+
+    /// Get viewport info
+    pub fn get_viewport_info(&self) -> String {
+        format!(
+            "Visible: rows {}-{}, cols {}-{}",
+            self.viewport.first_visible_row,
+            self.viewport.last_visible_row,
+            self.viewport.first_visible_col,
+            self.viewport.last_visible_col
+        )
+    }
+
+    /// Get visible cell range for lazy loading (returns [first_row, last_row, first_col, last_col])
+    pub fn get_visible_range(&self) -> Vec<usize> {
+        vec![
+            self.viewport.first_visible_row,
+            self.viewport.last_visible_row,
+            self.viewport.first_visible_col,
+            self.viewport.last_visible_col,
+        ]
+    }
+
+    /// Get viewport information as JSON string
+    /// Returns: "[canvas_width, canvas_height, scroll_y, scroll_x]"
+    pub fn get_viewport_info_array(&self) -> String {
+        format!(
+            "[{},{},{},{}]",
+            self.viewport.canvas_width,
+            self.viewport.canvas_height,
+            self.viewport.scroll_y,
+            self.viewport.scroll_x
+        )
+    }
+
+    /// Get maximum scroll values as JSON string
+    /// Returns: "[max_scroll_x, max_scroll_y]"
+    pub fn get_max_scroll(&self) -> String {
+        let header_offset_x = if self.grid.show_headers {
+            self.grid.row_header_width
+        } else {
+            0.0
+        };
+        let header_offset_y = if self.grid.show_headers {
+            self.grid.col_header_height
+        } else {
+            0.0
+        };
+
+        let viewport_width = self.viewport.canvas_width - header_offset_x;
+        let viewport_height = self.viewport.canvas_height - header_offset_y;
+
+        let max_scroll_x = (self.grid.total_width() - viewport_width).max(0.0);
+        let max_scroll_y = (self.grid.total_height() - viewport_height).max(0.0);
+
+        format!("[{},{}]", max_scroll_x, max_scroll_y)
+    }
+}

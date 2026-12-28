@@ -1,6 +1,7 @@
-use crate::core::{cell::CellValue, Cell, Grid, Viewport};
+use crate::core::{grid::DeletedRow, Cell, CellBorders, CellValue, ColumnConfig, Grid, Viewport};
+use std::collections::VecDeque;
+use std::mem::size_of;
 
-/// Cell style information for undo/redo
 #[derive(Clone, Debug)]
 pub struct CellStyle {
     pub bg_color: Option<u32>,
@@ -9,46 +10,28 @@ pub struct CellStyle {
     pub font_italic: bool,
 }
 
-/// Action that can be undone/redone
-#[derive(Clone)]
+// History always stores stable row IDs, never display positions.
+pub type Change = (usize, usize, CellValue, CellValue);
 pub enum EditAction {
-    SetValue {
-        row: usize,
-        col: usize,
-        old_value: CellValue,
-        new_value: CellValue,
+    SetMultipleCells {
+        cells: Vec<Change>,
     },
     InsertRow {
         index: usize,
-        // Store all cells in the row before deletion (for redo of delete)
-        cells: Vec<(usize, Cell)>, // (col, cell)
+        id: usize,
     },
-    DeleteRow {
-        index: usize,
-        // Store all cells in the row for undo
-        cells: Vec<(usize, Cell)>, // (col, cell)
+    DeleteRows {
+        rows: Vec<DeletedRow>,
     },
     InsertColumn {
         index: usize,
-        // Store all cells in the column before deletion (for redo of delete)
-        cells: Vec<(usize, Cell)>, // (row, cell)
     },
     DeleteColumn {
         index: usize,
-        // Store all cells in the column for undo
-        cells: Vec<(usize, Cell)>, // (row, cell)
-    },
-    DeleteRows {
-        // Store multiple rows for bulk deletion undo
-        rows: Vec<(usize, Vec<(usize, Cell)>)>, // (row_index, cells)
-    },
-    ClearCells {
-        // Store multiple cell values for bulk clear/delete undo
-        cells: Vec<(usize, usize, CellValue)>, // (row, col, old_value)
-    },
-    SetMultipleCells {
-        // Store multiple cell changes (e.g., for paste, bulk edit)
-        cells: Vec<(usize, usize, CellValue, CellValue)>, // (row, col, old_value, new_value)
+        config: ColumnConfig,
+        width: f32,
+        cells: Vec<(usize, Cell)>,
+        borders: Vec<(usize, CellBorders)>,
     },
     SetStyle {
         row: usize,
@@ -58,225 +41,383 @@ pub enum EditAction {
     },
 }
 
-/// Undo/Redo functionality for DataGrid
-pub struct UndoRedoState {
-    pub undo_stack: Vec<EditAction>,
-    pub redo_stack: Vec<EditAction>,
+fn payload(value: &CellValue) -> usize {
+    match value {
+        CellValue::Text(s) | CellValue::Date(s) => s.capacity(),
+        _ => 0,
+    }
 }
 
-impl Default for UndoRedoState {
-    fn default() -> Self {
-        Self {
-            undo_stack: Vec::new(),
-            redo_stack: Vec::new(),
+fn allocated<T>(items: &Vec<T>) -> usize {
+    items.capacity() * size_of::<T>()
+}
+
+impl EditAction {
+    fn bytes(&self) -> usize {
+        size_of::<Self>()
+            + match self {
+                Self::SetMultipleCells { cells } => {
+                    allocated(cells)
+                        + cells
+                            .iter()
+                            .map(|(_, _, a, b)| payload(a) + payload(b))
+                            .sum::<usize>()
+                }
+                Self::DeleteRows { rows } => {
+                    allocated(rows)
+                        + rows
+                            .iter()
+                            .map(|r| {
+                                allocated(&r.cells)
+                                    + allocated(&r.borders)
+                                    + r.cells
+                                        .iter()
+                                        .map(|(_, c)| payload(&c.value))
+                                        .sum::<usize>()
+                            })
+                            .sum::<usize>()
+                }
+                Self::DeleteColumn {
+                    cells,
+                    borders,
+                    config,
+                    ..
+                } => {
+                    allocated(cells)
+                        + allocated(borders)
+                        + config.display_name.capacity()
+                        + config.internal_name.capacity()
+                        + config.validation_message.capacity()
+                        + config
+                            .validation_pattern
+                            .as_ref()
+                            .map_or(0, String::capacity)
+                        + cells.iter().map(|(_, c)| payload(&c.value)).sum::<usize>()
+                }
+                _ => 0,
+            }
+    }
+
+    fn apply(&self, grid: &mut Grid, undo: bool) {
+        match self {
+            Self::SetMultipleCells { cells } => {
+                for (id, col, old, new) in cells {
+                    grid.cell_by_id(*id, *col).value = if undo { old } else { new }.clone();
+                }
+            }
+            Self::SetStyle {
+                row,
+                col,
+                old_style,
+                new_style,
+            } => {
+                let s = if undo { old_style } else { new_style };
+                let c = grid.cell_by_id(*row, *col);
+                c.bg_color = s.bg_color;
+                c.fg_color = s.fg_color;
+                c.font_bold = s.font_bold;
+                c.font_italic = s.font_italic;
+            }
+            Self::InsertRow { index, id } => {
+                if undo {
+                    grid.delete_ids([*id].into());
+                } else {
+                    grid.insert_row_with_id(*index, *id);
+                }
+            }
+            Self::DeleteRows { rows } => {
+                if undo {
+                    grid.restore_rows(rows);
+                } else {
+                    grid.delete_ids(rows.iter().map(|r| r.id).collect());
+                }
+            }
+            Self::InsertColumn { index } => {
+                if undo {
+                    grid.delete_column(*index)
+                } else {
+                    grid.insert_column(*index)
+                }
+            }
+            Self::DeleteColumn {
+                index,
+                config,
+                width,
+                cells,
+                borders,
+            } => {
+                if undo {
+                    grid.insert_column(*index);
+                    grid.set_column_config(*index, config.clone());
+                    grid.set_col_width(*index, *width);
+                    grid.restore_column_cells(*index, cells);
+                    grid.restore_column_borders(*index, borders);
+                } else {
+                    grid.delete_column(*index)
+                }
+            }
         }
     }
 }
 
+const HISTORY_LIMIT: usize = 100;
+const BYTE_LIMIT: usize = 64 * 1024 * 1024;
+
+#[derive(Default)]
+pub struct UndoRedoState {
+    undo_stack: VecDeque<(EditAction, usize)>,
+    redo_stack: Vec<(EditAction, usize)>,
+    bytes: usize,
+}
 impl UndoRedoState {
     pub fn new() -> Self {
         Self::default()
     }
-
-    /// Perform undo operation
-    pub fn undo(&mut self, grid: &mut Grid, viewport: &mut Viewport) -> bool {
-        if let Some(action) = self.undo_stack.pop() {
-            match &action {
-                EditAction::SetValue { row, col, old_value, new_value } => {
-                    log::info!("[UndoRedo] Undoing SetValue: ({}, {}) \"{}\" <- \"{}\"",
-                               row, col, old_value.to_string(), new_value.to_string());
-                    // Restore old value without recording undo
-                    grid.set_value(*row, *col, old_value.clone());
-                }
-                EditAction::InsertRow { index, cells: _ } => {
-                    // Undo insert by deleting the row
-                    grid.delete_row(*index);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::DeleteRow { index, cells } => {
-                    // Undo delete by inserting the row back
-                    grid.insert_row(*index);
-                    grid.restore_row_cells(*index, cells);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::InsertColumn { index, cells: _ } => {
-                    // Undo insert by deleting the column
-                    grid.delete_column(*index);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::DeleteColumn { index, cells } => {
-                    // Undo delete by inserting the column back
-                    grid.insert_column(*index);
-                    grid.restore_column_cells(*index, cells);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::DeleteRows { rows } => {
-                    // Undo bulk delete by inserting rows back in reverse order
-                    for (index, cells) in rows.iter() {
-                        grid.insert_row(*index);
-                        grid.restore_row_cells(*index, cells);
-                    }
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::ClearCells { cells } => {
-                    // Restore all cleared cell values
-                    for (row, col, old_value) in cells.iter() {
-                        grid.set_value(*row, *col, old_value.clone());
-                    }
-                }
-                EditAction::SetMultipleCells { cells } => {
-                    // Restore all old cell values
-                    for (row, col, old_value, _new_value) in cells.iter() {
-                        grid.set_value(*row, *col, old_value.clone());
-                    }
-                }
-                EditAction::SetStyle { row, col, old_style, new_style: _ } => {
-                    // Restore old style
-                    if let Some(cell) = grid.get_cell_mut(*row, *col) {
-                        cell.bg_color = old_style.bg_color;
-                        cell.fg_color = old_style.fg_color;
-                        cell.font_bold = old_style.font_bold;
-                        cell.font_italic = old_style.font_italic;
-                    }
-                }
-            }
-
-            // Move action to redo stack
-            self.redo_stack.push(action);
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Perform redo operation
-    pub fn redo(&mut self, grid: &mut Grid, viewport: &mut Viewport) -> bool {
-        if let Some(action) = self.redo_stack.pop() {
-            match &action {
-                EditAction::SetValue { row, col, old_value, new_value } => {
-                    log::info!("[UndoRedo] Redoing SetValue: ({}, {}) \"{}\" -> \"{}\"",
-                               row, col, old_value.to_string(), new_value.to_string());
-                    // Re-apply new value without recording undo
-                    grid.set_value(*row, *col, new_value.clone());
-                }
-                EditAction::InsertRow { index, cells } => {
-                    // Redo insert
-                    grid.insert_row(*index);
-                    grid.restore_row_cells(*index, cells);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::DeleteRow { index, cells: _ } => {
-                    // Redo delete
-                    grid.delete_row(*index);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::InsertColumn { index, cells } => {
-                    // Redo insert
-                    grid.insert_column(*index);
-                    grid.restore_column_cells(*index, cells);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::DeleteColumn { index, cells: _ } => {
-                    // Redo delete
-                    grid.delete_column(*index);
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::DeleteRows { rows } => {
-                    // Redo bulk delete from bottom to top to avoid index shifting
-                    let mut sorted_indices: Vec<usize> = rows.iter().map(|(idx, _)| *idx).collect();
-                    sorted_indices.sort_unstable();
-                    sorted_indices.reverse();
-                    for index in sorted_indices {
-                        grid.delete_row(index);
-                    }
-                    viewport.update_visible_range(grid);
-                }
-                EditAction::ClearCells { cells } => {
-                    // Re-clear all cells
-                    for (row, col, _old_value) in cells.iter() {
-                        grid.set_value(*row, *col, CellValue::Empty);
-                    }
-                }
-                EditAction::SetMultipleCells { cells } => {
-                    // Re-apply all new cell values
-                    for (row, col, _old_value, new_value) in cells.iter() {
-                        grid.set_value(*row, *col, new_value.clone());
-                    }
-                }
-                EditAction::SetStyle { row, col, old_style: _, new_style } => {
-                    // Re-apply new style
-                    if let Some(cell) = grid.get_cell_mut(*row, *col) {
-                        cell.bg_color = new_style.bg_color;
-                        cell.fg_color = new_style.fg_color;
-                        cell.font_bold = new_style.font_bold;
-                        cell.font_italic = new_style.font_italic;
-                    }
-                }
-            }
-
-            // Move action back to undo stack
-            self.undo_stack.push(action);
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Record an action for undo
-    #[allow(dead_code)]
     pub fn record_action(&mut self, action: EditAction) {
-        self.undo_stack.push(action);
-        // Clear redo stack when new action is recorded
-        self.redo_stack.clear();
+        self.record_with_limit(action, BYTE_LIMIT);
     }
 
-    /// Clear undo history
+    fn record_with_limit(&mut self, action: EditAction, limit: usize) {
+        self.clear_redo_history();
+        let bytes = action.bytes();
+        // An unrecordable edit is a history boundary. Earlier positions may be invalid.
+        if bytes > limit {
+            self.clear_undo_history();
+            return;
+        }
+        while self.undo_stack.len() >= HISTORY_LIMIT || self.bytes > limit - bytes {
+            self.bytes -= self.undo_stack.pop_front().unwrap().1;
+        }
+        self.bytes += bytes;
+        self.undo_stack.push_back((action, bytes));
+    }
+    pub fn undo(&mut self, grid: &mut Grid, viewport: &mut Viewport) -> bool {
+        let Some(entry) = self.undo_stack.pop_back() else {
+            return false;
+        };
+        entry.0.apply(grid, true);
+        self.redo_stack.push(entry);
+        viewport.update_visible_range(grid);
+        true
+    }
+    pub fn redo(&mut self, grid: &mut Grid, viewport: &mut Viewport) -> bool {
+        let Some(entry) = self.redo_stack.pop() else {
+            return false;
+        };
+        entry.0.apply(grid, false);
+        self.undo_stack.push_back(entry);
+        viewport.update_visible_range(grid);
+        true
+    }
     pub fn clear_undo_history(&mut self) {
-        self.undo_stack.clear();
+        self.bytes -= self.undo_stack.drain(..).map(|e| e.1).sum::<usize>();
     }
-
-    /// Clear redo history
     pub fn clear_redo_history(&mut self) {
-        self.redo_stack.clear();
+        self.bytes -= self.redo_stack.drain(..).map(|e| e.1).sum::<usize>();
     }
-
-    /// Check if undo is available
     pub fn can_undo(&self) -> bool {
         !self.undo_stack.is_empty()
     }
-
-    /// Check if redo is available
     pub fn can_redo(&self) -> bool {
         !self.redo_stack.is_empty()
     }
-
-    /// Get undo stack size
     pub fn get_undo_count(&self) -> usize {
         self.undo_stack.len()
     }
-
-    /// Get redo stack size
     pub fn get_redo_count(&self) -> usize {
         self.redo_stack.len()
     }
+    pub fn bytes(&self) -> usize {
+        self.bytes
+    }
+    pub fn shrink_to_fit(&mut self) {
+        self.undo_stack.shrink_to_fit();
+        self.redo_stack.shrink_to_fit();
+    }
+}
 
-    /// Get cell style for undo tracking
-    #[allow(dead_code)]
-    pub fn get_cell_style(grid: &Grid, row: usize, col: usize) -> CellStyle {
-        if let Some(cell) = grid.get_cell(row, col) {
-            CellStyle {
-                bg_color: cell.bg_color,
-                fg_color: cell.fg_color,
-                font_bold: cell.font_bold,
-                font_italic: cell.font_italic,
-            }
-        } else {
-            CellStyle {
-                bg_color: None,
-                fg_color: None,
-                font_bold: false,
-                font_italic: false,
-            }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::DataType;
+    use crate::features::clipboard::paste_entries;
+
+    fn values(g: &Grid) -> String {
+        (0..g.row_count())
+            .map(|r| g.get_value_string(r, 0))
+            .collect()
+    }
+    fn sample() -> (Grid, UndoRedoState, Viewport) {
+        let mut g = Grid::new(5, 2);
+        for (r, v) in ["A", "B", "C", "D", "E"].iter().enumerate() {
+            g.set_value(r, 0, CellValue::Text(v.to_string()));
         }
+        (g, UndoRedoState::new(), Viewport::new(640., 480.))
+    }
+
+    #[test]
+    fn delete_duplicates_and_restore_metadata() {
+        let (mut g, mut h, mut v) = sample();
+        g.set_row_height(3, 51.);
+        g.set_cell_borders_at(1, 0, CellBorders::default());
+        g.apply_column_filter(0, |val| val.to_string() != "D");
+        let rows = g.delete_rows(&[3, 1, 99, 1]);
+        assert_eq!(rows.len(), 2);
+        h.record_action(EditAction::DeleteRows { rows });
+        assert_eq!(values(&g), "ACE");
+        assert_eq!(g.visible_row_count(), 3);
+        for _ in 0..2 {
+            assert!(h.undo(&mut g, &mut v));
+            assert_eq!(values(&g), "ABCDE");
+            assert!(g.get_cell_borders(1, 0).is_some());
+            assert_eq!(g.row_height(3), 51.);
+            assert!(g.is_row_filtered(3));
+            assert!(h.redo(&mut g, &mut v));
+            assert_eq!(values(&g), "ACE");
+        }
+    }
+
+    #[test]
+    fn deleting_all_preserves_one_row() {
+        let (mut g, mut h, mut v) = sample();
+        let rows = g.delete_rows(&[0, 1, 2, 3, 4]);
+        assert_eq!(values(&g), "A");
+        assert!(g.delete_rows(&[0]).is_empty());
+        h.record_action(EditAction::DeleteRows { rows });
+        h.undo(&mut g, &mut v);
+        assert_eq!(values(&g), "ABCDE");
+    }
+
+    #[test]
+    fn edit_survives_sort_filter_and_redo() {
+        let (mut g, mut h, mut v) = sample();
+        let change = g.edit(0, 0, "Z").unwrap();
+        h.record_action(EditAction::SetMultipleCells {
+            cells: vec![change],
+        });
+        g.apply_column_filter(0, |val| val.to_string() != "Z");
+        g.sort_by_column(0, true);
+        assert_eq!(values(&g), "BCDEZ");
+        assert!(g.is_row_filtered(4));
+        h.undo(&mut g, &mut v);
+        assert_eq!(values(&g), "BCDEA");
+        g.add_sort_column(0, false);
+        h.redo(&mut g, &mut v);
+        assert_eq!(values(&g), "EDCBZ");
+        assert!(!g.reorder(&[1, 1, 2, 3, 4]));
+        assert_eq!(values(&g), "EDCBZ");
+    }
+
+    #[test]
+    fn insert_sort_undo_redo() {
+        let (mut g, mut h, mut v) = sample();
+        let id = g.insert_row(1);
+        h.record_action(EditAction::InsertRow { index: 1, id });
+        h.record_action(EditAction::SetMultipleCells {
+            cells: vec![g.edit(1, 0, "Z").unwrap()],
+        });
+        g.sort_by_column(0, true);
+        for _ in 0..2 {
+            assert!(h.undo(&mut g, &mut v));
+        }
+        assert_eq!(values(&g), "ABCDE");
+        for _ in 0..2 {
+            assert!(h.redo(&mut g, &mut v));
+        }
+        assert_eq!(values(&g), "AZBCDE");
+    }
+
+    #[test]
+    fn paste_respects_types_validation_and_permissions() {
+        let (mut g, mut h, mut v) = sample();
+        g.set_column_editable(1, false);
+        g.set_column_validation(0, "^[0-9]+$".into(), String::new());
+        let cells = paste_entries("00123\tblocked\r\nbad\tX\n99", 3, 0, 5, 2)
+            .filter_map(|(r, c, t)| g.edit(r, c, t))
+            .collect();
+        h.record_action(EditAction::SetMultipleCells { cells });
+        assert_eq!(values(&g), "ABC00123E");
+        assert_eq!(g.get_value(3, 1), CellValue::Empty);
+        h.undo(&mut g, &mut v);
+        assert_eq!(values(&g), "ABCDE");
+        g.clear_column_validation(0);
+        g.column_configs[0].data_type = DataType::Number;
+        assert!(g.edit(0, 0, "NaN").is_none());
+        assert!(g.edit(0, 0, "42").is_some());
+        assert_eq!(g.get_value(0, 0), CellValue::Number(42.));
+        g.get_cell_mut(0, 0).unwrap().editable = false;
+        assert!(g.edit(0, 0, "").is_none());
+        g.readonly = true;
+        assert!(g.edit(1, 0, "1").is_none());
+    }
+
+    #[test]
+    fn history_evicts_oldest_and_releases_redo() {
+        let (mut g, mut h, mut v) = sample();
+        for i in 0..120 {
+            h.record_action(EditAction::SetMultipleCells {
+                cells: vec![g.edit(0, 0, &i.to_string()).unwrap()],
+            });
+        }
+        assert_eq!(h.get_undo_count(), 100);
+        while h.undo(&mut g, &mut v) {}
+        assert_eq!(g.get_value_string(0, 0), "19");
+        h.clear_redo_history();
+        assert_eq!(h.bytes(), 0);
+    }
+
+    #[test]
+    fn large_sparse_delete() {
+        let mut g = Grid::new(100_000, 10);
+        for i in (0..100_000).step_by(10) {
+            g.set_value(i, 0, CellValue::Number(i as f64));
+        }
+        let rows = g.delete_rows(&(0..100_000).step_by(2).collect::<Vec<_>>());
+        assert_eq!(g.row_count(), 50_000);
+        g.restore_rows(&rows);
+        assert_eq!(g.get_value(99990, 0), CellValue::Number(99990.));
+    }
+
+    #[test]
+    fn byte_limit_evicts_and_invalidates_oversized_edits() {
+        let (mut g, mut h, mut v) = sample();
+        let action = || EditAction::SetMultipleCells {
+            cells: vec![(0, 0, CellValue::Empty, CellValue::Text("abc".into()))],
+        };
+        let limit = action().bytes();
+        h.record_with_limit(action(), limit);
+        h.record_with_limit(action(), limit);
+        assert_eq!(h.get_undo_count(), 1);
+        assert_eq!(h.bytes(), limit);
+        h.undo(&mut g, &mut v);
+        assert_eq!(h.bytes(), limit);
+        h.record_with_limit(action(), limit - 1);
+        assert!(!h.can_undo() && !h.can_redo());
+        assert_eq!(h.bytes(), 0);
+    }
+
+    #[test]
+    fn restore_column_after_sort() {
+        let (mut g, mut h, mut v) = sample();
+        g.set_column_editable(0, false);
+        g.set_col_width(0, 177.);
+        g.set_cell_borders_at(0, 0, CellBorders::default());
+        h.record_action(EditAction::DeleteColumn {
+            index: 0,
+            config: g.column_configs[0].clone(),
+            width: g.col_width(0),
+            cells: g.get_column_cells(0),
+            borders: g.column_borders(0),
+        });
+        g.delete_column(0);
+        assert!(g.reorder(&[4, 3, 2, 1, 0]));
+        h.undo(&mut g, &mut v);
+        assert_eq!(values(&g), "EDCBA");
+        assert_eq!(g.col_width(0), 177.);
+        assert!(!g.is_column_editable(0));
+        assert!(g.get_cell_borders(4, 0).is_some());
+        h.redo(&mut g, &mut v);
+        assert_eq!(g.col_count(), 1);
+        assert!(g.is_column_editable(0));
     }
 }

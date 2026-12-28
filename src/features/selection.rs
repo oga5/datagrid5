@@ -1,18 +1,10 @@
 use std::collections::HashSet;
 
 /// Cell selection functionality for DataGrid
+#[derive(Default)]
 pub struct SelectionState {
     pub selected_cells: HashSet<(usize, usize)>,
     pub selection_anchor: Option<(usize, usize)>,
-}
-
-impl Default for SelectionState {
-    fn default() -> Self {
-        Self {
-            selected_cells: HashSet::new(),
-            selection_anchor: None,
-        }
-    }
 }
 
 impl SelectionState {
@@ -52,7 +44,13 @@ impl SelectionState {
     }
 
     /// Select range from anchor to target cell
-    pub fn select_range(&mut self, target_row: usize, target_col: usize, row_count: usize, col_count: usize) {
+    pub fn select_range(
+        &mut self,
+        target_row: usize,
+        target_col: usize,
+        row_count: usize,
+        col_count: usize,
+    ) {
         if let Some((anchor_row, anchor_col)) = self.selection_anchor {
             // Clear previous selection
             self.selected_cells.clear();
@@ -84,7 +82,8 @@ impl SelectionState {
 
     /// Get selected cells as a JSON array of [row, col] pairs
     pub fn get_selected_cells(&self) -> String {
-        let cells: Vec<Vec<usize>> = self.selected_cells
+        let cells: Vec<Vec<usize>> = self
+            .selected_cells
             .iter()
             .map(|(row, col)| vec![*row, *col])
             .collect();
@@ -190,10 +189,7 @@ impl SelectionState {
 
     /// Get selected row indices (unique, sorted)
     pub fn get_selected_row_indices(&self) -> Vec<usize> {
-        let mut rows: Vec<usize> = self.selected_cells
-            .iter()
-            .map(|(row, _)| *row)
-            .collect();
+        let mut rows: Vec<usize> = self.selected_cells.iter().map(|(row, _)| *row).collect();
         rows.sort_unstable();
         rows.dedup();
         rows
