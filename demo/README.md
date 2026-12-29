@@ -47,3 +47,5 @@ Click a heading to sort. Ctrl/Cmd-click headings to add keys in priority order, 
 Run `node tests/canvas-history.cjs` to exercise the Canvas wrapper with the embedded WASM build.
 
 Before deploying JavaScript or CSS changes, run `bash version_playground.sh` from the repository root. It updates per-file cache keys in the static HTML. The WASM build also runs this step.
+
+The toolbar's 複数列ソート dialog edits a draft list of columns, directions and priorities. If no sort is active, the draft suggests industry ascending and monthly sales descending. Apply commits all levels together. Clear all and apply to restore the original order. Cancel or Escape discards the draft.

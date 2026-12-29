@@ -296,6 +296,63 @@ const { pathToFileURL } = require("node:url");
     await key("y");
     assert.equal((await cell(-1, 0).boundingBox()).width, fitted);
     console.log("sort, multi-sort, selection, scroll and width history OK");
+    await p.click("#reset");
+    await p.click("#multiSort");
+    assert.equal(await p.locator(".sort-level").count(), 2);
+    await p.click("#addLevel");
+    await p.locator(".sort-column").nth(2).selectOption("7");
+    await p.locator(".sort-direction").nth(2).selectOption("-1");
+    await p.locator('[title="優先順位を上げる"]').last().click();
+    assert.equal(await p.locator(".sort-column").nth(1).inputValue(), "7");
+    assert.ok(
+      await p
+        .locator(".sort-column")
+        .first()
+        .locator('option[value="7"]')
+        .isDisabled(),
+    );
+    await p.click("#sortCancel");
+    assert.deepEqual(await p.evaluate(() => sortKeys), []);
+    await p.click("#multiSort");
+    await p.click("#sortApply");
+    assert.deepEqual(await p.evaluate(() => sortKeys), [2, -4]);
+    assert.ok(
+      await p.evaluate(() => {
+        for (let i = 1; i < order.length; i++) {
+          const prev = model.value(i - 1, 1),
+            next = model.value(i, 1);
+          if (
+            prev > next ||
+            (prev === next && +model.value(i - 1, 3) < +model.value(i, 3))
+          )
+            return false;
+        }
+        return true;
+      }),
+    );
+    await key("z");
+    assert.deepEqual(await sampleOrder(), originalOrder);
+    await key("y");
+    await p.click("#multiSort");
+    await p.locator('[title="条件を削除"]').first().click();
+    assert.equal(await p.locator(".sort-column").count(), 1);
+    await p.click("#clearLevels");
+    await p.click("#sortApply");
+    assert.deepEqual(await sampleOrder(), originalOrder);
+    await key("z");
+    assert.deepEqual(await p.evaluate(() => sortKeys), [2, -4]);
+    await p.setViewportSize({ width: 375, height: 760 });
+    await p.click("#multiSort");
+    assert.ok(
+      await p
+        .locator(".sort-body")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    await p.keyboard.press("Escape");
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.uncheck("#sorting");
+    assert.ok(await p.locator("#multiSort").isDisabled());
+    console.log("multi-sort dialog OK");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

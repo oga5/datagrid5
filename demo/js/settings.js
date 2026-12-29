@@ -44,7 +44,8 @@ $("find").oninput = () => {
   filter();
 };
 document.onkeydown = (e) => {
-  if (dialog.open || e.target.tagName === "INPUT") return;
+  if ($("sortDialog").open || dialog.open || e.target.tagName === "INPUT")
+    return;
   if (e.key === "/") {
     e.preventDefault();
     $("find").focus();

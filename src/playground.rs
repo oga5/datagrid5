@@ -89,6 +89,31 @@ impl Playground {
             .map(|&(c, asc)| encode(c, asc))
             .collect()
     }
+    /// Signed, one-based keys use the same encoding as sort_keys().
+    /// An empty list restores the original sample order without resetting widths.
+    pub fn set_sort_keys(&mut self, keys: &[i32]) -> bool {
+        let mut seen = vec![false; self.grid.col_count()];
+        let mut columns = Vec::new();
+        for &key in keys {
+            let index = key.unsigned_abs() as usize;
+            if index == 0 || index > seen.len() || seen[index - 1] {
+                return false;
+            }
+            seen[index - 1] = true;
+            columns.push((index - 1, key > 0));
+        }
+        self.change_sort(|grid| {
+            if let Some(&(col, asc)) = columns.first() {
+                grid.sort_column = Some(col);
+                grid.sort_ascending = asc;
+                grid.sort_columns = columns;
+                grid.sort_by_multiple_columns();
+            } else {
+                Self::original_order(grid);
+            }
+        });
+        true
+    }
     pub fn toggle_multi_column_sort(&mut self, col: usize) {
         self.change_sort(|g| g.toggle_sort_key(col));
     }
@@ -96,12 +121,7 @@ impl Playground {
         self.grid.set_col_width(col, width);
     }
     pub fn reset_order(&mut self) {
-        let mut positions = vec![0; self.grid.row_count()];
-        for row in 0..positions.len() {
-            positions[self.grid.row_id(row).unwrap()] = row;
-        }
-        self.grid.reorder(&positions);
-        self.grid.clear_multi_column_sort();
+        Self::original_order(&mut self.grid);
         self.history.reset_layout();
     }
 
@@ -227,6 +247,14 @@ impl Playground {
 
 type Changes = Vec<(usize, usize, CellValue, CellValue)>;
 impl Playground {
+    fn original_order(grid: &mut Grid) {
+        let mut positions = vec![0; grid.row_count()];
+        for row in 0..positions.len() {
+            positions[grid.row_id(row).unwrap()] = row;
+        }
+        grid.reorder(&positions);
+        grid.clear_multi_column_sort();
+    }
     fn record(&mut self, action: EditAction) {
         self.history
             .record_with_view(action, self.view.clone(), self.view.clone());
@@ -327,6 +355,27 @@ mod tests {
         assert_eq!(data.value(0, 4), "");
         assert_eq!(data.paste_range(&[0], 8, 12, 1, 1, "1\n2"), [0, 0, 0]);
         assert_eq!(data.value(0, 8), "50");
+    }
+    #[test]
+    fn applying_sort_levels_is_atomic() {
+        let mut data = Playground::new(3, 4);
+        data.load(0, r#"[["B","","",8],["A","","",3],["A","","",9]]"#)
+            .unwrap();
+        assert!(data.set_sort_keys(&[1, -4]));
+        assert_eq!(data.id(0), Some(2));
+        assert_eq!(data.id(1), Some(1));
+        for bad in [vec![1, -1], vec![0], vec![5], vec![i32::MIN]] {
+            assert!(!data.set_sort_keys(&bad));
+            assert_eq!(data.sort_keys(), [1, -4]);
+        }
+        assert!(data.undo());
+        assert_eq!(data.id(0), Some(0));
+        assert!(!data.can_undo());
+        assert!(data.redo());
+        assert!(data.set_sort_keys(&[]));
+        assert_eq!(data.id(0), Some(0));
+        assert!(data.undo());
+        assert_eq!(data.sort_keys(), [1, -4]);
     }
     #[test]
     fn sorts_widths_and_edits_share_history() {

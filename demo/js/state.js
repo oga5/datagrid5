@@ -52,6 +52,7 @@ function read() {
       x.type === "checkbox" ? x.checked : Number(x.value),
     ]),
   );
+  $("multiSort").disabled = !model || !config.sorting;
   header = monthHeight + (config.quarters ? quarterHeight : 0);
   for (const x of form.querySelectorAll("[type=range]")) {
     x.previousElementSibling.value = x.value + " px";
@@ -73,6 +74,7 @@ function filter(reset = true) {
   if (!model) return;
   copied = null;
   sortKeys = Array.from(model.sort_keys());
+  updateSortButton();
   order = model.visible_rows(config.rows, $("find").value.trim());
   if (reset) {
     selected = null;

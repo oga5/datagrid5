@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DataGrid5 — Playground</title>
-    <link rel="stylesheet" href="style.css?v=1141452214" />
+    <link rel="stylesheet" href="style.css?v=3235429624" />
   </head>
   <body>
     <header>
@@ -57,6 +57,15 @@
             disabled
           ></button>
           <div class="spacer"></div>
+          <button
+            id="multiSort"
+            data-icon="sort"
+            title="複数列ソート"
+            aria-haspopup="dialog"
+            disabled
+          >
+            <span>複数列ソート</span><b hidden></b>
+          </button>
           <button id="monthly" data-icon="table" title="月別売上へ移動">
             <span>月別売上</span>
           </button>
@@ -239,16 +248,48 @@
       <pre></pre>
       <button class="primary" id="copy" data-icon="copy">コピー</button>
     </dialog>
-    <script src="engine.js?v=1406678323"></script>
+    <dialog id="sortDialog" aria-labelledby="sortTitle">
+      <div class="panel">
+        <h2 id="sortTitle" data-icon="sort">複数列ソート</h2>
+        <button id="sortClose" title="閉じる" data-icon="close"></button>
+      </div>
+      <div class="sort-body">
+        <p>上から順に並べ替えます。同じ値の行には次の条件を使います。</p>
+        <div id="sortLevels"></div>
+        <div class="sort-tools">
+          <button id="addLevel">＋ 条件を追加</button>
+          <button id="clearLevels">すべて解除</button>
+        </div>
+      </div>
+      <div class="sort-actions">
+        <button id="sortCancel">キャンセル</button>
+        <button id="sortApply" class="primary">適用</button>
+      </div>
+    </dialog>
+    <template id="sortLevel">
+      <div class="sort-level">
+        <strong></strong>
+        <select class="sort-column" aria-label="列"></select>
+        <select class="sort-direction" aria-label="順序">
+          <option value="1">昇順</option>
+          <option value="-1">降順</option>
+        </select>
+        <button title="優先順位を上げる">↑</button>
+        <button title="優先順位を下げる">↓</button>
+        <button title="条件を削除">×</button>
+      </div>
+    </template>
+    <script src="engine.js?v=667850652"></script>
     <script src="js/sample-data.js?v=3684153459"></script>
-    <script src="js/state.js?v=1302790872"></script>
+    <script src="js/state.js?v=2528963558"></script>
     <script src="js/grid-view.js?v=2576465223"></script>
     <script src="js/selection.js?v=1623327564"></script>
     <script src="js/clipboard.js?v=3653956946"></script>
     <script src="js/editor.js?v=390921784"></script>
     <script src="js/column-resize.js?v=3506662332"></script>
     <script src="js/input.js?v=410000073"></script>
-    <script src="js/settings.js?v=3201056911"></script>
+    <script src="js/settings.js?v=644789404"></script>
+    <script src="js/sort-dialog.js?v=2572796308"></script>
     <script src="app.js?v=3064548908"></script>
   </body>
 </html>
