@@ -274,9 +274,13 @@ function layout() {
 }
 function queue() {
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(draw);
+  frame = requestAnimationFrame(() => draw());
 }
-function draw() {
+// Keep the header mounted while recycling the visible body rows.
+const bodyRows = document.createElement("div");
+bodyRows.className = "body-rows";
+let headerKey = "", windowKey = "";
+function draw(scrolling = false) {
   if (!model) return;
   if (editor) editor.blur();
   const { columns, gutter, fixed, total } = layout();
@@ -287,10 +291,15 @@ function draw() {
     y = grid.scrollTop;
   const visible = columns.filter(
     (c) =>
-      c.i < fixed || (c.left + c.width > x && c.left < x + grid.clientWidth),
+      c.i < fixed || (c.left + c.width > x - 160 && c.left < x + grid.clientWidth + 160),
   );
+  const first = Math.max(0, Math.floor(y / h) - 5);
+  const end = Math.min(order.length, Math.ceil((y + grid.clientHeight) / h) + 5);
+  const key = [first, end, visible.map(c => c.i)].join(",");
+  if (scrolling && key === windowKey) return;
+  windowKey = key;
   const frag = document.createDocumentFragment();
-  function cell(r, c) {
+  function cell(lineElement, r, c) {
     const head = r === -1,
       num = c.i === -1,
       locked = c.i < fixed;
@@ -307,18 +316,16 @@ function draw() {
       "px;height:" +
       (head ? header : h) +
       "px;left:" +
-      (c.left + (locked ? x : 0)) +
-      "px;top:" +
-      (head ? y : header + r * h) +
-      "px;z-index:" +
-      ((head ? 3 : 0) + (locked ? 1 : 0));
+      c.left +
+      "px";
+    if (locked) el.classList.add("pinned");
     el.dataset.r = r;
     el.dataset.c = i;
     el.setAttribute(
       "role",
       head ? "columnheader" : num ? "rowheader" : "gridcell",
     );
-    frag.append(el);
+    lineElement.append(el);
     if (num) {
       el.textContent = head ? "#" : fmt.format(r + 1);
       return;
@@ -374,16 +381,21 @@ function draw() {
     el.append(text);
   }
   function line(r) {
-    if (gutter) cell(r, { i: -1, width: gutter, left: 0 });
-    for (const c of visible) cell(r, c);
+    const row = document.createElement("div");
+    row.setAttribute("role", "row");
+    row.className = r < 0 ? "grid-header" : "grid-row";
+    row.style.height = (r < 0 ? header : h) + "px";
+    if (r >= 0) row.style.top = header + r * h + "px";
+    if (gutter) cell(row, r, { i: -1, width: gutter, left: 0 });
+    for (const c of r < 0 ? columns : visible) cell(row, r, c);
+    return row;
   }
-  line(-1);
-  for (
-    let r = Math.floor(y / h);
-    r < Math.min(order.length, Math.ceil((y + grid.clientHeight) / h));
-    r++
-  )
-    line(r);
+  const nextHeader = [total, gutter, fixed, config.sorting, sort, asc].join(",");
+  if (headerKey !== nextHeader) {
+    space.replaceChildren(line(-1), bodyRows);
+    headerKey = nextHeader;
+  }
+  for (let r = first; r < end; r++) frag.append(line(r));
   if (!order.length) {
     const empty = document.createElement("div");
     empty.id = "empty";
@@ -391,7 +403,7 @@ function draw() {
     empty.style.width = grid.clientWidth + "px";
     frag.append(empty);
   }
-  space.replaceChildren(frag);
+  bodyRows.replaceChildren(frag);
   $("undo").disabled = !config.edit || !model.can_undo();
   $("redo").disabled = !config.edit || !model.can_redo();
   $("pos").textContent = selected
@@ -523,24 +535,7 @@ grid.onkeydown = (e) => {
   );
   queue();
 };
-function anchorPinnedCells() {
-  const x = grid.scrollLeft;
-  const y = grid.scrollTop;
-  for (const head of space.querySelectorAll(".head")) head.style.top = y + "px";
-  const { columns, fixed, gutter } = layout();
-  const leftByColumn = new Map(
-    columns.slice(0, fixed).map((c) => [String(c.i), c.left + x]),
-  );
-  if (gutter) leftByColumn.set("-1", x);
-  for (const cell of space.querySelectorAll(".cell[data-c]")) {
-    const left = leftByColumn.get(cell.dataset.c);
-    if (left !== undefined) cell.style.left = left + "px";
-  }
-}
-grid.onscroll = () => {
-  anchorPinnedCells();
-  queue();
-};
+grid.onscroll = () => draw(true);
 new ResizeObserver(queue).observe(grid);
 $("undo").onclick = () => {
   model.undo();

@@ -374,7 +374,27 @@ input[role="switch"]:checked:before {
 }
 #space {
   position: relative;
-  overflow: clip;
+  overflow-anchor: none;
+}
+.grid-header,
+.grid-row {
+  display: flex;
+  width: 100%;
+}
+.grid-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8f9fc;
+}
+.grid-row {
+  position: absolute;
+  left: 0;
+}
+.cell.pinned {
+  position: sticky;
+  flex: none;
+  z-index: 1;
 }
 .cell {
   position: absolute;
