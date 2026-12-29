@@ -523,7 +523,24 @@ grid.onkeydown = (e) => {
   );
   queue();
 };
-grid.onscroll = queue;
+function anchorPinnedCells() {
+  const x = grid.scrollLeft;
+  const y = grid.scrollTop;
+  for (const head of space.querySelectorAll(".head")) head.style.top = y + "px";
+  const { columns, fixed, gutter } = layout();
+  const leftByColumn = new Map(
+    columns.slice(0, fixed).map((c) => [String(c.i), c.left + x]),
+  );
+  if (gutter) leftByColumn.set("-1", x);
+  for (const cell of space.querySelectorAll(".cell[data-c]")) {
+    const left = leftByColumn.get(cell.dataset.c);
+    if (left !== undefined) cell.style.left = left + "px";
+  }
+}
+grid.onscroll = () => {
+  anchorPinnedCells();
+  queue();
+};
 new ResizeObserver(queue).observe(grid);
 $("undo").onclick = () => {
   model.undo();
