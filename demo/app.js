@@ -287,12 +287,26 @@ function queue() {
 // Keep the header mounted while recycling the visible body rows.
 const bodyRows = document.createElement("div");
 bodyRows.className = "body-rows";
+const rendered = new Map();
+const fixedRange = document.createElement("div"),
+  scrollRange = document.createElement("div");
+fixedRange.className = scrollRange.className = "selection-box";
+const fixedLayer = document.createElement("div"),
+  scrollLayer = document.createElement("div");
+fixedLayer.className = "fixed-layer";
+scrollLayer.className = "scroll-layer";
+fixedLayer.append(fixedRange);
+scrollLayer.append(scrollRange);
+let lastColumns = "",
+  view;
 let headerKey = "",
   windowKey = "";
 function draw(scrolling = false) {
   if (!model) return;
   if (editor) editor.blur();
-  const { columns, gutter, fixed, total } = layout();
+  const previous = view;
+  view = layout();
+  const { columns, gutter, fixed, total } = view;
   const { height: h } = config;
   grid.setAttribute("aria-rowcount", order.length + (config.quarters ? 2 : 1));
   space.style.width = total + "px";
@@ -309,10 +323,11 @@ function draw(scrolling = false) {
     order.length,
     Math.ceil((y + grid.clientHeight) / h) + 5,
   );
-  const key = [first, end, visible.map((c) => c.i)].join(",");
+  const visibleKey = visible.map((c) => c.i).join(",");
+  const key = [first, end, visibleKey, total, fixed].join(",");
   if (scrolling && key === windowKey) return;
   windowKey = key;
-  const frag = document.createDocumentFragment();
+  fixedLayer.style.width = columns[fixed].left + "px";
   function cell(lineElement, r, c) {
     const head = r === -1,
       num = c.i === -1,
@@ -366,6 +381,7 @@ function draw(scrolling = false) {
       }
       return;
     }
+    lineElement.cells.set(i, el);
     if (i === 4 || i === 5) el.setAttribute("aria-readonly", "true");
     const row = order[r],
       value = model.value(row, i);
@@ -402,8 +418,9 @@ function draw(scrolling = false) {
     el.title = text.textContent;
     el.append(text);
   }
-  function line(r) {
-    const row = document.createElement("div");
+  function line(r, row = document.createElement("div")) {
+    row.replaceChildren();
+    row.cells = new Map();
     row.setAttribute("role", "row");
     row.className = r < 0 ? "grid-header" : "grid-row";
     row.style.height = (r < 0 ? header : h) + "px";
@@ -454,18 +471,68 @@ function draw(scrolling = false) {
     asc,
   ].join(",");
   if (headerKey !== nextHeader) {
-    space.replaceChildren(line(-1), bodyRows);
+    space.replaceChildren(line(-1), bodyRows, scrollLayer, fixedLayer);
     headerKey = nextHeader;
   }
-  for (let r = first; r < end; r++) frag.append(line(r));
+  // Keep overlapping rows mounted. Recycle only rows leaving the viewport.
+  const reuse = scrolling && previous?.fixed === fixed;
+  const geometryChanged = previous?.total !== total;
+  if (reuse && (visibleKey !== lastColumns || geometryChanged)) {
+    const ids = new Set(visible.map((c) => c.i));
+    for (const [r, row] of rendered) {
+      if (r < first || r >= end) continue;
+      for (const [i, el] of row.cells) {
+        if (!ids.has(i)) {
+          el.remove();
+          row.cells.delete(i);
+        }
+      }
+      let next = null;
+      for (let j = visible.length - 1; j >= 0; j--) {
+        const c = visible[j];
+        let el = row.cells.get(c.i);
+        if (!el) {
+          cell(row, r, c);
+          el = row.cells.get(c.i);
+          if (next) row.insertBefore(el, next);
+        } else if (geometryChanged) {
+          el.style.left = c.left + "px";
+          el.style.width = c.width + "px";
+        }
+        next = el;
+      }
+    }
+  }
+  lastColumns = visibleKey;
+  const pool = [];
+  for (const [r, node] of rendered) {
+    if (!reuse || r < first || r >= end) {
+      rendered.delete(r);
+      node.remove();
+      pool.push(node);
+    }
+  }
+  bodyRows.querySelector("#empty")?.remove();
+  let cursor = bodyRows.firstChild;
+  for (let r = first; r < end; r++) {
+    const old = rendered.get(r);
+    if (old) {
+      cursor = old.nextSibling;
+      continue;
+    }
+    const node = line(r, pool.pop());
+    rendered.set(r, node);
+    bodyRows.insertBefore(node, cursor);
+  }
+
   if (!order.length) {
     const empty = document.createElement("div");
     empty.id = "empty";
     empty.textContent = "該当する企業がありません";
     empty.style.width = grid.clientWidth + "px";
-    frag.append(empty);
+    bodyRows.append(empty);
   }
-  bodyRows.replaceChildren(frag);
+
   $("undo").disabled = !config.edit || !model.can_undo();
   $("redo").disabled = !config.edit || !model.can_redo();
   paintSelection();
@@ -479,24 +546,45 @@ function bounds() {
     right: Math.max(i, endI),
   };
 }
+let anchor = null;
+const marked = new Set();
 function paintSelection() {
   const rect = selected && bounds();
-  for (const el of bodyRows.querySelectorAll('[role="gridcell"]')) {
-    const r = +el.dataset.r,
-      i = +el.dataset.c;
-    const inside =
-      !!rect &&
-      r >= rect.top &&
-      r <= rect.bottom &&
-      i >= rect.left &&
-      i <= rect.right;
-    el.classList.toggle("in-range", inside);
-    el.classList.toggle(
-      "selected",
-      inside && r === selected.r && i === selected.i,
-    );
-    el.setAttribute("aria-selected", inside);
+  const { columns, fixed } = view;
+  const next = new Set();
+  let active = null;
+  if (rect) {
+    const { top, bottom, left, right } = rect;
+    for (const [r, row] of rendered) {
+      if (r < top || r > bottom) continue;
+      for (const [i, el] of row.cells) {
+        if (i < left || i > right) continue;
+        if (r === selected.r && i === selected.i) active = el;
+        next.add(el);
+        if (!marked.has(el)) el.setAttribute("aria-selected", "true");
+      }
+    }
   }
+  for (const el of marked)
+    if (!next.has(el)) el.removeAttribute("aria-selected");
+  marked.clear();
+  for (const el of next) marked.add(el);
+  if (active !== anchor) {
+    anchor?.classList.remove("selected");
+    anchor = active;
+    anchor?.classList.add("selected");
+  }
+  function region(el, start, end) {
+    el.hidden = !rect || end < start;
+    if (el.hidden) return;
+    const x = columns[start].left;
+    el.style.left = x + "px";
+    el.style.width = columns[end].left + columns[end].width - x + "px";
+    el.style.top = rect.top * config.height + "px";
+    el.style.height = (rect.bottom - rect.top + 1) * config.height + "px";
+  }
+  region(fixedRange, rect?.left, Math.min(rect?.right, fixed - 1));
+  region(scrollRange, Math.max(rect?.left, fixed), rect?.right);
   if (!rect) $("pos").textContent = "";
   else {
     const { top, bottom, left, right } = rect;
@@ -672,6 +760,8 @@ function edgeAt(e) {
   }
   return -1;
 }
+const guide = document.createElement("div");
+guide.className = "resize-guide";
 let resizing = null;
 grid.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
@@ -679,6 +769,19 @@ grid.addEventListener("pointerdown", (e) => {
   if (i < 0) return;
   e.preventDefault();
   grid.focus({ preventScroll: true });
+  const box = grid.getBoundingClientRect();
+  const edge = space
+    .querySelector('.head[data-c="' + i + '"]')
+    .getBoundingClientRect().right;
+  guide.style.cssText =
+    "top:" +
+    box.top +
+    "px;height:" +
+    grid.clientHeight +
+    "px;left:" +
+    edge +
+    "px";
+  document.body.append(guide);
   resizing = {
     i,
     x: e.clientX,
@@ -689,17 +792,27 @@ grid.addEventListener("pointerdown", (e) => {
   grid.classList.add("resizing");
 });
 grid.addEventListener("lostpointercapture", () => {
+  guide.remove();
   resizing = null;
   grid.classList.remove("resizing");
 });
 function resizeColumn(e) {
   if (e.pointerId !== resizing.id) return;
-  const { i, x, width } = resizing;
-  const next = Math.max(72, Math.round(width + e.clientX - x));
-  if (next === customWidths.get(i)) return;
-  customWidths.set(i, next);
-  queue();
+  const { x, width } = resizing;
+  resizing.next = Math.max(
+    72,
+    Math.min(1200, Math.round(width + e.clientX - x)),
+  );
+  guide.style.transform = "translateX(" + (resizing.next - width) + "px)";
 }
+grid.addEventListener("pointerup", (e) => {
+  if (!resizing || e.pointerId !== resizing.id) return;
+  resizeColumn(e);
+  const { i, width, next } = resizing;
+  if (next === width) return;
+  customWidths.set(i, next);
+  draw(true);
+});
 grid.onclick = (e) => {
   if (edgeAt(e) >= 0) return;
   const el = e.target.closest(".cell");

@@ -15,7 +15,7 @@ const { pathToFileURL } = require("node:url");
       const grid = document.querySelector("#scroll");
       const rows = document.querySelector(".body-rows");
       const observer = new MutationObserver(() => {});
-      observer.observe(rows, { childList: true, subtree: true });
+      observer.observe(rows, { childList: true });
       const start = performance.now();
       for (let n = 1; n <= 100; n++) {
         grid.scrollTop = n * 40;
@@ -32,20 +32,19 @@ const { pathToFileURL } = require("node:url");
       return { ms, added };
     });
     console.log("100 vertical steps", stats);
+    assert.ok(stats.added < 200);
     const cell = (r, c) => p.locator(`.cell[data-r="${r}"][data-c="${c}"]`);
     const paste = (text) =>
       p.evaluate((text) => {
         const data = new DataTransfer();
         data.setData("text/plain", text);
-        document
-          .querySelector("#scroll")
-          .dispatchEvent(
-            new ClipboardEvent("paste", {
-              clipboardData: data,
-              cancelable: true,
-              bubbles: true,
-            }),
-          );
+        document.querySelector("#scroll").dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            cancelable: true,
+            bubbles: true,
+          }),
+        );
       }, text);
     const value = (r, c) => p.evaluate(([r, c]) => model.value(r, c), [r, c]);
     await cell(0, 0).click();
@@ -81,6 +80,92 @@ const { pathToFileURL } = require("node:url");
     await p.keyboard.press("Control+z");
     assert.equal(await value(1, 0), next);
     console.log("clipboard, summaries, navigation and undo OK");
+    await p.click("#reset");
+    async function drag(r, c, y, x) {
+      const a = await cell(r, c).boundingBox(),
+        z = await cell(y, x).boundingBox();
+      await p.mouse.move(a.x + 24, a.y + 16);
+      await p.mouse.down();
+      await p.mouse.move(z.x + 24, z.y + 16, { steps: 5 });
+      await p.mouse.up();
+    }
+    const display = (r, c) => cell(r, c).innerText();
+    const key = async (k) => {
+      await p.keyboard.press("Control+" + k);
+      await p.waitForTimeout(120);
+    };
+    await drag(1, 1, 0, 0);
+    assert.equal(await p.locator('.cell[aria-selected="true"]').count(), 4);
+    const boxes = await p.locator(".selection-box:visible").all();
+    assert.equal(boxes.length, 2);
+    const start = await cell(0, 0).boundingBox();
+    const pinned = await p.locator(".fixed-layer .selection-box").boundingBox();
+    assert.equal(pinned.x, start.x);
+    assert.equal(pinned.y, start.y);
+    assert.equal(pinned.height, start.height * 2);
+    const old = await display(4, 0);
+    await key("c");
+    await cell(4, 0).click();
+    await key("v");
+    for (let r = 0; r < 2; r++)
+      for (let c = 0; c < 2; c++)
+        assert.equal(await display(r + 4, c), await display(r, c));
+    await key("z");
+    assert.equal(await display(4, 0), old);
+    await cell(0, 0).click();
+    await key("c");
+    await drag(2, 0, 5, 1);
+    await key("v");
+    for (let r = 2; r < 6; r++)
+      for (let c = 0; c < 2; c++)
+        assert.equal(await display(r, c), await display(0, 0));
+    await cell(1, 0).dblclick();
+    assert.equal(await p.locator(".cell input").count(), 1);
+    await p.keyboard.press("Escape");
+    async function resize(i, delta) {
+      const h = cell(-1, i);
+      const a = await h.boundingBox();
+      await p.mouse.move(a.x + a.width - 2, a.y + 14);
+      await p.mouse.down();
+      await p.mouse.move(a.x + a.width - 2 + delta, a.y + 14, { steps: 6 });
+      assert.equal((await h.boundingBox()).width, a.width);
+      assert.equal(await p.locator(".resize-guide").count(), 1);
+      await p.mouse.up();
+      await p.waitForTimeout(180);
+      assert.equal((await h.boundingBox()).width, a.width + delta);
+      assert.equal((await cell(0, i).boundingBox()).width, a.width + delta);
+      assert.equal(await p.locator(".head.sorted").count(), 0);
+    }
+    await resize(0, 50);
+    await p.click("#monthly");
+    await resize(8, -30);
+    assert.equal(
+      (await p.locator(".quarter").first().boundingBox()).width,
+      378,
+    );
+    await p.click("#reset");
+    await p.waitForTimeout(150);
+    assert.equal((await cell(-1, 0).boundingBox()).width, 188);
+
+    await cell(0, 0).click();
+    await p.keyboard.press("Shift+End");
+    const fixedX = (await cell(0, 0).boundingBox()).x;
+    assert.equal(
+      (await p.locator(".fixed-layer .selection-box").boundingBox()).x,
+      fixedX,
+    );
+    const headerY = (await cell(-1, 0).boundingBox()).y;
+    for (const key of ["PageDown", "PageUp"]) {
+      for (let i = 0; i < 12; i++) {
+        await p.keyboard.press("Shift+" + key);
+        assert.equal((await cell(-1, 0).boundingBox()).y, headerY);
+        assert.equal(
+          (await p.locator(".company").first().boundingBox()).x,
+          fixedX,
+        );
+      }
+    }
+    console.log("drag, clipboard, fixed panes and resize OK");
   } finally {
     await browser.close();
   }

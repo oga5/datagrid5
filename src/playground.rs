@@ -116,8 +116,13 @@ impl Playground {
             let row = index as usize;
             let fields = &data[if single { 0 } else { r }];
             let mut dirty = false;
-            for i in 0..if single { width } else { fields.len() } {
+            let count = if single { width } else { fields.len() };
+            for i in 0..count {
                 let c = col + i;
+                // Column 3 aliases the latest month. Record that cell just once.
+                if c == 3 && self.grid.col_count() >= 20 && col + count > 8 {
+                    continue;
+                }
                 let before = changes.len();
                 if !self.update(row, c, &fields[if single { 0 } else { i }], &mut changes) {
                     skipped += 1;
@@ -207,6 +212,16 @@ mod tests {
         assert_eq!(data.value(2, 0), "A");
         assert_eq!(data.paste_range(&[0], 3, 3, 1, 3, "bad\t10\t12")[2], 2);
         assert_eq!(data.value(0, 4), "10");
+    }
+    #[test]
+    fn explicit_month_wins_over_alias() {
+        let mut data = Playground::new(1, 20);
+        data.edit(0, 3, "5");
+        data.paste_range(&[0], 3, 6, 1, 1, "10\t0\t0\tA\tB\t20");
+        assert_eq!(data.value(0, 3), "20");
+        assert!(data.undo());
+        assert_eq!(data.value(0, 8), "5");
+        assert_eq!(data.value(0, 3), "5");
     }
     #[test]
     fn summaries_follow_history() {
