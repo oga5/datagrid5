@@ -332,7 +332,7 @@ mod tests {
         let (mut g, mut h, mut v) = sample();
         g.set_column_editable(1, false);
         g.set_column_validation(0, "^[0-9]+$".into(), String::new());
-        let data=crate::features::clipboard::parse_tsv("00123\tblocked\r\nbad\tX\n99").unwrap();
+        let data = crate::features::clipboard::parse_tsv("00123\tblocked\r\nbad\tX\n99").unwrap();
         let cells = paste_entries(&data, 3, 0, 5, 2)
             .filter_map(|(r, c, t)| g.edit(r, c, t))
             .collect();
