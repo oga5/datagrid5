@@ -690,3 +690,53 @@ pre {
   background: var(--accent);
   pointer-events: none;
 }
+.copy-box {
+  position: absolute;
+  border: 2px dashed #18684d;
+  pointer-events: none;
+}
+#fill-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+  border: 1px solid white;
+  background: var(--accent);
+  cursor: crosshair;
+  pointer-events: auto;
+}
+#stats {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  color: #5346bd;
+}
+footer > span:not(#stats) {
+  flex: none;
+}
+.cell.num {
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  footer:has(#stats:not(:empty)) #count,
+  footer:has(#stats:not(:empty)) #ready {
+    display: none;
+  }
+}
+.guide {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.guide summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.guide p {
+  margin: 8px 0 0;
+}

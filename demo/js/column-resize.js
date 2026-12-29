@@ -17,7 +17,8 @@ function edgeAt(e) {
 }
 const guide = document.createElement("div");
 guide.className = "resize-guide";
-let resizing = null;
+let resizing = null,
+  lastEdge = null;
 grid.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   const i = edgeAt(e);
@@ -64,6 +65,36 @@ grid.addEventListener("pointerup", (e) => {
   if (!resizing || e.pointerId !== resizing.id) return;
   resizeColumn(e);
   const { i, width, next } = resizing;
-  if (next === width) return;
+  if (next === width) {
+    if (lastEdge?.i === i && e.timeStamp - lastEdge.time < 450) {
+      lastEdge = null;
+      autoFit(i);
+    } else lastEdge = { i, time: e.timeStamp };
+    return;
+  }
+  lastEdge = null;
   setWidth(i, next);
 });
+function autoFit(i) {
+  const ctx = document.createElement("canvas").getContext("2d");
+  const family = getComputedStyle(space).fontFamily;
+  ctx.font = "550 12px " + family;
+  let width = ctx.measureText(titles[i]).width + 60;
+  if (i === 5 && config.charts) width = Math.max(width, 140);
+  else {
+    ctx.font = (i === 0 ? "600 " : "") + config.font + "px " + family;
+    const extra = 36 + (i === 0 ? 36 : i === 2 ? 18 : 0);
+    for (const row of order) {
+      const v = model.value(row, i);
+      const display =
+        v && (i === 3 || i === 5 || i >= 8)
+          ? currency(v)
+          : i === 4 && v
+            ? (+v >= 0 ? "↗ +" : "↘ ") + v + "%"
+            : v;
+      width = Math.max(width, ctx.measureText(display).width + extra);
+      if (width >= 1200) break;
+    }
+  }
+  setWidth(i, Math.ceil(width));
+}

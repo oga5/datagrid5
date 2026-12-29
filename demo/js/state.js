@@ -72,6 +72,7 @@ function read() {
 }
 function filter(reset = true) {
   if (!model) return;
+  copied = null;
   order = model.visible_rows(config.rows, $("find").value.trim());
   if (reset) {
     selected = null;

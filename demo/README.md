@@ -33,3 +33,9 @@ The ordered scripts in `js/` keep local file previews working without a bundler.
 Both WASM adapters expose `copy_range(rows, col, width)`, `range_stats(rows, col, width)`, `column_widths()` and `set_column_width(col, width)`. Pass a Uint32Array of row indices in display order. Statistics return nonempty count, numeric count, sum and numeric average.
 
 From the repository root run `cargo test --features playground` and, with Playwright and Chromium installed, `node tests/playground.cjs`. Set DEMO_URL to test a deployed site.
+
+## Spreadsheet controls
+
+Click a row number or Shift-click a column heading to select it. Double-click a column separator to fit the current filtered data. Drag the lower-right handle vertically or horizontally to repeat a selection or extend an arithmetic progression of numeric cells. Text, including numeric-looking identifiers, repeats. Ctrl/Cmd+D and Ctrl/Cmd+R copy the top row or left column through the selection. Ctrl/Cmd+A, X, C, V, Z, Y and Delete work while the grid has focus. Escape dismisses the dashed copy outline. The footer counts nonempty cells and sums and averages numeric cells only.
+
+The shared `fill_text(rows, col, width, vertical, steps)` method generates TSV for the adjacent destination. Negative steps extend upward or leftward. Apply the result with the normal paste API to preserve validation and undo.

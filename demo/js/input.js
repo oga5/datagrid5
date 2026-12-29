@@ -7,6 +7,11 @@ grid.onclick = (e) => {
     i = +el.dataset.c;
   if (i < 0) return;
   if (r < 0) {
+    if (e.shiftKey && order.length) {
+      grid.focus({ preventScroll: true });
+      selectRect({ top: 0, bottom: order.length - 1, left: i, right: i });
+      return;
+    }
     if (!config.sorting) return;
     asc = i === sort ? !asc : true;
     sort = i;
@@ -40,6 +45,54 @@ grid.onpointerleave = () => {
 };
 grid.onkeydown = (e) => {
   const command = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  if (e.key === "Escape" && (copied || filling)) {
+    e.stopPropagation();
+    stopDrag();
+    copied = null;
+    paintSelection();
+    return;
+  }
+  if (command && key === "a" && order.length) {
+    e.preventDefault();
+    selectRect({
+      top: 0,
+      left: 0,
+      bottom: order.length - 1,
+      right: config.cols - 1,
+    });
+    return;
+  }
+  if (command && key === "y") {
+    e.preventDefault();
+    $("redo").click();
+    return;
+  }
+  if (selected && (e.key === "Delete" || e.key === "Backspace")) {
+    e.preventDefault();
+    applyPaste("");
+    return;
+  }
+  if (selected && command && (key === "d" || key === "r")) {
+    e.preventDefault();
+    if (!config.edit) return;
+    const source = bounds(),
+      vertical = key === "d";
+    const steps = vertical
+      ? source.bottom - source.top
+      : source.right - source.left;
+    if (!steps) return;
+    filling = {
+      source: vertical
+        ? { ...source, bottom: source.top }
+        : { ...source, right: source.left },
+      steps,
+      vertical,
+      expanded: source,
+    };
+    finishFill();
+    return;
+  }
   if (command && e.key.toLowerCase() === "z") {
     e.preventDefault();
     $(e.shiftKey ? "redo" : "undo").click();
@@ -72,6 +125,19 @@ grid.onkeydown = (e) => {
       i = config.cols - 1;
       if (command) r = order.length - 1;
       break;
+    case "Tab":
+      if (command || e.altKey) return;
+      i += e.shiftKey ? -1 : 1;
+      if (i >= config.cols) {
+        i = 0;
+        r++;
+      }
+      if (i < 0) {
+        i = config.cols - 1;
+        r--;
+      }
+      if (r < 0 || r >= order.length) return;
+      break;
     case "ArrowDown":
       r++;
       break;
@@ -90,7 +156,8 @@ grid.onkeydown = (e) => {
   e.preventDefault();
   r = Math.max(0, Math.min(order.length - 1, r));
   i = Math.max(0, Math.min(config.cols - 1, i));
-  if (e.shiftKey) Object.assign(selected, { endR: r, endI: i });
+  if (e.shiftKey && e.key !== "Tab")
+    Object.assign(selected, { endR: r, endI: i });
   else selected = { r, i };
   if (e.key.startsWith("Page"))
     grid.scrollTop += (e.key === "PageUp" ? -1 : 1) * page * config.height;

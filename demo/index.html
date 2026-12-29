@@ -83,6 +83,7 @@
         <footer>
           <span id="count" data-icon="table"></span><span id="pos"></span>
           <div class="spacer"></div>
+          <span id="stats" aria-live="polite"></span>
           <span id="ready">準備中</span>
         </footer>
         <div id="loading" role="status">
@@ -189,6 +190,26 @@
           </fieldset>
           <fieldset>
             <legend>操作</legend>
+            <details class="guide">
+              <summary>操作ガイド</summary>
+              <p>
+                行番号で行全体、Shift＋列見出しで列全体を選択。見出しの境界をダブルクリックすると列幅が内容に合います。
+              </p>
+              <p>
+                選択範囲の右下の■をドラッグすると値を繰り返します。等間隔の数値を2つ以上選ぶと続きを入力します。
+              </p>
+              <p>
+                Ctrl＋A で全選択、X で切り取り、C でコピー、V で貼り付け。Esc
+                でコピー枠を解除します。
+              </p>
+              <p>
+                Ctrl＋D で下へ、Ctrl＋R で右へコピー。Delete で消去、Ctrl＋Z
+                で元に戻します。Macでは Ctrl の代わりに ⌘ を使えます。
+              </p>
+              <p>
+                前月比と年間売上は自動計算されます。集計欄は空欄を除いた件数と、数値セルの合計・平均を表示します。
+              </p>
+            </details>
             <label
               >セル編集<input type="checkbox" role="switch" id="edit" checked
             /></label>

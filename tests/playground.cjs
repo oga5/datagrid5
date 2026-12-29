@@ -6,6 +6,9 @@ const { pathToFileURL } = require("node:url");
   const browser = await chromium.launch({ args: ["--disable-gpu"] });
   try {
     const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.setDefaultTimeout(5000);
     await p.goto(
       process.env.DEMO_URL ||
         pathToFileURL(require("node:path").resolve("demo/index.html")).href,
@@ -166,6 +169,68 @@ const { pathToFileURL } = require("node:url");
       }
     }
     console.log("drag, clipboard, fixed panes and resize OK");
+    await p.click("#reset");
+    await cell(0, 0).click();
+    await key("a");
+    assert.match(await p.locator("#pos").innerText(), /10000 行 × 100 列/);
+    await cell(2, -1).click();
+    assert.match(await p.locator("#pos").innerText(), /1 行 × 100 列/);
+    await cell(-1, 1).click({ modifiers: ["Shift"] });
+    assert.match(await p.locator("#pos").innerText(), /10000 行 × 1 列/);
+    await cell(1, 1).click();
+    const beforeCut = await value(1, 1);
+    await key("x");
+    assert.equal(await value(1, 1), "");
+    await cell(3, 1).click();
+    await key("v");
+    assert.equal(await value(3, 1), beforeCut);
+    await key("z");
+    await key("z");
+    assert.equal(await value(1, 1), beforeCut);
+    await cell(2, 0).click();
+    await key("c");
+    await cell(4, 1).click();
+    assert.equal(await p.locator(".copy-box:visible").count(), 1);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator(".copy-box:visible").count(), 0);
+    const headerBox = await cell(-1, 1).boundingBox();
+    await p.mouse.dblclick(headerBox.x + headerBox.width - 2, headerBox.y + 12);
+    assert.notEqual((await cell(-1, 1).boundingBox()).width, headerBox.width);
+    await p.click("#monthly");
+    await cell(0, 8).click();
+    await paste("2\n4");
+    await p.waitForTimeout(150);
+    assert.match(
+      await p.locator("#stats").innerText(),
+      /件数 2.*合計 6.*平均 3/,
+    );
+    async function fillTo(r, c) {
+      const h = await p.locator("#fill-handle").boundingBox();
+      const dest = await cell(r, c).boundingBox();
+      await p.mouse.move(h.x + 4, h.y + 4);
+      await p.mouse.down();
+      await p.mouse.move(dest.x + 25, dest.y + 15, { steps: 6 });
+      await p.mouse.up();
+    }
+    const previous = await value(4, 8);
+    await fillTo(4, 8);
+    assert.equal(await value(4, 8), "10");
+    await key("z");
+    assert.equal(await value(4, 8), previous);
+    await cell(0, 8).click();
+    await paste("10\t20");
+    await fillTo(0, 11);
+    assert.equal(await value(0, 11), "40");
+    await key("r");
+    assert.equal(await value(0, 11), "10");
+    await p.keyboard.press("Delete");
+    assert.equal(await value(0, 11), "");
+    await key("z");
+    assert.equal(await value(0, 11), "10");
+    await key("y");
+    assert.equal(await value(0, 11), "");
+    console.log("selection, cut, auto-fit, stats, fill and delete OK");
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }

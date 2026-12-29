@@ -1,4 +1,92 @@
 "use strict";
+const handle = document.createElement("div");
+handle.id = "fill-handle";
+handle.title = "ドラッグで連続入力";
+let filling = null,
+  copied = null;
+const copyBoxes = [fixedLayer, scrollLayer].map((layer) => {
+  const box = document.createElement("div");
+  box.className = "copy-box";
+  layer.append(box);
+  return box;
+});
+function showRange(rect, pinned, normal) {
+  const { columns, fixed } = view;
+  function place(el, start, end) {
+    el.hidden = !rect || end < start;
+    if (el.hidden) return;
+    const x = columns[start].left;
+    el.style.left = x + "px";
+    el.style.width = columns[end].left + columns[end].width - x + "px";
+    el.style.top = rect.top * config.height + "px";
+    el.style.height = (rect.bottom - rect.top + 1) * config.height + "px";
+  }
+  place(pinned, rect?.left, Math.min(rect?.right, fixed - 1));
+  place(normal, Math.max(rect?.left, fixed), rect?.right);
+}
+function selectRect({ top, left, bottom, right }) {
+  selected = { r: top, i: left, endR: bottom, endI: right };
+  paintSelection();
+}
+let statsTimer;
+function updateStats(rect) {
+  clearTimeout(statsTimer);
+  const stats = $("stats");
+  stats.textContent = "";
+  if (!rect || (rect.left === rect.right && rect.top === rect.bottom)) return;
+  statsTimer = setTimeout(() => {
+    const [count, n, sum, avg] = model.range_stats(
+      order.subarray(rect.top, rect.bottom + 1),
+      rect.left,
+      rect.right - rect.left + 1,
+    );
+    stats.textContent =
+      "件数 " +
+      fmt.format(count) +
+      (n ? "　合計 " + fmt.format(sum) + "　平均 " + fmt.format(avg) : "");
+    stats.title = stats.textContent;
+  }, 80);
+}
+function previewFill(r, c) {
+  const { source: s } = filling;
+  const dr = r - Math.max(s.top, Math.min(s.bottom, r));
+  const dc = c - Math.max(s.left, Math.min(s.right, c));
+  const vertical = Math.abs(dr) >= Math.abs(dc);
+  const steps = vertical ? dr : dc;
+  const expanded = { ...s };
+  if (vertical) expanded[steps < 0 ? "top" : "bottom"] += steps;
+  else expanded[steps < 0 ? "left" : "right"] += steps;
+  Object.assign(filling, { steps, vertical, expanded });
+  showRange(expanded, fixedRange, scrollRange);
+}
+function finishFill() {
+  if (!filling) return;
+  const { source, steps, vertical, expanded } = filling;
+  filling = null;
+  if (!steps || !config.edit) {
+    paintSelection();
+    return;
+  }
+  const text = model.fill_text(
+    order.subarray(source.top, source.bottom + 1),
+    source.left,
+    source.right - source.left + 1,
+    vertical,
+    steps,
+  );
+  const top = vertical && steps > 0 ? source.bottom + 1 : expanded.top;
+  const left = !vertical && steps > 0 ? source.right + 1 : expanded.left;
+  applyPaste(text, { top, left, bottom: top, right: left }, expanded);
+}
+handle.onmousedown = (e) => {
+  if (e.button !== 0 || !config.edit) return;
+  e.preventDefault();
+  grid.focus({ preventScroll: true });
+  filling = { source: bounds() };
+  pointer = { x: e.clientX, y: e.clientY };
+  handle.hidden = true;
+};
+
 function bounds() {
   const { r, i, endR = r, endI = i } = selected;
   return {
@@ -36,17 +124,14 @@ function paintSelection() {
     anchor = active;
     anchor?.classList.add("selected");
   }
-  function region(el, start, end) {
-    el.hidden = !rect || end < start;
-    if (el.hidden) return;
-    const x = columns[start].left;
-    el.style.left = x + "px";
-    el.style.width = columns[end].left + columns[end].width - x + "px";
-    el.style.top = rect.top * config.height + "px";
-    el.style.height = (rect.bottom - rect.top + 1) * config.height + "px";
+  showRange(filling?.expanded ?? rect, fixedRange, scrollRange);
+  showRange(copied, ...copyBoxes);
+  handle.hidden = !config.edit || !rect || !!filling;
+  if (!handle.hidden) {
+    const parent = rect.right < fixed ? fixedRange : scrollRange;
+    if (handle.parentElement !== parent) parent.append(handle);
   }
-  region(fixedRange, rect?.left, Math.min(rect?.right, fixed - 1));
-  region(scrollRange, Math.max(rect?.left, fixed), rect?.right);
+  updateStats(rect);
   if (!rect) $("pos").textContent = "";
   else {
     const { top, bottom, left, right } = rect;
@@ -87,6 +172,7 @@ function drag() {
   if (!el || !bodyRows.contains(el)) return;
   const r = +el.dataset.r,
     i = Math.max(0, +el.dataset.c);
+  if (filling) return previewFill(r, i);
   if (
     r !== (selected.endR ?? selected.r) ||
     i !== (selected.endI ?? selected.i)
@@ -94,6 +180,18 @@ function drag() {
     extend(r, i);
 }
 grid.onmousedown = (e) => {
+  if (e.button === 0 && e.target.closest(".num") && order.length) {
+    const r = +e.target.closest(".num").dataset.r;
+    e.preventDefault();
+    grid.focus({ preventScroll: true });
+    selectRect({
+      top: r < 0 ? 0 : r,
+      bottom: r < 0 ? order.length - 1 : r,
+      left: 0,
+      right: config.cols - 1,
+    });
+    return;
+  }
   const el = e.target.closest('[role="gridcell"]');
   if (e.button !== 0 || !el || e.target === editor) return;
   e.preventDefault();
@@ -108,6 +206,10 @@ grid.onmousedown = (e) => {
   pointer = { x: e.clientX, y: e.clientY };
 };
 function stopDrag() {
+  if (filling) {
+    filling = null;
+    paintSelection();
+  }
   pointer = null;
   cancelAnimationFrame(dragFrame);
   dragFrame = 0;
@@ -118,5 +220,8 @@ window.addEventListener("mousemove", (e) => {
   pointer = { x: e.clientX, y: e.clientY };
   if (!dragFrame) drag();
 });
-window.addEventListener("mouseup", stopDrag);
+window.addEventListener("mouseup", () => {
+  finishFill();
+  stopDrag();
+});
 window.addEventListener("blur", stopDrag);

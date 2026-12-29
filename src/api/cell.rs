@@ -9,7 +9,7 @@ impl DataGrid {
     }
     pub fn set_column_width(&mut self, col: usize, width: f32) {
         self.grid.set_col_width(col, width);
-        self.invalidate_positions();
+        self.viewport.update_visible_range(&self.grid);
         self.needs_full_render = true;
     }
 

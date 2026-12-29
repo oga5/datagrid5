@@ -2,6 +2,16 @@ use crate::*;
 
 #[wasm_bindgen]
 impl DataGrid {
+    pub fn fill_text(
+        &self,
+        rows: &[u32],
+        col: usize,
+        width: usize,
+        vertical: bool,
+        steps: i32,
+    ) -> String {
+        self.grid.fill_text(rows, col, width, vertical, steps)
+    }
     pub fn copy_range(&self, rows: &[u32], col: usize, width: usize) -> String {
         self.grid.copy_range(rows, col, width)
     }
