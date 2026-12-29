@@ -8,9 +8,9 @@
 
 DataGrid5 is a high-performance, feature-rich data grid component built with Rust and WebAssembly. It provides Excel-like functionality with GPU-accelerated rendering using WebGL.
 
-[Try the one-million-cell playground](https://oga5.github.io/datagrid5/demo/)
+[Try the one-million-cell playground](https://datagrid5-playground.gamestudio1984.workers.dev/)
 
-🌐 **[Live Demo](https://oga5.github.io/datagrid5/)** | [日本語版 README](./README.ja.md) | [Documentation](./docs/) | [Examples](./examples/) | [DataGridWrapper Guide](./www/README.md)
+🌐 **[GitHub Pages Demo](https://oga5.github.io/datagrid5/)** | [日本語版 README](./README.ja.md) | [Documentation](./docs/) | [Examples](./examples/) | [DataGridWrapper Guide](./www/README.md)
 
 ## ✨ Features
 
