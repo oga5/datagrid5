@@ -57,6 +57,9 @@
             disabled
           ></button>
           <div class="spacer"></div>
+          <button id="monthly" data-icon="table" title="月別売上へ移動">
+            <span>月別売上</span>
+          </button>
           <button
             id="download"
             data-icon="download"
@@ -158,6 +161,13 @@
           </fieldset>
           <fieldset>
             <legend>表示</legend>
+            <label
+              >四半期ヘッダー<input
+                type="checkbox"
+                role="switch"
+                id="quarters"
+                checked
+            /></label>
             <label
               >行番号<input type="checkbox" role="switch" id="numbers" checked
             /></label>

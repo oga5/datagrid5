@@ -387,6 +387,23 @@ input[role="switch"]:checked:before {
   z-index: 2;
   background: #f8f9fc;
 }
+.upper-row {
+  display: flex;
+  width: 100%;
+  flex: none;
+}
+.quarter {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  color: #5346bd;
+  font-size: 13px;
+  font-weight: 650;
+  background: #efedff;
+  border-right: 1px solid #d6d2f6;
+  border-bottom: 1px solid #dcd9f5;
+}
 .grid-row {
   position: absolute;
   left: 0;
@@ -589,6 +606,7 @@ pre {
     font-size: 13px;
   }
   a span,
+  #monthly span,
   #download span,
   kbd,
   #pos {

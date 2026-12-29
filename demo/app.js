@@ -109,6 +109,7 @@ const marks = [
   "M7 22V8l15 14V8",
   "M6 21l9-14 9 14z",
 ];
+const latestYear = 2026;
 const titles = [
   "企業名",
   "業種",
@@ -120,7 +121,7 @@ const titles = [
   "更新日",
   ...Array.from(
     { length: 92 },
-    (_, i) => 2026 - Math.floor(i / 12) + "年" + (12 - (i % 12)) + "月",
+    (_, i) => latestYear - Math.floor(i / 12) + "年" + (12 - (i % 12)) + "月",
   ),
 ];
 const fmt = new Intl.NumberFormat("ja-JP");
@@ -180,7 +181,10 @@ let model,
   config,
   frame,
   editor = null;
-const header = 42;
+const firstMonth = 8,
+  monthHeight = 42,
+  quarterHeight = 30;
+let header = monthHeight;
 const fields = [...form.querySelectorAll("input,select")];
 function read() {
   config = Object.fromEntries(
@@ -189,6 +193,7 @@ function read() {
       x.type === "checkbox" ? x.checked : Number(x.value),
     ]),
   );
+  header = monthHeight + (config.quarters ? quarterHeight : 0);
   for (const x of form.querySelectorAll("[type=range]")) {
     x.previousElementSibling.value = x.value + " px";
     x.style.setProperty(
@@ -226,7 +231,7 @@ function filter(reset = true) {
     " 行 × " +
     config.cols +
     " 列";
-  grid.setAttribute("aria-rowcount", order.length + 1);
+
   grid.setAttribute("aria-colcount", config.cols);
   draw();
 }
@@ -279,23 +284,29 @@ function queue() {
 // Keep the header mounted while recycling the visible body rows.
 const bodyRows = document.createElement("div");
 bodyRows.className = "body-rows";
-let headerKey = "", windowKey = "";
+let headerKey = "",
+  windowKey = "";
 function draw(scrolling = false) {
   if (!model) return;
   if (editor) editor.blur();
   const { columns, gutter, fixed, total } = layout();
   const { height: h } = config;
+  grid.setAttribute("aria-rowcount", order.length + (config.quarters ? 2 : 1));
   space.style.width = total + "px";
   space.style.height = header + order.length * h + "px";
   const x = grid.scrollLeft,
     y = grid.scrollTop;
   const visible = columns.filter(
     (c) =>
-      c.i < fixed || (c.left + c.width > x - 160 && c.left < x + grid.clientWidth + 160),
+      c.i < fixed ||
+      (c.left + c.width > x - 160 && c.left < x + grid.clientWidth + 160),
   );
   const first = Math.max(0, Math.floor(y / h) - 5);
-  const end = Math.min(order.length, Math.ceil((y + grid.clientHeight) / h) + 5);
-  const key = [first, end, visible.map(c => c.i)].join(",");
+  const end = Math.min(
+    order.length,
+    Math.ceil((y + grid.clientHeight) / h) + 5,
+  );
+  const key = [first, end, visible.map((c) => c.i)].join(",");
   if (scrolling && key === windowKey) return;
   windowKey = key;
   const frag = document.createDocumentFragment();
@@ -318,6 +329,13 @@ function draw(scrolling = false) {
       "px;left:" +
       c.left +
       "px";
+    if (head && config.quarters) {
+      if (i < firstMonth) el.setAttribute("aria-rowspan", "2");
+      else {
+        el.style.top = quarterHeight + "px";
+        el.style.height = monthHeight + "px";
+      }
+    }
     if (locked) el.classList.add("pinned");
     el.dataset.r = r;
     el.dataset.c = i;
@@ -387,10 +405,48 @@ function draw(scrolling = false) {
     row.style.height = (r < 0 ? header : h) + "px";
     if (r >= 0) row.style.top = header + r * h + "px";
     if (gutter) cell(row, r, { i: -1, width: gutter, left: 0 });
-    for (const c of r < 0 ? columns : visible) cell(row, r, c);
+    if (r < 0 && config.quarters) {
+      // The latest December comes first. Keep partial quarters at the column limit.
+      for (const c of columns.slice(0, firstMonth)) cell(row, r, c);
+      const months = document.createElement("div");
+      months.setAttribute("role", "row");
+      for (let start = firstMonth; start < columns.length; start += 3) {
+        const group = columns.slice(start, start + 3);
+        const offset = start - firstMonth;
+        const year = latestYear - Math.floor(offset / 12);
+        const quarter = 4 - (offset % 12) / 3;
+        const label = document.createElement("div");
+        label.className = "quarter";
+        label.setAttribute("role", "columnheader");
+        label.setAttribute("aria-colspan", group.length);
+        label.textContent = String(year).slice(-2) + quarter + "Q";
+        label.title = year + "年第" + quarter + "四半期";
+        label.style.left = group[0].left + "px";
+        label.style.width = group.reduce((sum, c) => sum + c.width, 0) + "px";
+        label.style.height = quarterHeight + "px";
+        row.append(label);
+        for (const c of group) cell(months, r, c);
+      }
+      row.setAttribute("role", "rowgroup");
+      const upper = document.createElement("div");
+      upper.className = "upper-row";
+      upper.setAttribute("role", "row");
+      upper.append(...row.children);
+      row.append(upper, months);
+    } else {
+      for (const c of r < 0 ? columns : visible) cell(row, r, c);
+    }
     return row;
   }
-  const nextHeader = [total, gutter, fixed, config.sorting, sort, asc].join(",");
+  const nextHeader = [
+    total,
+    gutter,
+    fixed,
+    header,
+    config.sorting,
+    sort,
+    asc,
+  ].join(",");
   if (headerKey !== nextHeader) {
     space.replaceChildren(line(-1), bodyRows);
     headerKey = nextHeader;
@@ -534,6 +590,15 @@ grid.onkeydown = (e) => {
     Math.min(grid.scrollTop, r * config.height),
   );
   queue();
+};
+$("monthly").onclick = () => {
+  const { columns, fixed } = layout();
+  const start = columns[firstMonth].left - columns[fixed].left;
+  grid.scrollLeft =
+    grid.scrollLeft >= Math.min(start, grid.scrollWidth - grid.clientWidth) - 1
+      ? 0
+      : start;
+  grid.focus({ preventScroll: true });
 };
 grid.onscroll = () => draw(true);
 new ResizeObserver(queue).observe(grid);
