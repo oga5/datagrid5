@@ -3,6 +3,7 @@
 
 pub mod clipboard;
 pub mod editing;
+pub mod range;
 pub mod resize;
 pub mod search;
 pub mod selection;

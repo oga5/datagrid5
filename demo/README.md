@@ -25,3 +25,11 @@ wrangler deploy
 The Worker is named `datagrid5-playground` and uses the `*.workers.dev` hostname. Wrangler deploys only this directory's static assets. `README.md`, `wrangler.jsonc`, and `.assetsignore` are excluded from public assets.
 
 After changing the Rust playground adapter, regenerate `engine.js` from the repository root with `./build_playground.sh`.
+
+## Structure and tests
+
+The ordered scripts in `js/` keep local file previews working without a bundler. The sample generator and settings are separate from rendering, selection, editing, keyboard, clipboard and column resizing. The last script, `app.js`, initializes WASM and loads the sample.
+
+Both WASM adapters expose `copy_range(rows, col, width)`, `range_stats(rows, col, width)`, `column_widths()` and `set_column_width(col, width)`. Pass a Uint32Array of row indices in display order. Statistics return nonempty count, numeric count, sum and numeric average.
+
+From the repository root run `cargo test --features playground` and, with Playwright and Chromium installed, `node tests/playground.cjs`. Set DEMO_URL to test a deployed site.

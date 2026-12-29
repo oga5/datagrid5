@@ -73,19 +73,28 @@ impl Playground {
         true
     }
     pub fn copy_range(&self, rows: &[u32], col: usize, width: usize) -> String {
-        let mut text = String::new();
-        for (i, row) in rows.iter().enumerate() {
-            if i > 0 {
-                text.push_str("\r\n");
-            }
-            for c in col..col.saturating_add(width).min(self.grid.col_count()) {
-                if c > col {
-                    text.push('\t');
-                }
-                crate::features::clipboard::write_field(&mut text, &self.value(*row as usize, c));
-            }
-        }
-        text
+        self.grid.copy_range(rows, col, width)
+    }
+    pub fn range_stats(&self, rows: &[u32], col: usize, width: usize) -> Vec<f64> {
+        self.grid.range_stats(rows, col, width)
+    }
+    pub fn column_widths(&self) -> Vec<f32> {
+        (0..self.grid.col_count())
+            .map(|c| self.grid.col_width(c))
+            .collect()
+    }
+    pub fn set_column_width(&mut self, col: usize, width: f32) {
+        self.grid.set_col_width(col, width);
+    }
+    pub fn visible_rows(&self, limit: usize, query: &str) -> Vec<u32> {
+        let query = query.to_lowercase();
+        (0..self.grid.row_count())
+            .filter(|&r| {
+                self.grid.row_id(r).is_some_and(|id| id < limit)
+                    && (query.is_empty() || self.value(r, 0).to_lowercase().contains(&query))
+            })
+            .map(|r| r as u32)
+            .collect()
     }
     /// Returns height, width and skipped count, or an empty array on invalid TSV.
     pub fn paste_range(

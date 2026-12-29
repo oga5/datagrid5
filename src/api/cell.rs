@@ -2,6 +2,17 @@ use crate::*;
 
 #[wasm_bindgen]
 impl DataGrid {
+    pub fn column_widths(&self) -> Vec<f32> {
+        (0..self.grid.col_count())
+            .map(|c| self.grid.col_width(c))
+            .collect()
+    }
+    pub fn set_column_width(&mut self, col: usize, width: f32) {
+        self.grid.set_col_width(col, width);
+        self.invalidate_positions();
+        self.needs_full_render = true;
+    }
+
     /// Set cell value
     pub fn set_cell_value(&mut self, row: usize, col: usize, value: &str) {
         self.apply_edits([(row, col, value)]);

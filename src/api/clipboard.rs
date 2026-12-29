@@ -2,6 +2,13 @@ use crate::*;
 
 #[wasm_bindgen]
 impl DataGrid {
+    pub fn copy_range(&self, rows: &[u32], col: usize, width: usize) -> String {
+        self.grid.copy_range(rows, col, width)
+    }
+    pub fn range_stats(&self, rows: &[u32], col: usize, width: usize) -> Vec<f64> {
+        self.grid.range_stats(rows, col, width)
+    }
+
     /// Copy selected cells to TSV (Tab-Separated Values) format
     /// Returns a string with cells separated by tabs and rows separated by newlines
     pub fn copy_selected_cells(&self) -> String {
