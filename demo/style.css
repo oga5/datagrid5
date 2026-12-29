@@ -656,3 +656,17 @@ pre {
     flex: 0.15;
   }
 }
+.cell,
+.quarter {
+  overflow: hidden;
+  user-select: none;
+}
+.cell input {
+  user-select: text;
+}
+.at-edge .head,
+.at-edge .quarter,
+.resizing,
+.resizing * {
+  cursor: col-resize;
+}

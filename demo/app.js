@@ -263,12 +263,15 @@ function chart(row, positive) {
     '"/></svg>'
   );
 }
+const customWidths = new Map();
 function layout() {
   const widths = [188, 111, 124, 130, 102, 138, 122, 124];
   const gutter = config.numbers ? 48 : 0;
   let left = gutter;
   const columns = Array.from({ length: config.cols }, (_, i) => {
-    const width = (widths[i] || 136) + Math.max(0, config.font - 14) * 7;
+    const width =
+      customWidths.get(i) ??
+      (widths[i] || 136) + Math.max(0, config.font - 14) * 7;
     const item = { i, left, width };
     left += width;
     return item;
@@ -417,6 +420,8 @@ function draw(scrolling = false) {
         const quarter = 4 - (offset % 12) / 3;
         const label = document.createElement("div");
         label.className = "quarter";
+        label.dataset.first = start;
+        label.dataset.last = start + group.length - 1;
         label.setAttribute("role", "columnheader");
         label.setAttribute("aria-colspan", group.length);
         label.textContent = String(year).slice(-2) + quarter + "Q";
@@ -658,7 +663,52 @@ function beginEdit() {
   input.focus();
   input.select();
 }
+// Both sides of a shared edge resize the column on its left.
+function edgeAt(e) {
+  const el = e.target.closest(".head, .quarter");
+  if (!el || el.classList.contains("num")) return -1;
+  const box = el.getBoundingClientRect();
+  if (box.right - e.clientX <= 6) return +(el.dataset.last ?? el.dataset.c);
+  if (e.clientX - box.left <= 6) {
+    const i = +(el.dataset.first ?? el.dataset.c) - 1;
+    if (i >= 0) {
+      const previous = space.querySelector('.head[data-c="' + i + '"]');
+      if (Math.abs(previous.getBoundingClientRect().right - e.clientX) <= 6)
+        return i;
+    }
+  }
+  return -1;
+}
+let resizing = null;
+grid.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const i = edgeAt(e);
+  if (i < 0) return;
+  e.preventDefault();
+  grid.focus({ preventScroll: true });
+  resizing = {
+    i,
+    x: e.clientX,
+    width: layout().columns[i].width,
+    id: e.pointerId,
+  };
+  grid.setPointerCapture(e.pointerId);
+  grid.classList.add("resizing");
+});
+grid.addEventListener("lostpointercapture", () => {
+  resizing = null;
+  grid.classList.remove("resizing");
+});
+function resizeColumn(e) {
+  if (e.pointerId !== resizing.id) return;
+  const { i, x, width } = resizing;
+  const next = Math.max(72, Math.round(width + e.clientX - x));
+  if (next === customWidths.get(i)) return;
+  customWidths.set(i, next);
+  queue();
+}
 grid.onclick = (e) => {
+  if (edgeAt(e) >= 0) return;
   const el = e.target.closest(".cell");
   if (!el || editor) return;
   const r = +el.dataset.r,
@@ -677,6 +727,8 @@ grid.ondblclick = (e) => {
 };
 let hovered;
 grid.onpointermove = (e) => {
+  if (resizing) return resizeColumn(e);
+  grid.classList.toggle("at-edge", edgeAt(e) >= 0);
   const r = e.target.closest(".cell")?.dataset.r;
   if (r === hovered) return;
   hovered = r;
@@ -795,6 +847,7 @@ for (const b of form.querySelectorAll("[data-step]"))
     queue();
   };
 $("reset").onclick = () => {
+  customWidths.clear();
   form.reset();
   model?.reset_order();
   sort = -1;
