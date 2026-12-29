@@ -59,50 +59,81 @@ impl Playground {
         self.grid.sort_by_column(col, ascending);
     }
     pub fn edit(&mut self, row: usize, col: usize, text: &str) -> bool {
-        let Some(change) = self.grid.edit(row, col, text) else {
+        let mut changes = vec![];
+        if !self.update(row, col, text, &mut changes) {
             return false;
-        };
-        self.history.record_action(EditAction::SetMultipleCells {
-            cells: vec![change],
-        });
+        }
+        if !changes.is_empty() {
+            if col == 3 || (8..20).contains(&col) {
+                self.summarize(row, &mut changes);
+            }
+            self.history
+                .record_action(EditAction::SetMultipleCells { cells: changes });
+        }
         true
     }
-    /// Row indices follow the filtered view. A single field fills the destination.
-    pub fn paste(&mut self, rows: &[u32], col: usize, width: usize, text: &str) -> usize {
-        let end = col.saturating_add(width).min(self.grid.col_count());
+    pub fn copy_range(&self, rows: &[u32], col: usize, width: usize) -> String {
+        let mut text = String::new();
+        for (i, row) in rows.iter().enumerate() {
+            if i > 0 {
+                text.push_str("\r\n");
+            }
+            for c in col..col.saturating_add(width).min(self.grid.col_count()) {
+                if c > col {
+                    text.push('\t');
+                }
+                crate::features::clipboard::write_field(&mut text, &self.value(*row as usize, c));
+            }
+        }
+        text
+    }
+    /// Returns height, width and skipped count, or an empty array on invalid TSV.
+    pub fn paste_range(
+        &mut self,
+        rows: &[u32],
+        col: usize,
+        max_width: usize,
+        selected_height: usize,
+        selected_width: usize,
+        text: &str,
+    ) -> Vec<u32> {
+        let Ok(data) = crate::features::clipboard::parse_tsv(text) else {
+            return vec![];
+        };
+        let single = data.len() == 1 && data[0].len() == 1;
+        let height = if single { selected_height } else { data.len() };
+        let width = if single {
+            selected_width
+        } else {
+            data.iter().map(Vec::len).max().unwrap_or(0)
+        };
+        if height > rows.len() || width > max_width.min(self.grid.col_count().saturating_sub(col)) {
+            return vec![0, 0, 0];
+        }
         let mut changes = Vec::new();
         let mut skipped = 0;
-        let mut apply = |r: usize, c: usize, value: &str| {
-            let row = rows[r] as usize;
-            if c == 5
-                || !self.grid.valid_input(row, c, value)
-                || self.grid.parse_value(c, value).is_none()
-            {
-                skipped += 1;
-            } else if let Some(change) = self.grid.edit(row, c, value) {
-                changes.push(change);
-            }
-        };
-        if text.contains(['\n', '\t']) {
-            for (r, c, value) in
-                crate::features::clipboard::paste_entries(text, 0, col, rows.len(), end)
-            {
-                apply(r, c, value);
-            }
-        } else {
-            for r in 0..rows.len() {
-                for c in col..end {
-                    apply(r, c, text);
+        for (r, &index) in rows.iter().take(height).enumerate() {
+            let row = index as usize;
+            let fields = &data[if single { 0 } else { r }];
+            let mut dirty = false;
+            for i in 0..if single { width } else { fields.len() } {
+                let c = col + i;
+                let before = changes.len();
+                if !self.update(row, c, &fields[if single { 0 } else { i }], &mut changes) {
+                    skipped += 1;
                 }
+                dirty |= changes.len() != before && (c == 3 || (8..20).contains(&c));
+            }
+            if dirty {
+                self.summarize(row, &mut changes);
             }
         }
         if !changes.is_empty() {
             self.history
                 .record_action(EditAction::SetMultipleCells { cells: changes });
         }
-        skipped
+        vec![height as u32, width as u32, skipped]
     }
-
     pub fn undo(&mut self) -> bool {
         self.history.undo(&mut self.grid, &mut self.viewport)
     }
@@ -117,24 +148,82 @@ impl Playground {
     }
 }
 
+type Changes = Vec<(usize, usize, CellValue, CellValue)>;
+impl Playground {
+    fn update(&mut self, row: usize, col: usize, text: &str, changes: &mut Changes) -> bool {
+        let sales = self.grid.col_count() >= 20;
+        if col == 5 || (sales && col == 4) {
+            return false;
+        }
+        let c = if sales && col == 3 { 8 } else { col };
+        if let Some(change) = self.grid.edit(row, c, text) {
+            changes.push(change);
+            true
+        } else {
+            self.grid.valid_input(row, c, text) && self.grid.parse_value(c, text).is_some()
+        }
+    }
+    fn summarize(&mut self, row: usize, changes: &mut Changes) {
+        if self.grid.col_count() < 20 {
+            return;
+        }
+        let number = |col| match self.grid.get_value(row, col) {
+            CellValue::Number(v) => Some(v),
+            _ => None,
+        };
+        let current = number(8);
+        let rate = match (current, number(9)) {
+            (Some(a), Some(b)) if b != 0.0 => Some(((a / b - 1.) * 1000.).round() / 10.),
+            _ => None,
+        };
+        let sum = (8..20).filter_map(number).sum::<f64>();
+        for (col, value) in [(3, current), (4, rate), (5, Some(sum))] {
+            let text = value
+                .filter(|v| v.is_finite())
+                .map(|v| v.to_string())
+                .unwrap_or_default();
+            if let Some(change) = self.grid.edit(row, col, &text) {
+                changes.push(change);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn paste_uses_view_order_and_one_undo_per_operation() {
         let mut data = Playground::new(3, 6);
-        assert_eq!(data.paste(&[2, 0], 0, 2, "A\tB\r\nC\tD"), 0);
+        assert_eq!(data.paste_range(&[2, 0], 0, 2, 2, 2, "A\tB\r\nC\tD")[2], 0);
         assert_eq!(data.value(2, 0), "A");
         assert_eq!(data.value(0, 1), "D");
-        assert_eq!(data.paste(&[2, 0], 0, 2, "X"), 0);
+        assert_eq!(data.paste_range(&[2, 0], 0, 2, 2, 2, "X")[2], 0);
         assert_eq!(data.value(0, 0), "X");
         assert_eq!(data.value(2, 1), "X");
         assert_eq!(data.value(1, 1), "");
         assert!(data.undo());
         assert_eq!(data.value(0, 1), "D");
         assert_eq!(data.value(2, 0), "A");
-        assert_eq!(data.paste(&[0], 3, 3, "bad\t10\t12"), 2);
+        assert_eq!(data.paste_range(&[0], 3, 3, 1, 3, "bad\t10\t12")[2], 2);
         assert_eq!(data.value(0, 4), "10");
+    }
+    #[test]
+    fn summaries_follow_history() {
+        let mut data = Playground::new(2, 20);
+        assert_eq!(data.paste_range(&[0], 8, 12, 1, 1, "120\t100"), [1, 2, 0]);
+        assert_eq!(data.value(0, 4), "20");
+        assert_eq!(data.value(0, 5), "220");
+        assert!(data.edit(0, 3, "50"));
+        assert_eq!(data.value(0, 8), "50");
+        assert!(data.undo());
+        assert_eq!(data.value(0, 5), "220");
+        assert!(data.redo());
+        assert_eq!(data.value(0, 4), "-50");
+        assert!(data.edit(0, 9, "0"));
+        assert_eq!(data.value(0, 4), "");
+        assert_eq!(data.paste_range(&[0], 8, 12, 1, 1, "1\n2"), [0, 0, 0]);
+        assert_eq!(data.value(0, 8), "50");
     }
     #[test]
     fn edits_follow_records_after_sort_and_reset() {

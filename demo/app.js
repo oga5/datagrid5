@@ -366,6 +366,7 @@ function draw(scrolling = false) {
       }
       return;
     }
+    if (i === 4 || i === 5) el.setAttribute("aria-readonly", "true");
     const row = order[r],
       value = model.value(row, i);
 
@@ -573,16 +574,13 @@ grid.oncopy = (e) => {
   if (editor || !selected) return;
   e.preventDefault();
   const { top, bottom, left, right } = bounds();
-  const lines = [];
-  for (let r = top; r <= bottom; r++) {
-    const fields = [];
-    for (let i = left; i <= right; i++) fields.push(model.value(order[r], i));
-    lines.push(fields.join("\t"));
-  }
-  // Preserve an empty final row when spreadsheet apps strip one line break.
   e.clipboardData.setData(
     "text/plain",
-    lines.join("\r\n") + (lines.at(-1) === "" ? "\r\n" : ""),
+    model.copy_range(
+      Uint32Array.from(order.slice(top, bottom + 1)),
+      left,
+      right - left + 1,
+    ),
   );
 };
 grid.onpaste = (e) => {
@@ -594,42 +592,37 @@ grid.onpaste = (e) => {
   )
     return;
   e.preventDefault();
-  const text = e.clipboardData
-    .getData("text/plain")
-    .replace(/\r\n?/g, "\n")
-    .replace(/\n$/, "");
   const { top, left, bottom, right } = bounds();
-  const single = !/[\t\n]/.test(text);
-  const lines = text.split("\n");
-  const height = single
-    ? bottom - top + 1
-    : Math.min(lines.length, order.length - top);
-  const width = single
-    ? right - left + 1
-    : Math.min(
-        config.cols - left,
-        lines.reduce((n, line) => Math.max(n, line.split("\t").length), 0),
-      );
-  const rows = Uint32Array.from(order.slice(top, top + height));
-  const skipped = model.paste(
-    rows,
+  const result = model.paste_range(
+    Uint32Array.from(order.slice(top)),
     left,
-    width,
-    text.endsWith("\n") ? text + "\n" : text,
+    config.cols - left,
+    bottom - top + 1,
+    right - left + 1,
+    e.clipboardData.getData("text/plain"),
   );
+  if (!result.length) {
+    $("pos").textContent = "引用符が不正なため貼り付けを中止しました";
+    return;
+  }
+  const [height, width, skipped] = result;
+  if (!height) {
+    $("pos").textContent = "表の範囲を超えるため貼り付けを中止しました";
+    return;
+  }
   selected = $("find").value.trim()
     ? null
     : { r: top, i: left, endR: top + height - 1, endI: left + width - 1 };
   filter(false);
   if (skipped)
-    $("pos").textContent = skipped + " セルをスキップ（数値以外・編集不可）";
+    $("pos").textContent = skipped + " セルをスキップ（数値以外・自動計算列）";
 };
 function beginEdit() {
   if (!selected || !config.edit || editor) return;
   const { r, i } = selected,
     row = order[r],
     el = space.querySelector(".selected");
-  if (!el || i === 5) return;
+  if (!el || i === 4 || i === 5) return;
   cancelAnimationFrame(frame);
   const input = document.createElement("input");
   editor = input;
@@ -747,11 +740,10 @@ grid.onpointerleave = () => {
     .forEach((el) => el.classList.remove("hover"));
 };
 grid.onkeydown = (e) => {
-  if (e.ctrlKey || e.metaKey) {
-    if (e.key.toLowerCase() === "z") {
-      e.preventDefault();
-      $(e.shiftKey ? "redo" : "undo").click();
-    }
+  const command = e.ctrlKey || e.metaKey;
+  if (command && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    $(e.shiftKey ? "redo" : "undo").click();
     return;
   }
   if (!selected || !order.length) return;
@@ -760,28 +752,49 @@ grid.onkeydown = (e) => {
     beginEdit();
     return;
   }
-  if (!e.key.startsWith("Arrow")) return;
+  const page = Math.max(
+    1,
+    Math.floor((grid.clientHeight - header) / config.height),
+  );
+  let r = e.shiftKey ? (selected.endR ?? selected.r) : selected.r;
+  let i = e.shiftKey ? (selected.endI ?? selected.i) : selected.i;
+  switch (e.key) {
+    case "PageUp":
+      r -= page;
+      break;
+    case "PageDown":
+      r += page;
+      break;
+    case "Home":
+      i = 0;
+      if (command) r = 0;
+      break;
+    case "End":
+      i = config.cols - 1;
+      if (command) r = order.length - 1;
+      break;
+    case "ArrowDown":
+      r++;
+      break;
+    case "ArrowUp":
+      r--;
+      break;
+    case "ArrowLeft":
+      i--;
+      break;
+    case "ArrowRight":
+      i++;
+      break;
+    default:
+      return;
+  }
   e.preventDefault();
-  const r = Math.max(
-    0,
-    Math.min(
-      order.length - 1,
-      (e.shiftKey ? (selected.endR ?? selected.r) : selected.r) +
-        (e.key === "ArrowDown") -
-        (e.key === "ArrowUp"),
-    ),
-  );
-  const i = Math.max(
-    0,
-    Math.min(
-      config.cols - 1,
-      (e.shiftKey ? (selected.endI ?? selected.i) : selected.i) +
-        (e.key === "ArrowRight") -
-        (e.key === "ArrowLeft"),
-    ),
-  );
-  if (e.shiftKey) extend(r, i);
+  r = Math.max(0, Math.min(order.length - 1, r));
+  i = Math.max(0, Math.min(config.cols - 1, i));
+  if (e.shiftKey) Object.assign(selected, { endR: r, endI: i });
   else selected = { r, i };
+  if (e.key.startsWith("Page"))
+    grid.scrollTop += (e.key === "PageUp" ? -1 : 1) * page * config.height;
   const { columns, fixed } = layout(),
     c = columns[i];
   if (i >= fixed)
@@ -793,7 +806,8 @@ grid.onkeydown = (e) => {
     header + (r + 1) * config.height - grid.clientHeight,
     Math.min(grid.scrollTop, r * config.height),
   );
-  queue();
+  draw(true);
+  paintSelection();
 };
 $("monthly").onclick = () => {
   const { columns, fixed } = layout();

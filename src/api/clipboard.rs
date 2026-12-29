@@ -24,7 +24,7 @@ impl DataGrid {
             for col in *min_col..=*max_col {
                 if self.selection.is_selected(row, col) {
                     let value = self.grid.get_value_string(row, col);
-                    result.push_str(&value);
+                    crate::features::clipboard::write_field(&mut result, &value);
                 } else {
                     // Empty cell in the rectangular selection
                     result.push_str("");
@@ -63,11 +63,13 @@ impl DataGrid {
             return Ok(());
         }
 
-        let value = tsv_text
-            .strip_suffix('\n')
-            .unwrap_or(&tsv_text)
-            .trim_end_matches('\r');
-        if !value.contains(['\t', '\n']) && !self.selection.is_empty() {
+        let data = crate::features::clipboard::parse_tsv(&tsv_text).map_err(|reason| {
+            GridError::PasteFailed {
+                reason: reason.into(),
+            }
+        })?;
+        if data.len() == 1 && data[0].len() == 1 && !self.selection.is_empty() {
+            let value = data[0][0].as_ref();
             self.apply_edits(
                 self.selection
                     .get_cells()
@@ -90,7 +92,7 @@ impl DataGrid {
         };
 
         self.apply_edits(crate::features::clipboard::paste_entries(
-            &tsv_text,
+            &data,
             start_row,
             start_col,
             self.grid.row_count(),
