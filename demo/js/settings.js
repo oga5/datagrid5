@@ -10,16 +10,35 @@ $("monthly").onclick = () => {
 };
 grid.onscroll = () => draw(true);
 new ResizeObserver(queue).observe(grid);
-$("undo").onclick = () => {
-  model.undo();
+function captureView() {
+  const coords = selected
+    ? [
+        selected.r,
+        selected.i,
+        selected.endR ?? selected.r,
+        selected.endI ?? selected.i,
+      ]
+    : [];
+  model.capture_view(grid.scrollLeft, grid.scrollTop, Uint32Array.from(coords));
+}
+function replay(redo) {
+  const [x, y, r, i, endR, endI] = model.history_view(redo);
+  if (!(redo ? model.redo() : model.undo())) return;
   selected = null;
   filter(false);
-};
-$("redo").onclick = () => {
-  model.redo();
-  selected = null;
-  filter(false);
-};
+  if (
+    endI !== undefined &&
+    Math.max(r, endR) < order.length &&
+    Math.max(i, endI) < config.cols
+  )
+    selected = { r, i, endR, endI };
+  if (x !== undefined) grid.scrollTo(x, y);
+  draw(true);
+  paintSelection();
+  grid.focus({ preventScroll: true });
+}
+$("undo").onclick = () => replay(false);
+$("redo").onclick = () => replay(true);
 $("find").oninput = () => {
   grid.scrollLeft = 0;
   filter();
@@ -51,11 +70,9 @@ for (const b of form.querySelectorAll("[data-step]"))
     queue();
   };
 $("reset").onclick = () => {
-  customWidths.clear();
   widthFont = undefined;
   form.reset();
   model?.reset_order();
-  sort = -1;
   read();
   $("find").value = "";
   grid.scrollLeft = 0;

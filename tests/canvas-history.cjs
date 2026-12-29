@@ -1,0 +1,65 @@
+const { chromium } = require("playwright");
+const fs = require("node:fs"),
+  assert = require("node:assert/strict");
+(async () => {
+  const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  try {
+    const p = await b.newPage();
+    p.on("pageerror", (e) => console.log(e.message));
+    await p.goto(
+      require("node:url").pathToFileURL(process.cwd() + "/demo/style.css").href,
+    );
+    await p.setContent(
+      '<div id="test" style="width:600px;height:350px"></div>',
+    );
+    await p.addScriptTag({ path: "demo/engine.js" });
+    await p.evaluate(
+      async (source) => {
+        const url = URL.createObjectURL(
+          new Blob([source], { type: "text/javascript" }),
+        );
+        window.DataGridWrapper = (await import(url)).DataGridWrapper;
+        URL.revokeObjectURL(url);
+      },
+      fs.readFileSync("www/datagrid5-wrapper.js", "utf8"),
+    );
+    await p.evaluate(async () => {
+      await wasm_bindgen({ module_or_path: engineBytes });
+      window.wrapper = new DataGridWrapper("test", wasm_bindgen, {
+        rows: 150,
+        cols: 20,
+      });
+      window.g = wrapper.grid;
+      g.set_cell_value(0, 0, "Z");
+      g.set_cell_value(1, 0, "A");
+      g.select_cell(2, 2);
+      g.set_scroll(80, 120);
+      g.sort_by_column(0, true);
+      g.set_scroll(0, 0);
+      wrapper.textCanvas.focus();
+    });
+    await p.keyboard.press("Control+z");
+    const state = await p.evaluate(() => [
+      g.get_undo_count(),
+      g.get_cell_value(0, 0),
+      g.get_selected_cells(),
+      wrapper.scrollContainer.scrollTop,
+    ]);
+    assert.deepEqual(state, [2, "Z", "[[2,2]]", 120]);
+    await p.keyboard.press("Control+Shift+z");
+    assert.equal(await p.evaluate(() => g.get_undo_count()), 3);
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const widths = g.column_widths();
+        g.auto_fit_all_columns();
+        const steps = g.get_undo_count();
+        wrapper.undo();
+        return [steps, g.column_widths().every((v, i) => v === widths[i])];
+      }),
+      [4, true],
+    );
+    console.log("Canvas history OK");
+  } finally {
+    await b.close();
+  }
+})();

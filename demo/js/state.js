@@ -35,8 +35,7 @@ const grid = $("scroll"),
   dialog = document.querySelector("dialog");
 let model,
   order = [],
-  sort = -1,
-  asc = true,
+  sortKeys = [],
   selected = null,
   config,
   frame,
@@ -73,6 +72,7 @@ function read() {
 function filter(reset = true) {
   if (!model) return;
   copied = null;
+  sortKeys = Array.from(model.sort_keys());
   order = model.visible_rows(config.rows, $("find").value.trim());
   if (reset) {
     selected = null;

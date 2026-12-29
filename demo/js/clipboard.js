@@ -28,6 +28,7 @@ grid.onpaste = (e) => {
 function applyPaste(text, target = bounds(), expanded = null) {
   if (!config.edit) return;
   const { top, bottom, left, right } = target;
+  captureView();
   const result = model.paste_range(
     order.subarray(top),
     left,

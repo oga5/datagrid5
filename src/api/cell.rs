@@ -8,9 +8,12 @@ impl DataGrid {
             .collect()
     }
     pub fn set_column_width(&mut self, col: usize, width: f32) {
+        let old = self.grid.col_width(col);
         self.grid.set_col_width(col, width);
-        self.viewport.update_visible_range(&self.grid);
-        self.needs_full_render = true;
+        let new = self.grid.col_width(col);
+        if old != new {
+            self.record_widths(vec![(col, old, new)]);
+        }
     }
 
     /// Set cell value

@@ -13,9 +13,9 @@ grid.onclick = (e) => {
       return;
     }
     if (!config.sorting) return;
-    asc = i === sort ? !asc : true;
-    sort = i;
-    model.sort(i, asc);
+    captureView();
+    if (e.ctrlKey || e.metaKey) model.toggle_multi_column_sort(i);
+    else model.sort(i, sortKeys[0] !== i + 1);
     filter();
   }
 };

@@ -27,22 +27,22 @@ function chart(row, positive) {
     '"/></svg>'
   );
 }
-const customWidths = new Set();
+function defaultWidth(i, font) {
+  const defaults = [188, 111, 124, 130, 102, 138, 122, 124];
+  return (defaults[i] ?? 136) + Math.max(0, font - 14) * 7;
+}
 let widthFont;
 function setWidth(i, width) {
-  customWidths.add(i);
+  captureView();
   model.set_column_width(i, Math.max(72, Math.min(1200, width)));
   draw(true);
 }
 function layout() {
   if (widthFont !== config.font) {
-    const defaults = [188, 111, 124, 130, 102, 138, 122, 124];
+    const current = model.column_widths();
     for (let i = 0; i < COLS; i++) {
-      if (!customWidths.has(i))
-        model.set_column_width(
-          i,
-          (defaults[i] ?? 136) + Math.max(0, config.font - 14) * 7,
-        );
+      if (widthFont === undefined || current[i] === defaultWidth(i, widthFont))
+        model.default_column_width(i, defaultWidth(i, config.font));
     }
     widthFont = config.font;
   }
@@ -146,17 +146,21 @@ function draw(scrolling = false) {
       return;
     }
     if (head) {
+      const priority = sortKeys.findIndex((k) => Math.abs(k) === i + 1);
+      const sorted = priority >= 0,
+        ascending = sortKeys[priority] > 0;
       el.textContent = titles[i];
+      if (sorted && sortKeys.length > 1) el.append(" " + (priority + 1));
       if (config.sorting) {
         el.classList.add("sortable");
         el.insertAdjacentHTML(
           "beforeend",
-          icon(sort === i ? (asc ? "asc" : "desc") : "sort", 15),
+          icon(sorted ? (ascending ? "asc" : "desc") : "sort", 15),
         );
       }
-      if (sort === i) {
+      if (sorted) {
         el.classList.add("sorted");
-        el.setAttribute("aria-sort", asc ? "ascending" : "descending");
+        el.setAttribute("aria-sort", ascending ? "ascending" : "descending");
       }
       return;
     }
@@ -246,8 +250,7 @@ function draw(scrolling = false) {
     fixed,
     header,
     config.sorting,
-    sort,
-    asc,
+    sortKeys.join("/"),
   ].join(",");
   if (headerKey !== nextHeader) {
     space.replaceChildren(line(-1), bodyRows, scrollLayer, fixedLayer);
@@ -312,7 +315,9 @@ function draw(scrolling = false) {
     bodyRows.append(empty);
   }
 
-  $("undo").disabled = !config.edit || !model.can_undo();
-  $("redo").disabled = !config.edit || !model.can_redo();
+  $("undo").disabled =
+    !model.can_undo() || (!config.edit && !model.layout_action(false));
+  $("redo").disabled =
+    !model.can_redo() || (!config.edit && !model.layout_action(true));
   paintSelection();
 }

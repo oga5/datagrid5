@@ -667,6 +667,27 @@ impl Grid {
         self.sort_columns.clear();
     }
 
+    pub fn toggle_sort_key(&mut self, col: usize) {
+        if col >= self.col_count() {
+            return;
+        }
+        if self.sort_columns.is_empty() {
+            if let Some(primary) = self.sort_column {
+                self.sort_columns.push((primary, self.sort_ascending));
+            }
+        }
+        match self.sort_columns.iter().position(|&(c, _)| c == col) {
+            Some(i) if self.sort_columns[i].1 => self.sort_columns[i].1 = false,
+            Some(i) => {
+                self.sort_columns.remove(i);
+            }
+            None => self.sort_columns.push((col, true)),
+        }
+        self.sort_column = self.sort_columns.first().map(|key| key.0);
+        self.sort_ascending = self.sort_columns.first().is_none_or(|key| key.1);
+        self.sort_by_multiple_columns();
+    }
+
     /// Add column to multi-column sort (for Shift+Click)
     pub fn add_sort_column(&mut self, col: usize, ascending: bool) {
         if col >= self.cols {

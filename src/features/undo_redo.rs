@@ -12,7 +12,61 @@ pub struct CellStyle {
 
 // History always stores stable row IDs, never display positions.
 pub type Change = (usize, usize, CellValue, CellValue);
+/// Row IDs keep the exact tie order without copying cell data.
+#[derive(PartialEq)]
+pub struct SortState {
+    ids: Vec<usize>,
+    primary: Option<usize>,
+    ascending: bool,
+    keys: Vec<(usize, bool)>,
+}
+impl SortState {
+    pub fn capture(grid: &Grid) -> Self {
+        Self {
+            ids: (0..grid.row_count())
+                .map(|r| grid.row_id(r).unwrap())
+                .collect(),
+            primary: grid.sort_column,
+            ascending: grid.sort_ascending,
+            keys: grid.sort_columns.clone(),
+        }
+    }
+    fn restore(&self, grid: &mut Grid) {
+        let positions: std::collections::HashMap<_, _> = (0..grid.row_count())
+            .map(|i| (grid.row_id(i).unwrap(), i))
+            .collect();
+        let Some(order) = self
+            .ids
+            .iter()
+            .map(|id| positions.get(id).copied())
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        if grid.reorder(&order) {
+            grid.sort_column = self.primary;
+            grid.sort_ascending = self.ascending;
+            grid.sort_columns.clone_from(&self.keys);
+        }
+    }
+    pub fn change(self, grid: &Grid) -> Option<EditAction> {
+        let after = Self::capture(grid);
+        (self != after).then(|| EditAction::Sort(Box::new((self, after))))
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct ViewState {
+    pub scroll: (f32, f32),
+    pub anchor: Option<(usize, usize)>,
+    // Canvas uses an arbitrary selection. The playground only needs two corners.
+    pub cells: Vec<(usize, usize)>,
+}
+
 pub enum EditAction {
+    Sort(Box<(SortState, SortState)>),
+    Widths(Vec<(usize, f32, f32)>),
+    Viewed(Box<(EditAction, ViewState, ViewState)>),
     SetMultipleCells {
         cells: Vec<Change>,
     },
@@ -53,9 +107,31 @@ fn allocated<T>(items: &Vec<T>) -> usize {
 }
 
 impl EditAction {
+    #[cfg(feature = "playground")]
+    fn is_layout(&self) -> bool {
+        match self {
+            Self::Viewed(entry) => entry.0.is_layout(),
+            Self::Sort(_) | Self::Widths(_) => true,
+            _ => false,
+        }
+    }
     fn bytes(&self) -> usize {
         size_of::<Self>()
             + match self {
+                Self::Viewed(entry) => {
+                    entry.0.bytes()
+                        + 2 * size_of::<ViewState>()
+                        + allocated(&entry.1.cells)
+                        + allocated(&entry.2.cells)
+                }
+                Self::Sort(states) => {
+                    2 * size_of::<SortState>()
+                        + allocated(&states.0.ids)
+                        + allocated(&states.1.ids)
+                        + allocated(&states.0.keys)
+                        + allocated(&states.1.keys)
+                }
+                Self::Widths(widths) => allocated(widths),
                 Self::SetMultipleCells { cells } => {
                     allocated(cells)
                         + cells
@@ -100,6 +176,13 @@ impl EditAction {
 
     fn apply(&self, grid: &mut Grid, undo: bool) {
         match self {
+            Self::Viewed(entry) => entry.0.apply(grid, undo),
+            Self::Sort(states) => if undo { &states.0 } else { &states.1 }.restore(grid),
+            Self::Widths(widths) => {
+                for &(i, before, after) in widths {
+                    grid.set_col_width(i, if undo { before } else { after });
+                }
+            }
             Self::SetMultipleCells { cells } => {
                 for (id, col, old, new) in cells {
                     grid.cell_by_id(*id, *col).value = if undo { old } else { new }.clone();
@@ -172,6 +255,33 @@ pub struct UndoRedoState {
 impl UndoRedoState {
     pub fn new() -> Self {
         Self::default()
+    }
+    pub fn record_with_view(&mut self, action: EditAction, before: ViewState, after: ViewState) {
+        self.record_action(EditAction::Viewed(Box::new((action, before, after))));
+    }
+    fn next(&self, redo: bool) -> Option<&EditAction> {
+        if redo {
+            self.redo_stack.last()
+        } else {
+            self.undo_stack.back()
+        }
+        .map(|entry| &entry.0)
+    }
+    pub fn next_view(&self, redo: bool) -> Option<&ViewState> {
+        match self.next(redo)? {
+            EditAction::Viewed(entry) => Some(if redo { &entry.2 } else { &entry.1 }),
+            _ => None,
+        }
+    }
+    #[cfg(feature = "playground")]
+    pub fn next_is_layout(&self, redo: bool) -> bool {
+        self.next(redo).is_some_and(EditAction::is_layout)
+    }
+    #[cfg(feature = "playground")]
+    pub fn reset_layout(&mut self) {
+        self.clear_redo_history();
+        self.undo_stack.retain(|(a, _)| !a.is_layout());
+        self.bytes = self.undo_stack.iter().map(|e| e.1).sum();
     }
     pub fn record_action(&mut self, action: EditAction) {
         self.record_with_limit(action, BYTE_LIMIT);

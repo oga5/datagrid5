@@ -1,4 +1,5 @@
 //! Canvas-independent adapter for the static demo's virtual table.
+use crate::features::undo_redo::{SortState, ViewState};
 use crate::{CellValue, DataType, EditAction, Grid, UndoRedoState, Viewport};
 use wasm_bindgen::prelude::*;
 
@@ -7,6 +8,7 @@ pub struct Playground {
     grid: Grid,
     history: UndoRedoState,
     viewport: Viewport,
+    view: ViewState,
 }
 
 #[wasm_bindgen]
@@ -23,6 +25,7 @@ impl Playground {
         Self {
             grid,
             history: UndoRedoState::new(),
+            view: ViewState::default(),
             viewport: Viewport::new(1., 1.),
         }
     }
@@ -47,16 +50,63 @@ impl Playground {
     pub fn id(&self, row: usize) -> Option<usize> {
         self.grid.row_id(row)
     }
+    /// Input and output layout: scroll offsets, then optional anchor and extent.
+    pub fn capture_view(&mut self, x: f32, y: f32, coords: &[u32]) {
+        self.view = ViewState {
+            scroll: (x, y),
+            ..Default::default()
+        };
+        if let [r, c, end_r, end_c] = coords {
+            self.view.anchor = Some((*r as usize, *c as usize));
+            self.view.cells.push((*end_r as usize, *end_c as usize));
+        }
+    }
+    pub fn history_view(&self, redo: bool) -> Vec<f32> {
+        let Some(view) = self.history.next_view(redo) else {
+            return Vec::new();
+        };
+        let mut result = vec![view.scroll.0, view.scroll.1];
+        if let (Some((r, c)), Some(&(end_r, end_c))) = (view.anchor, view.cells.first()) {
+            result.extend([r as f32, c as f32, end_r as f32, end_c as f32]);
+        }
+        result
+    }
+    pub fn layout_action(&self, redo: bool) -> bool {
+        self.history.next_is_layout(redo)
+    }
+    pub fn sort_keys(&self) -> Vec<i32> {
+        let encode = |c: usize, asc: bool| (c as i32 + 1) * if asc { 1 } else { -1 };
+        if self.grid.sort_columns.is_empty() {
+            return self
+                .grid
+                .sort_column
+                .map(|c| vec![encode(c, self.grid.sort_ascending)])
+                .unwrap_or_default();
+        }
+        self.grid
+            .sort_columns
+            .iter()
+            .map(|&(c, asc)| encode(c, asc))
+            .collect()
+    }
+    pub fn toggle_multi_column_sort(&mut self, col: usize) {
+        self.change_sort(|g| g.toggle_sort_key(col));
+    }
+    pub fn default_column_width(&mut self, col: usize, width: f32) {
+        self.grid.set_col_width(col, width);
+    }
     pub fn reset_order(&mut self) {
         let mut positions = vec![0; self.grid.row_count()];
         for row in 0..positions.len() {
             positions[self.grid.row_id(row).unwrap()] = row;
         }
         self.grid.reorder(&positions);
+        self.grid.clear_multi_column_sort();
+        self.history.reset_layout();
     }
 
     pub fn sort(&mut self, col: usize, ascending: bool) {
-        self.grid.sort_by_column(col, ascending);
+        self.change_sort(|g| g.sort_by_column(col, ascending));
     }
     pub fn edit(&mut self, row: usize, col: usize, text: &str) -> bool {
         let mut changes = vec![];
@@ -67,8 +117,7 @@ impl Playground {
             if col == 3 || (8..20).contains(&col) {
                 self.summarize(row, &mut changes);
             }
-            self.history
-                .record_action(EditAction::SetMultipleCells { cells: changes });
+            self.record(EditAction::SetMultipleCells { cells: changes });
         }
         true
     }
@@ -94,7 +143,12 @@ impl Playground {
             .collect()
     }
     pub fn set_column_width(&mut self, col: usize, width: f32) {
+        let old = self.grid.col_width(col);
         self.grid.set_col_width(col, width);
+        let new = self.grid.col_width(col);
+        if old != new {
+            self.record(EditAction::Widths(vec![(col, old, new)]));
+        }
     }
     pub fn visible_rows(&self, limit: usize, query: &str) -> Vec<u32> {
         let query = query.to_lowercase();
@@ -153,8 +207,7 @@ impl Playground {
             }
         }
         if !changes.is_empty() {
-            self.history
-                .record_action(EditAction::SetMultipleCells { cells: changes });
+            self.record(EditAction::SetMultipleCells { cells: changes });
         }
         vec![height as u32, width as u32, skipped]
     }
@@ -174,6 +227,22 @@ impl Playground {
 
 type Changes = Vec<(usize, usize, CellValue, CellValue)>;
 impl Playground {
+    fn record(&mut self, action: EditAction) {
+        self.history
+            .record_with_view(action, self.view.clone(), self.view.clone());
+    }
+    fn change_sort(&mut self, apply: impl FnOnce(&mut Grid)) {
+        let before = SortState::capture(&self.grid);
+        apply(&mut self.grid);
+        if let Some(action) = before.change(&self.grid) {
+            let after = ViewState {
+                scroll: (self.view.scroll.0, 0.),
+                ..Default::default()
+            };
+            self.history
+                .record_with_view(action, self.view.clone(), after);
+        }
+    }
     fn update(&mut self, row: usize, col: usize, text: &str, changes: &mut Changes) -> bool {
         let sales = self.grid.col_count() >= 20;
         if col == 5 || (sales && col == 4) {
@@ -258,6 +327,40 @@ mod tests {
         assert_eq!(data.value(0, 4), "");
         assert_eq!(data.paste_range(&[0], 8, 12, 1, 1, "1\n2"), [0, 0, 0]);
         assert_eq!(data.value(0, 8), "50");
+    }
+    #[test]
+    fn sorts_widths_and_edits_share_history() {
+        let mut data = Playground::new(3, 4);
+        data.load(0, r#"[["B","x"],["A","y"],["A","a"]]"#).unwrap();
+        data.capture_view(15., 80., &[1, 0, 2, 1]);
+        data.edit(0, 1, "z");
+        data.sort(0, true);
+        assert_eq!(data.id(0), Some(1));
+        data.toggle_multi_column_sort(1);
+        assert_eq!(data.id(0), Some(2));
+        assert_eq!(data.sort_keys(), [1, 2]);
+        let old = data.column_widths()[1];
+        data.set_column_width(1, 245.);
+        data.set_column_width(1, 245.);
+        assert!(data.undo());
+        assert_eq!(data.column_widths()[1], old);
+        assert!(data.undo());
+        assert_eq!(data.sort_keys(), [1]);
+        assert_eq!(data.id(0), Some(1));
+        assert_eq!(data.history_view(false), [15., 80., 1., 0., 2., 1.]);
+        assert!(data.undo());
+        assert!(data.sort_keys().is_empty());
+        assert_eq!(data.value(0, 1), "z");
+        assert!(data.undo());
+        assert_eq!(data.value(0, 1), "x");
+        for _ in 0..4 {
+            assert!(data.redo());
+        }
+        assert_eq!(data.column_widths()[1], 245.);
+        assert_eq!(data.id(0), Some(2));
+        assert!(data.undo());
+        data.sort(1, false);
+        assert!(!data.can_redo());
     }
     #[test]
     fn edits_follow_records_after_sort_and_reset() {

@@ -4,6 +4,23 @@ use crate::GridError;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
+fn sorted_header(grid: &Grid, col: usize, name: String) -> String {
+    let arrow = |ascending| if ascending { "▲" } else { "▼" };
+    if grid.sort_columns.len() > 1 {
+        if let Some((index, (_, ascending))) = grid
+            .sort_columns
+            .iter()
+            .enumerate()
+            .find(|(_, key)| key.0 == col)
+        {
+            return format!("{} {}{}", name, arrow(*ascending), index + 1);
+        }
+    } else if grid.sort_column == Some(col) {
+        return format!("{} {}", name, arrow(grid.sort_ascending));
+    }
+    name
+}
+
 /// Convert u32 RGBA color (0xRRGGBBAA) to CSS rgba() string
 fn u32_to_rgba_string(color: u32) -> String {
     let r = ((color >> 24) & 0xFF) as u8;
@@ -901,15 +918,7 @@ impl TextRenderer {
             };
 
             // Add sort indicator if this column is sorted
-            let display_text = if grid.sort_column == Some(col) {
-                if grid.sort_ascending {
-                    format!("{} ▲", col_name)
-                } else {
-                    format!("{} ▼", col_name)
-                }
-            } else {
-                col_name
-            };
+            let display_text = sorted_header(grid, col, col_name);
 
             // Draw text - always centered in the original cell position, not the clipped area
             self.context.set_fill_style_str(&self.header_text_color);
@@ -1091,15 +1100,7 @@ impl TextRenderer {
             let col_name = Grid::get_col_name(col);
 
             // Add sort indicator if this column is sorted
-            let display_text = if grid.sort_column == Some(col) {
-                if grid.sort_ascending {
-                    format!("{} ▲", col_name)
-                } else {
-                    format!("{} ▼", col_name)
-                }
-            } else {
-                col_name
-            };
+            let display_text = sorted_header(grid, col, col_name);
 
             self.context.set_fill_style_str(&self.header_text_color);
             self.context.set_text_align("center");

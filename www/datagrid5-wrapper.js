@@ -358,6 +358,8 @@ export class DataGridWrapper {
         const isCtrl = e.ctrlKey || e.metaKey;
         const isAlt = e.altKey;
 
+        if (this._historyShortcut(e)) return;
+
         // Handle clipboard operations
         if (isCtrl) {
             if (e.key === 'c' || e.key === 'C') {
@@ -438,61 +440,24 @@ export class DataGridWrapper {
         }
     }
 
+    _historyShortcut(e) {
+        const key = e.key.toLowerCase();
+        if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y')) return false;
+        e.preventDefault();
+        if (key === 'y' || e.shiftKey) this.redo();
+        else this.undo();
+        return true;
+    }
+
     _onDocumentKeyDown(e) {
-        // Don't handle global shortcuts if user is typing in an input/textarea
+        // A canvas keydown bubbles here after it has already been handled.
+        if (e.defaultPrevented) return;
         const target = e.target;
         if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
-            // Exception: if it's our cell editor, handle Ctrl+Z/Y for undo/redo
-            if (target === this.cellEditor) {
-                // Allow Ctrl+Z/Y even in cell editor for grid undo/redo
-                const isCtrl = e.ctrlKey || e.metaKey;
-                if (isCtrl && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
-                    e.preventDefault();
-                    if (e.key === 'z' || e.key === 'Z') {
-                        if (this.grid.undo()) {
-                            this.requestRender();
-                        }
-                    } else if (e.key === 'y' || e.key === 'Y') {
-                        if (this.grid.redo()) {
-                            this.requestRender();
-                        }
-                    }
-                }
-            }
+            if (target === this.cellEditor) this._historyShortcut(e);
             return;
         }
-
-        const isCtrl = e.ctrlKey || e.metaKey;
-
-        // Handle Ctrl+Z (Undo)
-        if (isCtrl && (e.key === 'z' || e.key === 'Z')) {
-            e.preventDefault();
-            const undoCount = this.grid.get_undo_count();
-            const canUndo = this.grid.can_undo();
-            console.log('[Undo] Requested - can_undo:', canUndo, 'undo_count:', undoCount);
-            if (this.grid.undo()) {
-                console.log('[Undo] Executed successfully');
-                this.requestRender();
-            } else {
-                console.log('[Undo] Failed - nothing to undo');
-            }
-            return;
-        }
-
-        // Handle Ctrl+Y (Redo)
-        if (isCtrl && (e.key === 'y' || e.key === 'Y')) {
-            e.preventDefault();
-            const redoCount = this.grid.get_redo_count();
-            const canRedo = this.grid.can_redo();
-            console.log('[Redo] Requested - can_redo:', canRedo, 'redo_count:', redoCount);
-            if (this.grid.redo()) {
-                console.log('[Redo] Executed successfully');
-                this.requestRender();
-            } else {
-                console.log('[Redo] Failed - nothing to redo');
-            }
-            return;
-        }
+        if (this._historyShortcut(e)) return;
 
         // Handle F2 (Start editing) - only if grid container or canvas has focus context
         if (e.key === 'F2' && this.options.enableEditing) {
@@ -588,6 +553,7 @@ export class DataGridWrapper {
         const viewport = JSON.parse(this.grid.get_viewport_info_array());
         const [canvasWidth, canvasHeight, scrollY, scrollX] = viewport;
 
+        if (this.scrollContainer.scrollLeft === scrollX && this.scrollContainer.scrollTop === scrollY) return;
         this.isInternalScroll = true;
         this.scrollContainer.scrollLeft = scrollX;
         this.scrollContainer.scrollTop = scrollY;
@@ -1104,6 +1070,8 @@ export class DataGridWrapper {
     // Undo/Redo methods
     undo() {
         if (this.grid.undo()) {
+            this.updateVirtualScrollSize();
+            this.syncScrollPosition();
             this.requestRender();
             return true;
         }
@@ -1112,6 +1080,8 @@ export class DataGridWrapper {
 
     redo() {
         if (this.grid.redo()) {
+            this.updateVirtualScrollSize();
+            this.syncScrollPosition();
             this.requestRender();
             return true;
         }

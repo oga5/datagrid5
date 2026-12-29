@@ -4,9 +4,7 @@ use crate::*;
 impl DataGrid {
     /// Sort by column
     pub fn sort_by_column(&mut self, col: usize, ascending: bool) {
-        self.grid.sort_by_column(col, ascending);
-        self.invalidate_positions();
-        self.viewport.update_visible_range(&self.grid);
+        self.change_sort(|g| g.sort_by_column(col, ascending));
     }
 
     /// Toggle sort on column (click column header)
@@ -36,48 +34,17 @@ impl DataGrid {
 
     /// Add column to multi-column sort (for Shift+Click)
     pub fn add_multi_column_sort(&mut self, col: usize, ascending: bool) {
-        self.grid.add_sort_column(col, ascending);
-        self.invalidate_positions();
-        self.viewport.update_visible_range(&self.grid);
+        self.change_sort(|g| g.add_sort_column(col, ascending));
     }
 
     /// Toggle column in multi-column sort
     pub fn toggle_multi_column_sort(&mut self, col: usize) {
-        // Check if column is already in sort list
-        let existing = self
-            .grid
-            .sort_columns
-            .iter()
-            .find(|(c, _)| *c == col)
-            .map(|(_, asc)| *asc);
-
-        match existing {
-            Some(true) => {
-                // Currently ascending, switch to descending
-                self.add_multi_column_sort(col, false);
-            }
-            Some(false) => {
-                // Currently descending, remove from sort
-                self.grid.sort_columns.retain(|(c, _)| *c != col);
-                if self.grid.sort_columns.is_empty() {
-                    self.grid.sort_column = None;
-                } else {
-                    self.grid.sort_by_multiple_columns();
-                    self.invalidate_positions();
-                }
-                self.viewport.update_visible_range(&self.grid);
-            }
-            None => {
-                // Not in sort list, add as ascending
-                self.add_multi_column_sort(col, true);
-            }
-        }
+        self.change_sort(|g| g.toggle_sort_key(col));
     }
 
     /// Clear multi-column sort
     pub fn clear_multi_column_sort(&mut self) {
-        self.grid.clear_multi_column_sort();
-        self.viewport.update_visible_range(&self.grid);
+        self.change_sort(|g| g.clear_multi_column_sort());
     }
 
     /// Get multi-column sort state as JSON array of [col, ascending] pairs
@@ -116,5 +83,20 @@ impl DataGrid {
         self.end_edit();
         self.search.clear_search();
         self.needs_full_render = true;
+    }
+}
+
+impl DataGrid {
+    fn change_sort(&mut self, apply: impl FnOnce(&mut Grid)) {
+        self.end_edit();
+        let view = self.capture_view();
+        let before = features::undo_redo::SortState::capture(&self.grid);
+        apply(&mut self.grid);
+        if let Some(action) = before.change(&self.grid) {
+            self.invalidate_positions();
+            self.viewport.update_visible_range(&self.grid);
+            self.undo_redo
+                .record_with_view(action, view, self.capture_view());
+        }
     }
 }

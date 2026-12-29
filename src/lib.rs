@@ -348,7 +348,11 @@ impl DataGrid {
         // Check if clicked on column header (for sorting)
         if let Some(col) = self.viewport.canvas_to_column_header(x, y, &self.grid) {
             log::debug!("Clicked column header: {}", col);
-            self.toggle_column_sort(col);
+            if ctrl {
+                self.toggle_multi_column_sort(col);
+            } else {
+                self.toggle_column_sort(col);
+            }
             return;
         }
 
@@ -404,7 +408,11 @@ impl DataGrid {
         // Check if clicked on column header (for sorting)
         if let Some(col) = self.viewport.canvas_to_column_header(x, y, &self.grid) {
             log::debug!("Clicked column header: {}", col);
-            self.toggle_column_sort(col);
+            if ctrl {
+                self.toggle_multi_column_sort(col);
+            } else {
+                self.toggle_column_sort(col);
+            }
             return;
         }
 
@@ -1348,7 +1356,13 @@ impl DataGrid {
 
     /// End resize
     pub fn end_resize(&mut self) {
-        // Use ResizeState's end_resize method
+        if let Some(col) = self.resize.resizing_column {
+            let old = self.resize.resize_start_size;
+            let new = self.grid.col_width(col);
+            if old != new {
+                self.record_widths(vec![(col, old, new)]);
+            }
+        }
         self.resize.end_resize();
     }
 
@@ -1757,6 +1771,10 @@ impl DataGrid {
             return;
         }
 
+        let width = self.fitted_width(col);
+        self.set_column_width(col, width);
+    }
+    fn fitted_width(&mut self, col: usize) -> f32 {
         let padding = 20.0; // Padding on both sides
         let min_width = 50.0;
         let max_width = 400.0_f32;
@@ -1778,25 +1796,27 @@ impl DataGrid {
         max_text_width = max_text_width.max(header_width);
 
         // Calculate optimal width with padding
-        let optimal_width = (max_text_width + padding).clamp(min_width, max_width);
-
-        self.grid.set_col_width(col, optimal_width);
-        self.viewport.update_visible_range(&self.grid);
+        (max_text_width + padding).clamp(min_width, max_width)
     }
 
-    /// Auto-fit all columns to content
     pub fn auto_fit_all_columns(&mut self) {
-        for col in 0..self.grid.col_count() {
-            self.auto_fit_column(col);
-        }
+        self.resize_all(None);
     }
-
-    /// Set all columns to equal width
     pub fn set_all_columns_equal_width(&mut self, width: f32) {
+        self.resize_all(Some(width));
+    }
+    fn resize_all(&mut self, width: Option<f32>) {
+        let mut changes = Vec::new();
         for col in 0..self.grid.col_count() {
-            self.grid.set_col_width(col, width);
+            let old = self.grid.col_width(col);
+            let size = width.unwrap_or_else(|| self.fitted_width(col));
+            self.grid.set_col_width(col, size);
+            let new = self.grid.col_width(col);
+            if old != new {
+                changes.push((col, old, new));
+            }
         }
-        self.viewport.update_visible_range(&self.grid);
+        self.record_widths(changes);
     }
 
     /// Filter column by text (case-insensitive contains)

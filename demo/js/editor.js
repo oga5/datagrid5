@@ -22,6 +22,7 @@ function beginEdit() {
   input.onblur = () => {
     editor = null;
     if (!cancelled && input.value !== model.value(row, i)) {
+      captureView();
       if (!model.edit(row, i, input.value)) {
         input.setCustomValidity("数値を入力してください");
         input.reportValidity();

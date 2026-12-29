@@ -39,3 +39,11 @@ From the repository root run `cargo test --features playground` and, with Playwr
 Click a row number or Shift-click a column heading to select it. Double-click a column separator to fit the current filtered data. Drag the lower-right handle vertically or horizontally to repeat a selection or extend an arithmetic progression of numeric cells. Text, including numeric-looking identifiers, repeats. Ctrl/Cmd+D and Ctrl/Cmd+R copy the top row or left column through the selection. Ctrl/Cmd+A, X, C, V, Z, Y and Delete work while the grid has focus. Escape dismisses the dashed copy outline. The footer counts nonempty cells and sums and averages numeric cells only.
 
 The shared `fill_text(rows, col, width, vertical, steps)` method generates TSV for the adjacent destination. Negative steps extend upward or leftward. Apply the result with the normal paste API to preserve validation and undo.
+
+## Sort and resize history
+
+Click a heading to sort. Ctrl/Cmd-click headings to add keys in priority order, reverse a key, or remove it. Shift-click still selects a column. Undo (Ctrl/Cmd+Z) and redo (Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z) replay edits, sorts and column resizes in order. A drag or an auto-fit counts as one action. The settings reset discards layout history and the redo stack while keeping earlier cell edits. Search and parameter changes are outside history.
+
+Run `node tests/canvas-history.cjs` to exercise the Canvas wrapper with the embedded WASM build.
+
+Before deploying JavaScript or CSS changes, run `bash version_playground.sh` from the repository root. It updates per-file cache keys in the static HTML. The WASM build also runs this step.
