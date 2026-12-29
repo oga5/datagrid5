@@ -72,6 +72,7 @@ impl DataGrid {
             return;
         }
         self.undo_redo.record_action(EditAction::DeleteColumn {
+            filter: self.grid.filters.columns.get(&index).cloned(),
             index,
             config: self.grid.column_configs[index].clone(),
             width: self.grid.col_width(index),

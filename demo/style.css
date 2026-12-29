@@ -833,3 +833,144 @@ footer > span:not(#stats) {
     display: none;
   }
 }
+.cell.head.filter-head {
+  padding: 0 8px;
+  gap: 3px;
+}
+.filter-head > span {
+  flex: 1;
+  min-width: 0;
+}
+.filter-trigger {
+  padding: 0;
+  flex: none;
+  width: 21px;
+  height: 22px;
+  color: #52627b;
+  background: white;
+  border: 1px solid #d7dce8;
+  border-radius: 4px;
+  font-size: 15px;
+}
+.filter-trigger.filtered {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.cell.head .filter-trigger svg {
+  opacity: 1;
+}
+#filterBar:not([hidden]),
+#filterTags,
+#filterPager:not([hidden]),
+#filterInputs:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#filterBar {
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--accent);
+  flex: none;
+}
+#filterCount {
+  white-space: nowrap;
+}
+#filterTags {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#filterTags button {
+  display: block;
+  max-width: 230px;
+  flex: none;
+  background: #f1efff;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+#filterMenu {
+  margin: 0;
+  padding: 0;
+  width: min(310px, 95vw);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  font-size: 13px;
+}
+#filterMenu::backdrop {
+  background: #17244a12;
+}
+#filterMenu .panel {
+  height: 46px;
+  padding: 0 14px;
+}
+.filter-content {
+  padding: 8px 14px 0;
+}
+#filterMode,
+#filterMenu input:not([type="checkbox"]) {
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  width: 100%;
+  min-width: 0;
+  margin: 4px 0;
+}
+#filterMenu label {
+  display: flex;
+  justify-content: flex-start;
+  gap: 7px;
+  min-height: 29px;
+  cursor: pointer;
+}
+#filterMenu label:hover {
+  background: #f3f2ff;
+}
+#filterMenu input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+#filterMenu label span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.filter-all {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+#filterMatches {
+  margin-left: auto;
+  color: var(--muted);
+}
+#filterValues {
+  height: min(205px, 29vh);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px 0;
+}
+#filterPager {
+  justify-content: space-between;
+  color: var(--muted);
+}
+#filterMenu .sort-actions {
+  padding: 10px 14px;
+}
+#filterMenu .sort-actions button {
+  padding: 7px 15px;
+}
+#filterSort:not([hidden]) {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+#filterSort button {
+  flex: 1;
+  justify-content: flex-start;
+}

@@ -49,3 +49,9 @@ Run `node tests/canvas-history.cjs` to exercise the Canvas wrapper with the embe
 Before deploying JavaScript or CSS changes, run `bash version_playground.sh` from the repository root. It updates per-file cache keys in the static HTML. The WASM build also runs this step.
 
 The toolbar's 複数列ソート dialog edits a draft list of columns, directions and priorities. If no sort is active, the draft suggests industry ascending and monthly sales descending. Apply commits all levels together. Clear all and apply to restore the original order. Cancel or Escape discards the draft.
+
+## Column filters
+
+Enable フィルター in the 操作 settings. Open a header dropdown or press Alt+Down in a selected cell. Choose values (including blanks), search across all pages, or use a text or numeric condition. Searching selects the matching candidates. The list shows up to 100 values per page. A column matches any checked value, and rows must match every filtered column. Candidate lists respect the company search and filters on other columns.
+
+The active filter bar shows the row count and opens each applied condition. Clear one column, clear all, or switch filtering off. Each change uses the same undo and redo history as sorting, column resizing and editing. Switching off clears the conditions, and Undo restores them. CSV export and range operations use the filtered rows.

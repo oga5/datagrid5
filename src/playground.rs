@@ -122,6 +122,7 @@ impl Playground {
     }
     pub fn reset_order(&mut self) {
         Self::original_order(&mut self.grid);
+        self.grid.filters = Default::default();
         self.history.reset_layout();
     }
 
@@ -170,15 +171,39 @@ impl Playground {
             self.record(EditAction::Widths(vec![(col, old, new)]));
         }
     }
+    pub fn filter_state(&self) -> String {
+        serde_json::to_string(&self.grid.filters).unwrap()
+    }
+    pub fn set_filters(&mut self, json: &str) -> bool {
+        let Ok(next) = serde_json::from_str::<crate::core::filter::Filters>(json) else {
+            return false;
+        };
+        if next.columns.keys().any(|&col| col >= self.grid.col_count()) {
+            return false;
+        }
+        if let Some(action) = self.grid.replace_filters(next) {
+            let after = ViewState {
+                scroll: (self.view.scroll.0, 0.),
+                ..Default::default()
+            };
+            self.history
+                .record_with_view(action, self.view.clone(), after);
+        }
+        true
+    }
+    pub fn filter_values(&self, limit: usize, query: &str, col: usize) -> String {
+        if col >= self.grid.col_count() {
+            return "[]".into();
+        }
+        let values: std::collections::BTreeSet<_> = self
+            .matching_rows(limit, query, Some(col))
+            .into_iter()
+            .map(|r| self.value(r as usize, col))
+            .collect();
+        serde_json::to_string(&values).unwrap()
+    }
     pub fn visible_rows(&self, limit: usize, query: &str) -> Vec<u32> {
-        let query = query.to_lowercase();
-        (0..self.grid.row_count())
-            .filter(|&r| {
-                self.grid.row_id(r).is_some_and(|id| id < limit)
-                    && (query.is_empty() || self.value(r, 0).to_lowercase().contains(&query))
-            })
-            .map(|r| r as u32)
-            .collect()
+        self.matching_rows(limit, query, None)
     }
     /// Returns height, width and skipped count, or an empty array on invalid TSV.
     pub fn paste_range(
@@ -247,6 +272,17 @@ impl Playground {
 
 type Changes = Vec<(usize, usize, CellValue, CellValue)>;
 impl Playground {
+    fn matching_rows(&self, limit: usize, query: &str, except: Option<usize>) -> Vec<u32> {
+        let query = query.to_lowercase();
+        (0..self.grid.row_count())
+            .filter(|&r| {
+                self.grid.row_id(r).is_some_and(|id| id < limit)
+                    && self.grid.filters.matches(&self.grid, r, except)
+                    && (query.is_empty() || self.value(r, 0).to_lowercase().contains(&query))
+            })
+            .map(|r| r as u32)
+            .collect()
+    }
     fn original_order(grid: &mut Grid) {
         let mut positions = vec![0; grid.row_count()];
         for row in 0..positions.len() {
@@ -355,6 +391,41 @@ mod tests {
         assert_eq!(data.value(0, 4), "");
         assert_eq!(data.paste_range(&[0], 8, 12, 1, 1, "1\n2"), [0, 0, 0]);
         assert_eq!(data.value(0, 8), "50");
+    }
+    #[test]
+    fn filters_compose_with_history_and_sort() {
+        let mut data = Playground::new(4, 4);
+        data.load(
+            0,
+            r#"[["A","IT","",1],["B","IT","",2],["C","HR","",3],["D","HR","",4]]"#,
+        )
+        .unwrap();
+        let all = r#"{"enabled":true,"columns":{}}"#;
+        assert!(data.set_filters(r#"{"enabled":true,"columns":{"1":{"values":["IT"]}}}"#));
+        data.capture_view(1., 2., &[0, 1, 1, 2]);
+        assert!(data.set_filters(
+            r#"{"enabled":true,"columns":{"1":{"values":["IT"]},"3":{"between":[2,3]}}}"#
+        ));
+        assert_eq!(data.visible_rows(4, ""), [1]);
+        assert_eq!(data.filter_values(4, "", 1), r#"["HR","IT"]"#);
+        assert_eq!(data.history_view(false), [1., 2., 0., 1., 1., 2.]);
+        data.sort(3, false);
+        assert_eq!(data.visible_rows(4, "b"), [2]);
+        assert!(data.set_filters(all));
+        assert_eq!(data.visible_rows(4, "").len(), 4);
+        assert!(data.undo());
+        assert_eq!(data.visible_rows(4, ""), [2]);
+        assert!(data.undo());
+        assert!(data.undo());
+        assert_eq!(data.visible_rows(4, ""), [0, 1]);
+        assert!(data.redo());
+        assert_eq!(data.visible_rows(4, ""), [1]);
+        assert!(data.edit(1, 1, "HR"));
+        assert!(data.visible_rows(4, "").is_empty());
+        assert!(data.undo());
+        assert_eq!(data.visible_rows(4, ""), [1]);
+        assert!(data.set_filters(r#"{"enabled":true,"columns":{"0":{"contains":"a"}}}"#));
+        assert_eq!(data.visible_rows(4, ""), [0]);
     }
     #[test]
     fn applying_sort_levels_is_atomic() {

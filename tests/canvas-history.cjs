@@ -58,6 +58,25 @@ const fs = require("node:fs"),
       }),
       [4, true],
     );
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const counts = [];
+        g.filter_column_show_non_empty(0);
+        counts.push(g.get_visible_row_count());
+        g.filter_column_by_text(0, "z");
+        counts.push(g.get_visible_row_count());
+        g.clear_column_filters();
+        counts.push(g.get_visible_row_count());
+        wrapper.undo();
+        counts.push(g.get_visible_row_count());
+        wrapper.undo();
+        counts.push(g.get_visible_row_count());
+        wrapper.redo();
+        counts.push(g.get_visible_row_count());
+        return counts;
+      }),
+      [2, 1, 150, 1, 2, 1],
+    );
     console.log("Canvas history OK");
   } finally {
     await b.close();

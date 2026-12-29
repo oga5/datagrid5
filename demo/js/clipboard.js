@@ -47,9 +47,10 @@ function applyPaste(text, target = bounds(), expanded = null) {
     return;
   }
   copied = null;
-  selected = $("find").value.trim()
-    ? null
-    : { r: top, i: left, endR: top + height - 1, endI: left + width - 1 };
+  selected =
+    Object.keys(columnFilters).length || $("find").value.trim()
+      ? null
+      : { r: top, i: left, endR: top + height - 1, endI: left + width - 1 };
   if (expanded && selected)
     selected = {
       r: expanded.top,

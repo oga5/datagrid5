@@ -1821,31 +1821,40 @@ impl DataGrid {
 
     /// Filter column by text (case-insensitive contains)
     pub fn filter_column_by_text(&mut self, col: usize, text: String) {
-        let filter_text = text.to_lowercase();
-        self.grid.apply_column_filter(col, |value| {
-            let cell_text = match value {
-                CellValue::Text(t) => t.to_lowercase(),
-                CellValue::Number(n) => n.to_string(),
-                CellValue::Boolean(b) => b.to_string(),
-                CellValue::Date(d) => d.to_lowercase(),
-                CellValue::Empty => String::new(),
-            };
-            cell_text.contains(&filter_text)
-        });
-        self.viewport.update_visible_range(&self.grid);
+        let rule = (!text.is_empty()).then_some(core::filter::Rule::Contains(text));
+        self.change_column_filter(col, rule);
     }
-
-    /// Filter column by empty cells
     pub fn filter_column_show_non_empty(&mut self, col: usize) {
-        self.grid
-            .apply_column_filter(col, |value| !matches!(value, CellValue::Empty));
-        self.viewport.update_visible_range(&self.grid);
+        self.change_column_filter(col, Some(core::filter::Rule::NonEmpty));
     }
-
-    /// Clear all column filters
+    pub fn clear_column_filter(&mut self, col: usize) {
+        self.change_column_filter(col, None);
+    }
+    fn change_column_filter(&mut self, col: usize, rule: Option<core::filter::Rule>) {
+        if col >= self.grid.col_count() {
+            return;
+        }
+        let mut next = self.grid.filters.clone();
+        if let Some(rule) = rule {
+            next.columns.insert(col, rule);
+        } else {
+            next.columns.remove(&col);
+        }
+        next.enabled = !next.columns.is_empty();
+        self.apply_filters(next);
+    }
     pub fn clear_column_filters(&mut self) {
-        self.grid.clear_filters();
-        self.viewport.update_visible_range(&self.grid);
+        self.apply_filters(Default::default());
+    }
+    fn apply_filters(&mut self, next: core::filter::Filters) {
+        if let Some(action) = self.grid.replace_filters(next) {
+            let view = self.capture_view();
+            self.invalidate_positions();
+            self.viewport
+                .set_scroll(self.viewport.scroll_x, 0., &self.grid);
+            self.undo_redo
+                .record_with_view(action, view, self.capture_view());
+        }
     }
 
     /// Check if a row is filtered (hidden)

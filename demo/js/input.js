@@ -44,6 +44,16 @@ grid.onpointerleave = () => {
     .forEach((el) => el.classList.remove("hover"));
 };
 grid.onkeydown = (e) => {
+  if (e.altKey && e.key === "ArrowDown" && selected && config.filters) {
+    e.preventDefault();
+    openFilter(
+      selected.i,
+      space.querySelector(
+        '.head[data-c="' + selected.i + '"] .filter-trigger',
+      ) ?? grid,
+    );
+    return;
+  }
   const command = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   if (e.key === "Escape" && (copied || filling)) {

@@ -151,13 +151,21 @@ function draw(scrolling = false) {
         ascending = sortKeys[priority] > 0;
       el.textContent = titles[i];
       if (sorted && sortKeys.length > 1) el.append(" " + (priority + 1));
-      if (config.sorting) {
+      if (config.filters) {
+        el.classList.add("filter-head");
+        const name = document.createElement("span");
+        name.textContent = el.textContent;
+        el.replaceChildren(name);
+        el.title = name.textContent;
+      }
+      if (config.sorting && (!config.filters || sorted)) {
         el.classList.add("sortable");
         el.insertAdjacentHTML(
           "beforeend",
           icon(sorted ? (ascending ? "asc" : "desc") : "sort", 15),
         );
       }
+      if (config.filters) el.append(filterButton(i));
       if (sorted) {
         el.classList.add("sorted");
         el.setAttribute("aria-sort", ascending ? "ascending" : "descending");
@@ -250,6 +258,8 @@ function draw(scrolling = false) {
     fixed,
     header,
     config.sorting,
+    config.filters,
+    Object.keys(columnFilters).join("/"),
     sortKeys.join("/"),
   ].join(",");
   if (headerKey !== nextHeader) {

@@ -353,6 +353,84 @@ const { pathToFileURL } = require("node:url");
     await p.uncheck("#sorting");
     assert.ok(await p.locator("#multiSort").isDisabled());
     console.log("multi-sort dialog OK");
+    await p.click("#reset");
+    await p.reload();
+    await p.waitForSelector('#ready:text("WASM Ready")');
+    const trigger = (i) => cell(-1, i).locator(".filter-trigger");
+    const count = () => p.evaluate(() => order.length);
+    assert.equal(await trigger(0).count(), 0);
+    await p.check("#filters");
+    await trigger(1).click();
+    await p.uncheck("#filterAll");
+    assert.ok(await p.locator("#filterApply").isDisabled());
+    await p
+      .locator("#filterValues label")
+      .filter({ hasText: "IT・通信" })
+      .click();
+    await p.locator("#filterValues label").filter({ hasText: "製造" }).click();
+    await p.click("#filterApply");
+    assert.equal(await count(), 4000);
+    assert.equal(await p.locator(".head.sorted").count(), 0);
+    await trigger(3).click();
+    await p.selectOption("#filterMode", "between");
+    await p.fill("#filterFrom", "10000000");
+    await p.fill("#filterTo", "15000000");
+    await p.click("#filterApply");
+    const subset = await count();
+    assert.ok(subset > 0 && subset < 4000);
+    assert.ok(
+      await p.evaluate(() =>
+        order.every(
+          (r) =>
+            ["製造", "IT・通信"].includes(model.value(r, 1)) &&
+            +model.value(r, 3) >= 10000000 &&
+            +model.value(r, 3) <= 15000000,
+        ),
+      ),
+    );
+    await key("z");
+    assert.equal(await count(), 4000);
+    await key("y");
+    assert.equal(await count(), subset);
+    await trigger(3).click();
+    await p.click("#filterDesc");
+    assert.equal(await cell(-1, 3).getAttribute("aria-sort"), "descending");
+    assert.equal(await count(), subset);
+    await key("z");
+    await p.click("#clearFilters");
+    assert.equal(await count(), 10000);
+    await key("z");
+    assert.equal(await count(), subset);
+    await trigger(3).click();
+    await p.click("#clearColumn");
+    assert.equal(await count(), 4000);
+    await p.click("#clearFilters");
+    await cell(0, 0).click();
+    await p.keyboard.press("Alt+ArrowDown");
+    assert.equal(await p.locator("#filterValues label").count(), 100);
+    await p.click("#filterNext");
+    assert.equal(await p.locator("#filterPage").innerText(), "2 / 100");
+    await p.fill("#filterSearch", "Nova Labs");
+    await p.keyboard.press("Enter");
+    assert.equal(await count(), 500);
+    await p.uncheck("#filters");
+    assert.equal(await count(), 10000);
+    await key("z");
+    assert.equal(await count(), 500);
+    assert.ok(await p.locator("#filters").isChecked());
+    await trigger(0).click();
+    await p.selectOption("#filterMode", "startsWith");
+    await p.fill("#filterFrom", "No match for this name");
+    await p.click("#filterApply");
+    assert.equal(await count(), 0);
+    await key("z");
+    assert.equal(await count(), 500);
+    await p.setViewportSize({ width: 375, height: 740 });
+    await trigger(0).click();
+    const filterBox = await p.locator("#filterMenu").boundingBox();
+    assert.ok(filterBox.x >= 0 && filterBox.x + filterBox.width <= 375);
+    await p.click("#filterCancel");
+    console.log("column filters, value search, combined criteria and undo OK");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

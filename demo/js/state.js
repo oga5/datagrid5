@@ -73,9 +73,11 @@ function read() {
 function filter(reset = true) {
   if (!model) return;
   copied = null;
+  syncFilters();
   sortKeys = Array.from(model.sort_keys());
   updateSortButton();
   order = model.visible_rows(config.rows, $("find").value.trim());
+  updateFilterBar();
   if (reset) {
     selected = null;
     grid.scrollTop = 0;

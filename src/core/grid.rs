@@ -97,7 +97,6 @@ pub struct DeletedRow {
     pub index: usize,
     pub id: usize,
     pub height: f32,
-    pub hidden: bool,
     pub cells: Vec<(usize, Cell)>,
     pub borders: Vec<(usize, CellBorders)>,
 }
@@ -150,7 +149,7 @@ pub struct Grid {
     pub frozen_cols: usize,
 
     // Filter state
-    filtered_rows: HashSet<usize>, // Rows that are hidden by filters
+    pub filters: super::filter::Filters,
 
     // Grid-wide options
     pub readonly: bool,             // Read-only mode (no editing)
@@ -198,7 +197,7 @@ impl Grid {
             sort_columns: Vec::new(),
             frozen_rows: 0,
             frozen_cols: 0,
-            filtered_rows: HashSet::new(),
+            filters: Default::default(),
             readonly: false,
             enable_context_menu: true,
             enable_row_selection: true,
@@ -311,13 +310,13 @@ impl Grid {
     /// Resize grid
     #[allow(dead_code)]
     pub fn resize(&mut self, rows: usize, cols: usize) {
+        self.filters.columns.retain(|&c, _| c < cols);
         self.order.truncate(rows);
         while self.order.len() < rows {
             self.order.push(self.next_id);
             self.next_id += 1;
         }
         let kept: HashSet<_> = self.order.iter().copied().collect();
-        self.filtered_rows.retain(|id| kept.contains(id));
         self.column_configs
             .resize_with(cols, || ColumnConfig::new(String::new(), String::new()));
         // Remove cells outside new bounds
@@ -438,7 +437,6 @@ impl Grid {
                     index,
                     id,
                     height: self.row_heights[index],
-                    hidden: self.filtered_rows.remove(&id),
                     cells: Vec::new(),
                     borders: Vec::new(),
                 });
@@ -493,9 +491,6 @@ impl Grid {
             }
             self.order.push(row.id);
             self.row_heights.push(row.height);
-            if row.hidden {
-                self.filtered_rows.insert(row.id);
-            }
             for (col, cell) in &row.cells {
                 self.cells.insert((row.id, *col), cell.clone());
             }
@@ -534,6 +529,10 @@ impl Grid {
             return;
         }
 
+        let shifted = self.filters.columns.split_off(&at_index);
+        self.filters
+            .columns
+            .extend(shifted.into_iter().map(|(c, r)| (c + 1, r)));
         // Move all cells at or after the insertion point right by one column
         let mut new_cells = HashMap::new();
         for ((row, col), cell) in self.cells.drain() {
@@ -574,6 +573,11 @@ impl Grid {
             return;
         }
 
+        self.filters.columns.remove(&index);
+        let shifted = self.filters.columns.split_off(&index);
+        self.filters
+            .columns
+            .extend(shifted.into_iter().map(|(c, r)| (c - 1, r)));
         // Remove cells in the deleted column and shift remaining cells left
         let mut new_cells = HashMap::new();
         for ((row, col), cell) in self.cells.drain() {
@@ -786,36 +790,16 @@ impl Grid {
         &self.sort_columns
     }
 
-    /// Apply filter to a column
-    pub fn apply_column_filter<F>(&mut self, col: usize, predicate: F)
-    where
-        F: Fn(&CellValue) -> bool,
-    {
-        self.filtered_rows.clear();
-
-        for row in 0..self.rows {
-            let value = self.get_value(row, col);
-            if !predicate(&value) {
-                self.filtered_rows.insert(self.order[row]);
-            }
-        }
-    }
-
-    /// Clear all filters
-    pub fn clear_filters(&mut self) {
-        self.filtered_rows.clear();
-    }
-
-    /// Check if a row is filtered (hidden)
     pub fn is_row_filtered(&self, row: usize) -> bool {
-        self.order
-            .get(row)
-            .is_some_and(|id| self.filtered_rows.contains(id))
+        row < self.rows && !self.filters.matches(self, row, None)
     }
 
     /// Get count of visible (non-filtered) rows
     pub fn visible_row_count(&self) -> usize {
-        self.rows - self.filtered_rows.len()
+        if self.filters.columns.is_empty() {
+            return self.rows;
+        }
+        (0..self.rows).filter(|&r| !self.is_row_filtered(r)).count()
     }
 
     /// Get frozen row bounds (y positions)

@@ -1,4 +1,5 @@
 pub mod cell;
+pub mod filter;
 pub mod grid;
 pub mod types;
 pub mod viewport;

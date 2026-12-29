@@ -44,7 +44,12 @@ $("find").oninput = () => {
   filter();
 };
 document.onkeydown = (e) => {
-  if ($("sortDialog").open || dialog.open || e.target.tagName === "INPUT")
+  if (
+    $("filterMenu").open ||
+    $("sortDialog").open ||
+    dialog.open ||
+    e.target.tagName === "INPUT"
+  )
     return;
   if (e.key === "/") {
     e.preventDefault();
@@ -58,6 +63,7 @@ document.onkeydown = (e) => {
 };
 form.oninput = (e) => {
   read();
+  if (e.target.id === "filters") return toggleFilters();
   if (["rows", "cols"].includes(e.target.id)) {
     grid.scrollLeft = 0;
     filter();
@@ -99,6 +105,7 @@ function applySettings(options) {
       field.value = Math.min(+field.max, Math.max(+field.min, value));
   }
   read();
+  if (model && config.filters !== filtersEnabled) return toggleFilters();
   filter();
 }
 $("code").onclick = () => {

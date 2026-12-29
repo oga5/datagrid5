@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DataGrid5 — Playground</title>
-    <link rel="stylesheet" href="style.css?v=3235429624" />
+    <link rel="stylesheet" href="style.css?v=1134778112" />
   </head>
   <body>
     <header>
@@ -78,6 +78,11 @@
           </button>
           <button id="zoom" data-icon="zoom" title="プレビューを拡大"></button>
           <button id="mobile" data-icon="sliders" title="パラメータ"></button>
+        </div>
+        <div id="filterBar" hidden>
+          <strong id="filterCount"></strong>
+          <div id="filterTags"></div>
+          <button id="clearFilters">すべて解除</button>
         </div>
         <div
           id="scroll"
@@ -199,8 +204,15 @@
           </fieldset>
           <fieldset>
             <legend>操作</legend>
+            <label
+              >フィルター<input type="checkbox" role="switch" id="filters"
+            /></label>
             <details class="guide">
               <summary>操作ガイド</summary>
+              <p>
+                フィルターをオンにして列見出しの▼から絞り込みます。検索結果をまとめて選択したり、列ごとに条件を組み合わせたりできます。Ctrl＋Z
+                でフィルターの適用・解除も戻せます。
+              </p>
               <p>
                 列見出しをクリックして並べ替え。Ctrl／⌘＋クリックで条件を追加し、昇順・降順・解除を切り替えます。数字は優先順位です。
               </p>
@@ -266,6 +278,48 @@
         <button id="sortApply" class="primary">適用</button>
       </div>
     </dialog>
+    <dialog id="filterMenu" aria-labelledby="filterTitle">
+      <div class="panel">
+        <h2 id="filterTitle"></h2>
+        <button id="closeFilter" title="閉じる" data-icon="close"></button>
+      </div>
+      <div class="filter-content">
+        <div id="filterSort">
+          <button id="filterAsc" data-icon="asc">昇順</button>
+          <button id="filterDesc" data-icon="desc">降順</button>
+        </div>
+        <button id="clearColumn">この列のフィルターを解除</button>
+        <select id="filterMode" aria-label="絞り込み方法"></select>
+        <div id="filterInputs" hidden>
+          <input id="filterFrom" aria-label="条件の値" required />
+          <input id="filterTo" aria-label="上限" placeholder="上限" required />
+        </div>
+        <div id="filterChecklist">
+          <input
+            type="search"
+            id="filterSearch"
+            placeholder="値を検索"
+            aria-label="値を検索"
+            autocomplete="off"
+          />
+          <label class="filter-all"
+            ><input type="checkbox" id="filterAll" />すべて選択<small
+              id="filterMatches"
+            ></small
+          ></label>
+          <div id="filterValues"></div>
+          <div id="filterPager">
+            <button id="filterPrev" title="前のページ">‹</button>
+            <span id="filterPage"></span>
+            <button id="filterNext" title="次のページ">›</button>
+          </div>
+        </div>
+      </div>
+      <div class="sort-actions">
+        <button id="filterCancel">キャンセル</button>
+        <button id="filterApply" class="primary">適用</button>
+      </div>
+    </dialog>
     <template id="sortLevel">
       <div class="sort-level">
         <strong></strong>
@@ -279,16 +333,17 @@
         <button title="条件を削除">×</button>
       </div>
     </template>
-    <script src="engine.js?v=667850652"></script>
+    <script src="engine.js?v=3575863103"></script>
     <script src="js/sample-data.js?v=3684153459"></script>
-    <script src="js/state.js?v=2528963558"></script>
-    <script src="js/grid-view.js?v=2576465223"></script>
+    <script src="js/state.js?v=1522646797"></script>
+    <script src="js/grid-view.js?v=2502521584"></script>
     <script src="js/selection.js?v=1623327564"></script>
-    <script src="js/clipboard.js?v=3653956946"></script>
+    <script src="js/clipboard.js?v=3186548744"></script>
     <script src="js/editor.js?v=390921784"></script>
     <script src="js/column-resize.js?v=3506662332"></script>
-    <script src="js/input.js?v=410000073"></script>
-    <script src="js/settings.js?v=644789404"></script>
+    <script src="js/filters.js?v=154458807"></script>
+    <script src="js/input.js?v=660559752"></script>
+    <script src="js/settings.js?v=93696736"></script>
     <script src="js/sort-dialog.js?v=2572796308"></script>
     <script src="app.js?v=3064548908"></script>
   </body>

@@ -1,3 +1,4 @@
+use crate::core::filter::{Filters, Rule};
 use crate::core::{grid::DeletedRow, Cell, CellBorders, CellValue, ColumnConfig, Grid, Viewport};
 use std::collections::VecDeque;
 use std::mem::size_of;
@@ -64,6 +65,7 @@ pub struct ViewState {
 }
 
 pub enum EditAction {
+    Filter(Box<(Filters, Filters)>),
     Sort(Box<(SortState, SortState)>),
     Widths(Vec<(usize, f32, f32)>),
     Viewed(Box<(EditAction, ViewState, ViewState)>),
@@ -82,6 +84,7 @@ pub enum EditAction {
     },
     DeleteColumn {
         index: usize,
+        filter: Option<Rule>,
         config: ColumnConfig,
         width: f32,
         cells: Vec<(usize, Cell)>,
@@ -111,7 +114,7 @@ impl EditAction {
     fn is_layout(&self) -> bool {
         match self {
             Self::Viewed(entry) => entry.0.is_layout(),
-            Self::Sort(_) | Self::Widths(_) => true,
+            Self::Filter(_) | Self::Sort(_) | Self::Widths(_) => true,
             _ => false,
         }
     }
@@ -124,6 +127,7 @@ impl EditAction {
                         + allocated(&entry.1.cells)
                         + allocated(&entry.2.cells)
                 }
+                Self::Filter(pair) => 2 * size_of::<Filters>() + pair.0.bytes() + pair.1.bytes(),
                 Self::Sort(states) => {
                     2 * size_of::<SortState>()
                         + allocated(&states.0.ids)
@@ -157,9 +161,11 @@ impl EditAction {
                     cells,
                     borders,
                     config,
+                    filter,
                     ..
                 } => {
-                    allocated(cells)
+                    filter.as_ref().map_or(0, Rule::bytes)
+                        + allocated(cells)
                         + allocated(borders)
                         + config.display_name.capacity()
                         + config.internal_name.capacity()
@@ -177,6 +183,7 @@ impl EditAction {
     fn apply(&self, grid: &mut Grid, undo: bool) {
         match self {
             Self::Viewed(entry) => entry.0.apply(grid, undo),
+            Self::Filter(pair) => grid.filters = if undo { &pair.0 } else { &pair.1 }.clone(),
             Self::Sort(states) => if undo { &states.0 } else { &states.1 }.restore(grid),
             Self::Widths(widths) => {
                 for &(i, before, after) in widths {
@@ -224,6 +231,7 @@ impl EditAction {
             }
             Self::DeleteColumn {
                 index,
+                filter,
                 config,
                 width,
                 cells,
@@ -231,6 +239,9 @@ impl EditAction {
             } => {
                 if undo {
                     grid.insert_column(*index);
+                    if let Some(rule) = filter {
+                        grid.filters.columns.insert(*index, rule.clone());
+                    }
                     grid.set_column_config(*index, config.clone());
                     grid.set_col_width(*index, *width);
                     grid.restore_column_cells(*index, cells);
@@ -370,7 +381,11 @@ mod tests {
         let (mut g, mut h, mut v) = sample();
         g.set_row_height(3, 51.);
         g.set_cell_borders_at(1, 0, CellBorders::default());
-        g.apply_column_filter(0, |val| val.to_string() != "D");
+        g.filters.enabled = true;
+        g.filters.columns.insert(
+            0,
+            Rule::Values("ABCE".chars().map(|v| v.to_string()).collect()),
+        );
         let rows = g.delete_rows(&[3, 1, 99, 1]);
         assert_eq!(rows.len(), 2);
         h.record_action(EditAction::DeleteRows { rows });
@@ -405,7 +420,11 @@ mod tests {
         h.record_action(EditAction::SetMultipleCells {
             cells: vec![change],
         });
-        g.apply_column_filter(0, |val| val.to_string() != "Z");
+        g.filters.enabled = true;
+        g.filters.columns.insert(
+            0,
+            Rule::Values("ABCDE".chars().map(|v| v.to_string()).collect()),
+        );
         g.sort_by_column(0, true);
         assert_eq!(values(&g), "BCDEZ");
         assert!(g.is_row_filtered(4));
@@ -514,6 +533,7 @@ mod tests {
         g.set_col_width(0, 177.);
         g.set_cell_borders_at(0, 0, CellBorders::default());
         h.record_action(EditAction::DeleteColumn {
+            filter: None,
             index: 0,
             config: g.column_configs[0].clone(),
             width: g.col_width(0),
