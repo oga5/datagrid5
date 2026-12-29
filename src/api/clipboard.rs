@@ -63,6 +63,20 @@ impl DataGrid {
             return Ok(());
         }
 
+        let value = tsv_text
+            .strip_suffix('\n')
+            .unwrap_or(&tsv_text)
+            .trim_end_matches('\r');
+        if !value.contains(['\t', '\n']) && !self.selection.is_empty() {
+            self.apply_edits(
+                self.selection
+                    .get_cells()
+                    .into_iter()
+                    .map(|(r, c)| (r, c, value)),
+            );
+            return Ok(());
+        }
+
         // Determine starting position (focus cell or first selected cell)
         let (start_row, start_col) = if let Some(anchor) = self.selection.get_selection_anchor() {
             anchor

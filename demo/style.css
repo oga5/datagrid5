@@ -485,6 +485,9 @@ input[role="switch"]:checked:before {
 .cell.hover {
   background: #f6f6ff;
 }
+.cell.in-range {
+  background: #e1deff;
+}
 .cell.selected {
   background: #f1efff;
   outline: 2px solid var(--accent);

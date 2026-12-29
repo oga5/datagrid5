@@ -365,7 +365,7 @@ function draw(scrolling = false) {
     }
     const row = order[r],
       value = model.value(row, i);
-    if (selected?.r === r && selected.i === i) el.classList.add("selected");
+
     const text = document.createElement("span");
     text.textContent = value;
     if (i === 0) {
@@ -462,10 +462,163 @@ function draw(scrolling = false) {
   bodyRows.replaceChildren(frag);
   $("undo").disabled = !config.edit || !model.can_undo();
   $("redo").disabled = !config.edit || !model.can_redo();
-  $("pos").textContent = selected
-    ? selected.r + 1 + " 行  " + (selected.i + 1) + " 列"
-    : "";
+  paintSelection();
 }
+function bounds() {
+  const { r, i, endR = r, endI = i } = selected;
+  return {
+    top: Math.min(r, endR),
+    bottom: Math.max(r, endR),
+    left: Math.min(i, endI),
+    right: Math.max(i, endI),
+  };
+}
+function paintSelection() {
+  const rect = selected && bounds();
+  for (const el of bodyRows.querySelectorAll('[role="gridcell"]')) {
+    const r = +el.dataset.r,
+      i = +el.dataset.c;
+    const inside =
+      !!rect &&
+      r >= rect.top &&
+      r <= rect.bottom &&
+      i >= rect.left &&
+      i <= rect.right;
+    el.classList.toggle("in-range", inside);
+    el.classList.toggle(
+      "selected",
+      inside && r === selected.r && i === selected.i,
+    );
+    el.setAttribute("aria-selected", inside);
+  }
+  if (!rect) $("pos").textContent = "";
+  else {
+    const { top, bottom, left, right } = rect;
+    $("pos").textContent =
+      top === bottom && left === right
+        ? top + 1 + " 行  " + (left + 1) + " 列"
+        : bottom - top + 1 + " 行 × " + (right - left + 1) + " 列";
+  }
+}
+function extend(r, i) {
+  selected.endR = r;
+  selected.endI = i;
+  paintSelection();
+}
+let dragFrame = 0,
+  pointer = null;
+function drag() {
+  dragFrame = 0;
+  if (!pointer || !selected) return;
+  const { x, y } = pointer;
+  const box = grid.getBoundingClientRect();
+  const left = box.left + grid.clientLeft,
+    top = box.top + grid.clientTop + header;
+  const right = left + grid.clientWidth,
+    bottom = top - header + grid.clientHeight;
+  const dx = x < left ? -24 : x >= right ? 24 : 0,
+    dy = y < top ? -config.height : y >= bottom ? config.height : 0;
+  if (dx || dy) {
+    grid.scrollBy(dx, dy);
+    dragFrame = requestAnimationFrame(drag);
+  }
+  const el = document
+    .elementFromPoint(
+      Math.max(left + 1, Math.min(x, right - 1)),
+      Math.max(top + 1, Math.min(y, bottom - 1)),
+    )
+    ?.closest(".cell");
+  if (!el || !bodyRows.contains(el)) return;
+  const r = +el.dataset.r,
+    i = Math.max(0, +el.dataset.c);
+  if (
+    r !== (selected.endR ?? selected.r) ||
+    i !== (selected.endI ?? selected.i)
+  )
+    extend(r, i);
+}
+grid.onmousedown = (e) => {
+  const el = e.target.closest('[role="gridcell"]');
+  if (e.button !== 0 || !el || e.target === editor) return;
+  e.preventDefault();
+  grid.focus({ preventScroll: true });
+  const r = +el.dataset.r,
+    i = +el.dataset.c;
+  if (e.shiftKey && selected) extend(r, i);
+  else {
+    selected = { r, i };
+    paintSelection();
+  }
+  pointer = { x: e.clientX, y: e.clientY };
+};
+function stopDrag() {
+  pointer = null;
+  cancelAnimationFrame(dragFrame);
+  dragFrame = 0;
+}
+window.addEventListener("mousemove", (e) => {
+  if (!pointer) return;
+  if (!(e.buttons & 1)) return stopDrag();
+  pointer = { x: e.clientX, y: e.clientY };
+  if (!dragFrame) drag();
+});
+window.addEventListener("mouseup", stopDrag);
+window.addEventListener("blur", stopDrag);
+grid.oncopy = (e) => {
+  if (editor || !selected) return;
+  e.preventDefault();
+  const { top, bottom, left, right } = bounds();
+  const lines = [];
+  for (let r = top; r <= bottom; r++) {
+    const fields = [];
+    for (let i = left; i <= right; i++) fields.push(model.value(order[r], i));
+    lines.push(fields.join("\t"));
+  }
+  // Preserve an empty final row when spreadsheet apps strip one line break.
+  e.clipboardData.setData(
+    "text/plain",
+    lines.join("\r\n") + (lines.at(-1) === "" ? "\r\n" : ""),
+  );
+};
+grid.onpaste = (e) => {
+  if (
+    editor ||
+    !selected ||
+    !config.edit ||
+    !e.clipboardData.types.includes("text/plain")
+  )
+    return;
+  e.preventDefault();
+  const text = e.clipboardData
+    .getData("text/plain")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n$/, "");
+  const { top, left, bottom, right } = bounds();
+  const single = !/[\t\n]/.test(text);
+  const lines = text.split("\n");
+  const height = single
+    ? bottom - top + 1
+    : Math.min(lines.length, order.length - top);
+  const width = single
+    ? right - left + 1
+    : Math.min(
+        config.cols - left,
+        lines.reduce((n, line) => Math.max(n, line.split("\t").length), 0),
+      );
+  const rows = Uint32Array.from(order.slice(top, top + height));
+  const skipped = model.paste(
+    rows,
+    left,
+    width,
+    text.endsWith("\n") ? text + "\n" : text,
+  );
+  selected = $("find").value.trim()
+    ? null
+    : { r: top, i: left, endR: top + height - 1, endI: left + width - 1 };
+  filter(false);
+  if (skipped)
+    $("pos").textContent = skipped + " セルをスキップ（数値以外・編集不可）";
+};
 function beginEdit() {
   if (!selected || !config.edit || editor) return;
   const { r, i } = selected,
@@ -517,12 +670,6 @@ grid.onclick = (e) => {
     sort = i;
     model.sort(i, asc);
     filter();
-  } else {
-    selected = { r, i };
-    space.querySelector(".selected")?.classList.remove("selected");
-    el.classList.add("selected");
-    $("pos").textContent = r + 1 + " 行  " + (i + 1) + " 列";
-    grid.focus({ preventScroll: true });
   }
 };
 grid.ondblclick = (e) => {
@@ -567,17 +714,22 @@ grid.onkeydown = (e) => {
     0,
     Math.min(
       order.length - 1,
-      selected.r + (e.key === "ArrowDown") - (e.key === "ArrowUp"),
+      (e.shiftKey ? (selected.endR ?? selected.r) : selected.r) +
+        (e.key === "ArrowDown") -
+        (e.key === "ArrowUp"),
     ),
   );
   const i = Math.max(
     0,
     Math.min(
       config.cols - 1,
-      selected.i + (e.key === "ArrowRight") - (e.key === "ArrowLeft"),
+      (e.shiftKey ? (selected.endI ?? selected.i) : selected.i) +
+        (e.key === "ArrowRight") -
+        (e.key === "ArrowLeft"),
     ),
   );
-  selected = { r, i };
+  if (e.shiftKey) extend(r, i);
+  else selected = { r, i };
   const { columns, fixed } = layout(),
     c = columns[i];
   if (i >= fixed)
