@@ -89,9 +89,9 @@ Extract functionality into focused feature modules under `src/features/`.
 
 ### 7. Refactor lib.rs (TODO)
 **Changes needed**:
-1. Update `DataGrid` struct to use new state structs:
+1. Update `Sheetflow` struct to use new state structs:
    ```rust
-   pub struct DataGrid {
+   pub struct Sheetflow {
        // ... existing fields ...
        editing: EditingState,
        selection: SelectionState,
@@ -99,7 +99,7 @@ Extract functionality into focused feature modules under `src/features/`.
    }
    ```
 
-2. Update `impl DataGrid` methods to delegate to feature modules:
+2. Update `impl Sheetflow` methods to delegate to feature modules:
    ```rust
    pub fn start_edit(&mut self, row: usize, col: usize) -> bool {
        self.editing.start_edit(row, col, &self.grid)
@@ -107,7 +107,7 @@ Extract functionality into focused feature modules under `src/features/`.
    ```
 
 3. Keep core functionality in lib.rs:
-   - DataGrid struct definition
+   - Sheetflow struct definition
    - new() constructors
    - render()
    - resize()

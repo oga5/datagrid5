@@ -112,7 +112,7 @@
     </div>
 
     <script type="module">
-        import init, { DataGrid } from '../pkg/datagrid5.js';
+        import init, { Sheetflow } from '../pkg/sheetflow.js';
         import { DataGridWrapper } from '../www/datagrid5-wrapper.js';
 
         let gridWrapper = null;
@@ -122,7 +122,7 @@
             await init();
 
             // Create grid - that's it! All setup is automatic.
-            gridWrapper = new DataGridWrapper('grid-container', { DataGrid }, {
+            gridWrapper = new DataGridWrapper('grid-container', { Sheetflow }, {
                 rows: 100,
                 cols: 26,
                 enableEditing: false,  // Disable editing for this simple example

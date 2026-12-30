@@ -2,7 +2,7 @@ use crate::core::{Grid, Viewport};
 
 const RESIZE_HANDLE_WIDTH: f32 = 5.0;
 
-/// Column/Row resizing functionality for DataGrid
+/// Column/Row resizing functionality for Sheetflow
 pub struct ResizeState {
     pub is_resizing: bool,
     pub resizing_column: Option<usize>,

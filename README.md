@@ -10,7 +10,7 @@ Sheetflow is a high-performance, feature-rich data grid component built with Rus
 
 [Try the one-million-cell playground](https://sheetflow-playground.oga5.workers.dev/)
 
-🌐 **[GitHub Pages Demo](https://oga5.github.io/datagrid5/)** | [日本語版 README](./README.ja.md) | [Documentation](./docs/) | [Examples](./examples/) | [DataGridWrapper Guide](./www/README.md)
+🌐 **[GitHub Pages Demo](https://oga5.github.io/sheetflow/)** | [日本語版 README](./README.ja.md) | [Documentation](./docs/) | [Examples](./examples/) | [DataGridWrapper Guide](./www/README.md)
 
 ## ✨ Features
 
@@ -48,7 +48,7 @@ Sheetflow is a high-performance, feature-rich data grid component built with Rus
 ```
 ┌─────────────────────────────────────┐
 │      JavaScript Application         │
-│   (Uses DataGrid API)               │
+│   (Uses Sheetflow API)               │
 └──────────────┬──────────────────────┘
                │ wasm-bindgen
 ┌──────────────▼──────────────────────┐
@@ -94,8 +94,8 @@ Sheetflow is a high-performance, feature-rich data grid component built with Rus
 curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
 # Clone the repository
-git clone https://github.com/oga5/datagrid5.git
-cd datagrid5
+git clone https://github.com/oga5/sheetflow.git
+cd sheetflow
 
 # Build the project (using convenient script)
 ./build.sh
@@ -146,7 +146,7 @@ The easiest way to get started with ~80% less code:
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
 
     <script type="module">
-        import init from './pkg/datagrid5.js';
+        import init from './pkg/sheetflow.js';
         import { DataGridWrapper } from './www/datagrid5-wrapper.js';
 
         // Initialize WebAssembly
@@ -199,13 +199,13 @@ See [DataGridWrapper Guide](./www/README.md) for details.
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
 
     <script type="module">
-        import init, { DataGrid } from './pkg/datagrid5.js';
+        import init, { Sheetflow } from './pkg/sheetflow.js';
 
         // Initialize WebAssembly
         await init();
 
         // Create grid with simple configuration
-        const grid = DataGrid.from_container('grid-container', JSON.stringify({
+        const grid = Sheetflow.from_container('grid-container', JSON.stringify({
             rows: 100,
             cols: 10,
             width: 800,
@@ -615,7 +615,7 @@ const options = {
     alternate_row_colors: true
 };
 
-const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
+const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
 ```
 
 ## 📖 Documentation
@@ -630,10 +630,10 @@ const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
 
 Try Sheetflow in your browser:
 
-**🚀 [Live Demo Site](https://oga5.github.io/datagrid5/)**
+**🚀 [Live Demo Site](https://oga5.github.io/sheetflow/)**
 
-- [Examples Gallery](https://oga5.github.io/datagrid5/examples/) - Interactive demos
-- [Main Demo](https://oga5.github.io/datagrid5/www/) - Full-featured grid
+- [Examples Gallery](https://oga5.github.io/sheetflow/examples/) - Interactive demos
+- [Main Demo](https://oga5.github.io/sheetflow/www/) - Full-featured grid
 
 ## 📦 Examples
 
@@ -717,7 +717,7 @@ Special thanks to the original C++ implementation for providing a comprehensive 
 
 ## 📞 Support
 
-- **Issues**: [GitHub Issues](https://github.com/oga5/datagrid5/issues)
+- **Issues**: [GitHub Issues](https://github.com/oga5/sheetflow/issues)
 - **Documentation**: [docs/](./docs/)
 - **Examples**: [examples/](./examples/)
 

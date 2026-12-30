@@ -1,7 +1,7 @@
 use crate::*;
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     /// Start editing a cell (called from JavaScript)
     pub fn start_edit(&mut self, row: usize, col: usize) -> bool {
         // Use the EditingState's start_edit method

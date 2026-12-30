@@ -8,7 +8,7 @@ Complete API documentation for Sheetflow WebAssembly grid control.
 
 - [Quick Start with DataGridWrapper](#quick-start-with-datagridwrapper)
 - [DataGridWrapper API](#datagridwrapper-api)
-- [Low-Level DataGrid API](#low-level-datagrid-api)
+- [Low-Level Sheetflow API](#low-level-datagrid-api)
   - [Initialization](#initialization)
   - [Grid Configuration](#grid-configuration)
   - [Data Management](#data-management)
@@ -31,13 +31,13 @@ Complete API documentation for Sheetflow WebAssembly grid control.
 **DataGridWrapper** is the recommended high-level API that simplifies Sheetflow usage by 50-80% less code:
 
 ```javascript
-import init, { DataGrid } from './pkg/datagrid5.js';
+import init, { Sheetflow } from './pkg/sheetflow.js';
 
 // Initialize WASM
 await init();
 
 // Create wrapper with minimal configuration
-const wrapper = new DataGridWrapper('grid-container', DataGrid, {
+const wrapper = new DataGridWrapper('grid-container', Sheetflow, {
     rows: 100,
     cols: 10,
     enableEditing: true  // Optional: enable cell editing
@@ -74,12 +74,12 @@ wrapper.loadData(data);
 ### Constructor
 
 ```javascript
-new DataGridWrapper(containerId, DataGrid, options)
+new DataGridWrapper(containerId, Sheetflow, options)
 ```
 
 **Parameters:**
 - `containerId: string` - ID of container div
-- `DataGrid: class` - DataGrid class from WASM
+- `Sheetflow: class` - Sheetflow class from WASM
 - `options: object` - Configuration options
 
 **Options:**
@@ -164,21 +164,21 @@ wrapper.destroy();
 
 ---
 
-## Low-Level DataGrid API
+## Low-Level Sheetflow API
 
-For advanced use cases, you can use the low-level DataGrid API directly. **Note:** Most users should use DataGridWrapper instead.
+For advanced use cases, you can use the low-level Sheetflow API directly. **Note:** Most users should use DataGridWrapper instead.
 
 ### Initialization
 
-#### `DataGrid.from_container(container_id, options_json)`
+#### `Sheetflow.from_container(container_id, options_json)`
 
-Creates a new DataGrid instance from a container div.
+Creates a new Sheetflow instance from a container div.
 
 **Parameters:**
 - `container_id: string` - ID of the container div element
 - `options_json: string` - JSON string containing grid configuration
 
-**Returns:** `DataGrid` instance
+**Returns:** `Sheetflow` instance
 
 **Example:**
 ```javascript
@@ -201,12 +201,12 @@ const options = {
     readonly: false
 };
 
-const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
+const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
 ```
 
-#### `new DataGrid(webgl_canvas_id, text_canvas_id, rows, cols)`
+#### `new Sheetflow(webgl_canvas_id, text_canvas_id, rows, cols)`
 
-Creates a new DataGrid instance with explicit canvas IDs (legacy method).
+Creates a new Sheetflow instance with explicit canvas IDs (legacy method).
 
 **Parameters:**
 - `webgl_canvas_id: string` - ID of the WebGL canvas element
@@ -214,7 +214,7 @@ Creates a new DataGrid instance with explicit canvas IDs (legacy method).
 - `rows: number` - Number of rows
 - `cols: number` - Number of columns
 
-**Returns:** `DataGrid` instance
+**Returns:** `Sheetflow` instance
 
 ---
 

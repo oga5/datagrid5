@@ -1,8 +1,8 @@
 [package]
-name = "datagrid5"
+name = "sheetflow"
 version = "0.1.0"
 edition = "2021"
-authors = ["datagrid5 contributors"]
+authors = ["Sheetflow contributors"]
 description = "Sheetflow is a high-performance WebAssembly data grid for browsers"
 license = "MIT"
 

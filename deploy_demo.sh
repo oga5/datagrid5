@@ -32,7 +32,7 @@ fi
 echo "📦 Building WASM project..."
 ./build.sh --release
 
-if [ ! -f "pkg/datagrid5_bg.wasm" ]; then
+if [ ! -f "pkg/sheetflow_bg.wasm" ]; then
     echo "❌ Error: Build failed - WASM file not found"
     exit 1
 fi
@@ -114,7 +114,7 @@ echo ""
 echo "✅ Deployment successful!"
 echo ""
 echo "📍 Your demo will be available at:"
-echo "   https://oga5.github.io/datagrid5/"
+echo "   https://oga5.github.io/sheetflow/"
 echo ""
 echo "⏱️  It may take a few minutes for GitHub Pages to update."
 echo ""

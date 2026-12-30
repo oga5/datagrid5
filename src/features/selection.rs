@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-/// Cell selection functionality for DataGrid
+/// Cell selection functionality for Sheetflow
 #[derive(Default)]
 pub struct SelectionState {
     pub selected_cells: HashSet<(usize, usize)>,

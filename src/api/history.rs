@@ -1,7 +1,7 @@
 use crate::*;
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     /// Undo last edit action
     pub fn undo(&mut self) -> bool {
         self.replay(false)
@@ -43,7 +43,7 @@ impl DataGrid {
     }
 }
 
-impl DataGrid {
+impl Sheetflow {
     pub(crate) fn capture_view(&self) -> features::undo_redo::ViewState {
         features::undo_redo::ViewState {
             scroll: (self.viewport.scroll_x, self.viewport.scroll_y),

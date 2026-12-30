@@ -1,4 +1,4 @@
-// Feature modules for DataGrid functionality
+// Feature modules for Sheetflow functionality
 // This module contains specialized functionality extracted from lib.rs
 
 pub mod clipboard;

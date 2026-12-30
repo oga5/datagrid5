@@ -1,7 +1,7 @@
 use crate::*;
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     /// Insert a row at the specified position
     pub fn insert_row(&mut self, at_index: usize) {
         if at_index > self.grid.row_count() {

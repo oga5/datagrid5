@@ -1,7 +1,7 @@
 use crate::*;
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     /// Sort by column
     pub fn sort_by_column(&mut self, col: usize, ascending: bool) {
         self.change_sort(|g| g.sort_by_column(col, ascending));
@@ -86,7 +86,7 @@ impl DataGrid {
     }
 }
 
-impl DataGrid {
+impl Sheetflow {
     fn change_sort(&mut self, apply: impl FnOnce(&mut Grid)) {
         self.end_edit();
         let view = self.capture_view();

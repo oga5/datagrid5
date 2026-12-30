@@ -8,7 +8,7 @@ import { configureGridColumn, choiceCombo, choiceDialog } from './choices.js';
 export class DataGridWrapper {
     constructor(containerId, wasmModule, options = {}) {
         this.containerId = containerId;
-        this.DataGrid = wasmModule.DataGrid;
+        this.Sheetflow = wasmModule.Sheetflow;
         this.options = {
             rows: options.rows || 100,
             cols: options.cols || 26,
@@ -234,10 +234,10 @@ export class DataGridWrapper {
     }
 
     createGrid() {
-        if (!this.DataGrid) {
-            throw new Error('DataGrid class is not defined. Make sure to pass { DataGrid } to DataGridWrapper constructor.');
+        if (!this.Sheetflow) {
+            throw new Error('Sheetflow class is not defined. Make sure to pass { Sheetflow } to DataGridWrapper constructor.');
         }
-        this.grid = new this.DataGrid(
+        this.grid = new this.Sheetflow(
             'webgl-canvas',
             'text-canvas',
             this.options.rows,

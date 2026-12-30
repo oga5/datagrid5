@@ -1,7 +1,7 @@
 use crate::*;
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     pub fn fill_text(
         &self,
         rows: &[u32],
@@ -121,7 +121,7 @@ impl DataGrid {
     }
 }
 
-impl DataGrid {
+impl Sheetflow {
     fn paste_checked<'a>(
         &mut self,
         entries: impl Iterator<Item = (usize, usize, &'a str)>,

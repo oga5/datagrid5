@@ -1,7 +1,7 @@
 use std::fmt;
 use wasm_bindgen::JsValue;
 
-/// Error types for DataGrid operations
+/// Error types for Sheetflow operations
 #[derive(Debug, Clone)]
 pub enum GridError {
     /// Cell coordinates out of bounds

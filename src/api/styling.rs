@@ -1,7 +1,7 @@
 use crate::*;
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     /// Helper: Get current cell style (for undo tracking)
     fn get_cell_style(&self, row: usize, col: usize) -> CellStyle {
         if let Some(cell) = self.grid.get_cell(row, col) {

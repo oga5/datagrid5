@@ -27,9 +27,9 @@ use renderer::{TextRenderer, WebGLRenderer};
 #[global_allocator]
 static ALLOC: wee_alloc::WeeAlloc = wee_alloc::WeeAlloc::INIT;
 
-/// Main DataGrid control
+/// Main Sheetflow control
 #[wasm_bindgen]
-pub struct DataGrid {
+pub struct Sheetflow {
     grid: Grid,
     viewport: Viewport,
     webgl_renderer: WebGLRenderer,
@@ -55,10 +55,10 @@ pub struct DataGrid {
 }
 
 #[wasm_bindgen]
-impl DataGrid {
-    /// Create a new DataGrid from a container div ID with JSON options
+impl Sheetflow {
+    /// Create a new Sheetflow from a container div ID with JSON options
     /// Creates canvases automatically inside the div
-    pub fn from_container(container_id: &str, options_json: &str) -> Result<DataGrid, JsValue> {
+    pub fn from_container(container_id: &str, options_json: &str) -> Result<Sheetflow, JsValue> {
         // Set panic hook for better error messages
         #[cfg(feature = "console_error_panic_hook")]
         console_error_panic_hook::set_once();
@@ -201,7 +201,7 @@ impl DataGrid {
         let mouse_handler = MouseHandler::new();
         let keyboard_handler = KeyboardHandler::new();
 
-        Ok(DataGrid {
+        Ok(Sheetflow {
             grid,
             viewport,
             webgl_renderer,
@@ -224,14 +224,14 @@ impl DataGrid {
         })
     }
 
-    /// Create a new DataGrid instance with two canvas IDs (WebGL and text overlay)
+    /// Create a new Sheetflow instance with two canvas IDs (WebGL and text overlay)
     #[wasm_bindgen(constructor)]
     pub fn new(
         webgl_canvas_id: &str,
         text_canvas_id: &str,
         rows: usize,
         cols: usize,
-    ) -> Result<DataGrid, JsValue> {
+    ) -> Result<Sheetflow, JsValue> {
         // Set panic hook for better error messages
         #[cfg(feature = "console_error_panic_hook")]
         console_error_panic_hook::set_once();
@@ -272,7 +272,7 @@ impl DataGrid {
         let mouse_handler = MouseHandler::new();
         let keyboard_handler = KeyboardHandler::new();
 
-        Ok(DataGrid {
+        Ok(Sheetflow {
             grid,
             viewport,
             webgl_renderer,
@@ -1880,7 +1880,7 @@ pub fn init() {
 }
 
 // Performance monitoring methods (outside wasm_bindgen)
-impl DataGrid {
+impl Sheetflow {
     /// Update FPS measurement
     fn update_fps(&mut self, current_time: f64) {
         if self.last_frame_time > 0.0 {
@@ -1914,7 +1914,7 @@ impl DataGrid {
 }
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     /// Start performance benchmark (returns start time)
     pub fn benchmark_start(&self) -> f64 {
         web_sys::window()

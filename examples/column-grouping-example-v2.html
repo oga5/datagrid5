@@ -155,7 +155,7 @@
     </div>
 
     <script type="module">
-        import init, { DataGrid } from '../pkg/datagrid5.js';
+        import init, { Sheetflow } from '../pkg/sheetflow.js';
         import { DataGridWrapper } from '../www/datagrid5-wrapper.js';
 
         let gridWrapper = null;
@@ -164,7 +164,7 @@
             await init();
 
             // Start with basic grid
-            gridWrapper = new DataGridWrapper('grid-container', { DataGrid }, {
+            gridWrapper = new DataGridWrapper('grid-container', { Sheetflow }, {
                 rows: 50,
                 cols: 15,
                 enableEditing: false,

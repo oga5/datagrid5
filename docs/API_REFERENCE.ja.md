@@ -8,7 +8,7 @@ Sheetflow WebAssemblyグリッドコントロールの完全なAPIドキュメ�
 
 - [DataGridWrapperでのクイックスタート](#datagridwrapperでのクイックスタート)
 - [DataGridWrapper API](#datagridwrapper-api)
-- [低レベル DataGrid API](#低レベル-datagrid-api)
+- [低レベル Sheetflow API](#低レベル-datagrid-api)
   - [初期化](#初期化)
   - [グリッド設定](#グリッド設定)
   - [データ管理](#データ管理)
@@ -31,13 +31,13 @@ Sheetflow WebAssemblyグリッドコントロールの完全なAPIドキュメ�
 **DataGridWrapper** は推奨される高レベルAPIで、Sheetflowの使用を50-80%少ないコードで簡素化します：
 
 ```javascript
-import init, { DataGrid } from './pkg/datagrid5.js';
+import init, { Sheetflow } from './pkg/sheetflow.js';
 
 // WASMを初期化
 await init();
 
 // 最小限の設定でラッパーを作成
-const wrapper = new DataGridWrapper('grid-container', DataGrid, {
+const wrapper = new DataGridWrapper('grid-container', Sheetflow, {
     rows: 100,
     cols: 10,
     enableEditing: true  // オプション: セル編集を有効化
@@ -74,12 +74,12 @@ wrapper.loadData(data);
 ### コンストラクター
 
 ```javascript
-new DataGridWrapper(containerId, DataGrid, options)
+new DataGridWrapper(containerId, Sheetflow, options)
 ```
 
 **パラメータ:**
 - `containerId: string` - コンテナdivのID
-- `DataGrid: class` - WASMからのDataGridクラス
+- `Sheetflow: class` - WASMからのDataGridクラス
 - `options: object` - 設定オプション
 
 **オプション:**
@@ -164,13 +164,13 @@ wrapper.destroy();
 
 ---
 
-## 低レベル DataGrid API
+## 低レベル Sheetflow API
 
-高度な使用例では、低レベルDataGrid APIを直接使用できます。**注意:** ほとんどのユーザーはDataGridWrapperを使用すべきです。
+高度な使用例では、低レベルSheetflow APIを直接使用できます。**注意:** ほとんどのユーザーはDataGridWrapperを使用すべきです。
 
 ### 初期化
 
-#### `DataGrid.from_container(container_id, options_json)`
+#### `Sheetflow.from_container(container_id, options_json)`
 
 コンテナdivから新しいDataGridインスタンスを作成します。
 
@@ -178,7 +178,7 @@ wrapper.destroy();
 - `container_id: string` - コンテナdiv要素のID
 - `options_json: string` - グリッド設定を含むJSON文字列
 
-**戻り値:** `DataGrid` インスタンス
+**戻り値:** `Sheetflow` インスタンス
 
 **例:**
 ```javascript
@@ -201,10 +201,10 @@ const options = {
     readonly: false
 };
 
-const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
+const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
 ```
 
-#### `new DataGrid(webgl_canvas_id, text_canvas_id, rows, cols)`
+#### `new Sheetflow(webgl_canvas_id, text_canvas_id, rows, cols)`
 
 明示的なキャンバスIDで新しいDataGridインスタンスを作成します（レガシーメソッド）。
 
@@ -214,7 +214,7 @@ const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
 - `rows: number` - 行数
 - `cols: number` - 列数
 
-**戻り値:** `DataGrid` インスタンス
+**戻り値:** `Sheetflow` インスタンス
 
 ---
 

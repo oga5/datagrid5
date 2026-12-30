@@ -1,7 +1,7 @@
 use crate::*;
 
 #[wasm_bindgen]
-impl DataGrid {
+impl Sheetflow {
     /// Configure types on empty columns. Formats can be changed independently.
     pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
         let ok = self.grid.configure_column(col, json);

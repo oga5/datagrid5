@@ -89,8 +89,8 @@ After building, you'll have:
 ```
 datagrid5/
 ├── pkg/
-│   ├── datagrid5.js          # JavaScript bindings
-│   ├── datagrid5_bg.wasm     # WebAssembly binary
+│   ├── sheetflow.js           # JavaScript bindings
+│   ├── sheetflow_bg.wasm      # WebAssembly binary
 │   ├── datagrid5.d.ts        # TypeScript definitions
 │   └── package.json          # NPM package info
 ├── target/                   # Rust build artifacts

@@ -145,13 +145,13 @@ done
 echo ""
 
 # Get file sizes
-if [ -f "pkg/datagrid5_bg.wasm" ]; then
-    WASM_SIZE=$(du -h pkg/datagrid5_bg.wasm | cut -f1)
+if [ -f "pkg/sheetflow_bg.wasm" ]; then
+    WASM_SIZE=$(du -h pkg/sheetflow_bg.wasm | cut -f1)
     print_info "WASM file size: ${WASM_SIZE}"
 fi
 
-if [ -f "pkg/datagrid5.js" ]; then
-    JS_SIZE=$(du -h pkg/datagrid5.js | cut -f1)
+if [ -f "pkg/sheetflow.js" ]; then
+    JS_SIZE=$(du -h pkg/sheetflow.js | cut -f1)
     print_info "JS bindings size: ${JS_SIZE}"
 fi
 

@@ -1,7 +1,7 @@
 use crate::core::Grid;
 use crate::GridError;
 
-/// Search and replace functionality for DataGrid
+/// Search and replace functionality for Sheetflow
 #[derive(Default)]
 pub struct SearchState {
     pub search_query: String,

@@ -71,7 +71,7 @@ wasm-pack build --target web
 2. Include the wrapper in your HTML:
 ```html
 <script type="module">
-    import init from '../pkg/datagrid5.js';
+    import init from '../pkg/sheetflow.js';
     import { DataGridWrapper } from '../www/datagrid5-wrapper.js';
 </script>
 ```
@@ -81,7 +81,7 @@ wasm-pack build --target web
 ### Minimal Example
 
 ```javascript
-import init from '../pkg/datagrid5.js';
+import init from '../pkg/sheetflow.js';
 import { DataGridWrapper } from '../www/datagrid5-wrapper.js';
 
 async function initGrid() {
@@ -427,7 +427,7 @@ function loadSampleData() {
              │
              ▼
 ┌─────────────────────────────────────┐
-│   DataGrid (Rust/WASM)              │
+│   Sheetflow (Rust/WASM)              │
 │   - Core grid logic                 │
 │   - Rendering (WebGL + Canvas 2D)   │
 │   - Selection/Editing state         │

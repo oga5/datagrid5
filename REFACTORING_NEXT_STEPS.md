@@ -11,9 +11,9 @@ All feature modules have been successfully extracted:
 5. **features/search.rs** (~370 lines) - Search and replace operations
 6. **features/resize.rs** (~155 lines) - Column/row resizing
 
-**DataGrid struct** has been updated to use the new state structs:
+**Sheetflow struct** has been updated to use the new state structs:
 ```rust
-pub struct DataGrid {
+pub struct Sheetflow {
     // ... core fields ...
     editing: EditingState,
     selection: SelectionState,
@@ -28,11 +28,11 @@ pub struct DataGrid {
 
 ### 1. Update Constructors (CRITICAL)
 
-The DataGrid constructors need to initialize the new state structs:
+The Sheetflow constructors need to initialize the new state structs:
 
 **Files to update:**
-- `DataGrid::from_container()` (line ~68)
-- `DataGrid::new()` (line ~230)
+- `Sheetflow::from_container()` (line ~68)
+- `Sheetflow::new()` (line ~230)
 
 **Required changes:**
 ```rust

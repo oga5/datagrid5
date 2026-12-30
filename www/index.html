@@ -100,14 +100,14 @@
             <p>
                 <strong>技術スタック / Tech Stack:</strong>
                 Rust + WebAssembly + WebGL |
-                <a href="https://github.com/oga5/datagrid5" target="_blank">GitHub</a>
+                <a href="https://github.com/oga5/sheetflow" target="_blank">GitHub</a>
             </p>
             <p class="license">BSD 2-Clause License</p>
         </footer>
     </div>
 
     <script type="module">
-        import init, { DataGrid } from '../pkg/datagrid5.js';
+        import init, { Sheetflow } from '../pkg/sheetflow.js';
         import { DataGridWrapper } from './datagrid5-wrapper.js';
 
         let gridWrapper = null;
@@ -125,7 +125,7 @@
                 console.log('Container dimensions:', container.offsetWidth, 'x', container.offsetHeight);
 
                 // Create grid using DataGridWrapper (handles all events automatically)
-                gridWrapper = new DataGridWrapper('canvas-container', { DataGrid }, {
+                gridWrapper = new DataGridWrapper('canvas-container', { Sheetflow }, {
                     rows: rows,
                     cols: cols,
                     enableEditing: true,
@@ -152,10 +152,10 @@
                 updateInfo();
                 setInterval(updateInfo, 500);
 
-                console.log('DataGrid initialized successfully');
+                console.log('Sheetflow initialized successfully');
             } catch (error) {
-                console.error('Failed to initialize DataGrid:', error);
-                alert('Failed to initialize DataGrid: ' + error);
+                console.error('Failed to initialize Sheetflow:', error);
+                alert('Failed to initialize Sheetflow: ' + error);
             }
         }
 

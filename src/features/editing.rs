@@ -1,7 +1,7 @@
 use crate::core::{Grid, Viewport};
 use web_sys::MouseEvent;
 
-/// Cell editing functionality for DataGrid
+/// Cell editing functionality for Sheetflow
 #[derive(Default)]
 pub struct EditingState {
     pub is_editing: bool,

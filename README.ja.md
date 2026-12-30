@@ -10,7 +10,7 @@ Sheetflowは、RustとWebAssemblyで構築された高性能で機能豊富な�
 
 [Playground で100万セルを試す](https://sheetflow-playground.oga5.workers.dev/)
 
-🌐 **[ライブデモ](https://oga5.github.io/datagrid5/)** | [English README](./README.md) | [ドキュメント](./docs/) | [サンプル](./examples/) | [DataGridWrapper ガイド](./www/README.md)
+🌐 **[ライブデモ](https://oga5.github.io/sheetflow/)** | [English README](./README.md) | [ドキュメント](./docs/) | [サンプル](./examples/) | [DataGridWrapper ガイド](./www/README.md)
 
 ## ✨ 特徴
 
@@ -48,7 +48,7 @@ Sheetflowは、RustとWebAssemblyで構築された高性能で機能豊富な�
 ```
 ┌─────────────────────────────────────┐
 │      JavaScriptアプリケーション      │
-│   (DataGrid APIを使用)              │
+│   (Sheetflow APIを使用)              │
 └──────────────┬──────────────────────┘
                │ wasm-bindgen
 ┌──────────────▼──────────────────────┐
@@ -94,8 +94,8 @@ Sheetflowは、RustとWebAssemblyで構築された高性能で機能豊富な�
 curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
 # リポジトリをクローン
-git clone https://github.com/oga5/datagrid5.git
-cd datagrid5
+git clone https://github.com/oga5/sheetflow.git
+cd sheetflow
 
 # プロジェクトをビルド（便利なスクリプトを使用）
 ./build.sh
@@ -146,7 +146,7 @@ python3 -m http.server 8080
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
 
     <script type="module">
-        import init from './pkg/datagrid5.js';
+        import init from './pkg/sheetflow.js';
         import { DataGridWrapper } from './www/datagrid5-wrapper.js';
 
         // WebAssemblyを初期化
@@ -199,13 +199,13 @@ python3 -m http.server 8080
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
 
     <script type="module">
-        import init, { DataGrid } from './pkg/datagrid5.js';
+        import init, { Sheetflow } from './pkg/sheetflow.js';
 
         // WebAssemblyを初期化
         await init();
 
         // シンプルな設定でグリッドを作成
-        const grid = DataGrid.from_container('grid-container', JSON.stringify({
+        const grid = Sheetflow.from_container('grid-container', JSON.stringify({
             rows: 100,
             cols: 10,
             width: 800,
@@ -615,7 +615,7 @@ const options = {
     alternate_row_colors: true
 };
 
-const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
+const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
 ```
 
 ## 📖 ドキュメント
@@ -636,10 +636,10 @@ const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
 
 Cloudflare WorkersへはWranglerで `cd demo && wrangler deploy` を実行して公開します。Rust 側を変更した場合は、`./build_playground.sh` で `demo/engine.js` を再生成してください。
 
-**🚀 [GitHub Pages デモ](https://oga5.github.io/datagrid5/)**
+**🚀 [GitHub Pages デモ](https://oga5.github.io/sheetflow/)**
 
-- [サンプルギャラリー](https://oga5.github.io/datagrid5/examples/) - インタラクティブデモ
-- [メインデモ](https://oga5.github.io/datagrid5/www/) - フル機能グリッド
+- [サンプルギャラリー](https://oga5.github.io/sheetflow/examples/) - インタラクティブデモ
+- [メインデモ](https://oga5.github.io/sheetflow/www/) - フル機能グリッド
 
 ## 📦 サンプル
 
@@ -723,7 +723,7 @@ MITライセンス - 詳細は[LICENSE](./LICENSE)を参照してください
 
 ## 📞 サポート
 
-- **Issues**: [GitHub Issues](https://github.com/oga5/datagrid5/issues)
+- **Issues**: [GitHub Issues](https://github.com/oga5/sheetflow/issues)
 - **ドキュメント**: [docs/](./docs/)
 - **サンプル**: [examples/](./examples/)
 
