@@ -33,7 +33,15 @@ function updateStats(rect) {
   clearTimeout(statsTimer);
   const stats = $("stats");
   stats.textContent = "";
-  if (!rect || (rect.left === rect.right && rect.top === rect.bottom)) return;
+  if (
+    !rect ||
+    selected?.fullColumn ||
+    (rect.left === 0 &&
+      rect.right === config.cols - 1 &&
+      rect.top === rect.bottom) ||
+    (rect.left === rect.right && rect.top === rect.bottom)
+  )
+    return;
   statsTimer = setTimeout(() => {
     const [count, n, sum, avg] = model.range_stats(
       order.subarray(rect.top, rect.bottom + 1),
@@ -203,7 +211,6 @@ grid.onmousedown = (e) => {
     const col = +columnHeader.dataset.c;
     if (e.target.closest(".filter-trigger")) return;
     e.preventDefault();
-    grid.focus({ preventScroll: true });
     if (!e.shiftKey) headerAnchorCol = col;
     else if (headerAnchorCol === null) headerAnchorCol = selected?.i ?? col;
     headerAnchorRow = null;
@@ -230,7 +237,6 @@ grid.onmousedown = (e) => {
   if (numberCell && order.length) {
     const r = +numberCell.dataset.r;
     e.preventDefault();
-    grid.focus({ preventScroll: true });
     if (!e.shiftKey) headerAnchorRow = r;
     else if (headerAnchorRow === null) headerAnchorRow = selected?.r ?? r;
     headerAnchorCol = null;
