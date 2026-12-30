@@ -33,15 +33,7 @@ function updateStats(rect) {
   clearTimeout(statsTimer);
   const stats = $("stats");
   stats.textContent = "";
-  if (
-    !rect ||
-    selected?.fullColumn ||
-    (rect.left === 0 &&
-      rect.right === config.cols - 1 &&
-      rect.top === rect.bottom) ||
-    (rect.left === rect.right && rect.top === rect.bottom)
-  )
-    return;
+  if (!rect || (rect.left === rect.right && rect.top === rect.bottom)) return;
   statsTimer = setTimeout(() => {
     const [count, n, sum, avg] = model.range_stats(
       order.subarray(rect.top, rect.bottom + 1),
