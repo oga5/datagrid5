@@ -70,7 +70,21 @@ function applyPaste(text, target = bounds(), expanded = null) {
   );
   $("cellError").hidden = true;
   if (result.length === 5) {
-    reportCellError(top + result[3], result[4], "貼り付け");
+    selected = { r: top + result[3], i: result[4] };
+    grid.scrollTop = Math.max(
+      0,
+      header + selected.r * config.height - grid.clientHeight / 2,
+    );
+    const { columns, fixed } = layout();
+    if (selected.i >= fixed) {
+      const column = columns[selected.i];
+      if (column.left + column.width > grid.scrollLeft + grid.clientWidth)
+        grid.scrollLeft = column.left + column.width - grid.clientWidth;
+      else if (column.left < grid.scrollLeft + columns[fixed].left)
+        grid.scrollLeft = Math.max(0, column.left - columns[fixed].left);
+    }
+    queue();
+    reportCellError(selected.r, selected.i, "貼り付け");
     return;
   }
   if (!result.length) {

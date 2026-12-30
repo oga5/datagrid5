@@ -53,8 +53,8 @@ function beginEdit() {
     if (!cancelled && input.value !== model.value(row, i)) {
       captureView();
       if (!input.validity.valid || !model.edit(row, i, input.value)) {
+        selected = { r, i };
         reportCellError(r, i, "入力");
-        selected = null;
       } else {
         selected = null;
         filter(false);
