@@ -1876,7 +1876,7 @@ pub fn init() {
     // Initialize console_log for proper logging
     console_log::init_with_level(log::Level::Debug).expect("Failed to initialize logger");
 
-    log::info!("DataGrid5 initialized");
+    log::info!("Sheetflow initialized");
 }
 
 // Performance monitoring methods (outside wasm_bindgen)

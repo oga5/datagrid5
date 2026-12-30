@@ -1,5 +1,5 @@
 /**
- * DataGrid5 JavaScript Wrapper
+ * Sheetflow JavaScript Wrapper
  * Provides high-level API for common grid operations
  */
 

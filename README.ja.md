@@ -1,4 +1,4 @@
-# DataGrid5
+# Sheetflow
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Rust](https://img.shields.io/badge/rust-2021-orange.svg)](https://www.rust-lang.org/)
@@ -6,9 +6,9 @@
 
 **モダンブラウザ向けの超高速WebAssemblyベースのグリッドコントロール**
 
-DataGrid5は、RustとWebAssemblyで構築された高性能で機能豊富なデータグリッドコンポーネントです。WebGLを使用したGPUアクセラレーションレンダリングにより、Excelライクな機能を提供します。
+Sheetflowは、RustとWebAssemblyで構築された高性能で機能豊富なデータグリッドコンポーネントです。WebGLを使用したGPUアクセラレーションレンダリングにより、Excelライクな機能を提供します。
 
-[Playground で100万セルを試す](https://datagrid5-playground.oga5.workers.dev/)
+[Playground で100万セルを試す](https://sheetflow-playground.oga5.workers.dev/)
 
 🌐 **[ライブデモ](https://oga5.github.io/datagrid5/)** | [English README](./README.md) | [ドキュメント](./docs/) | [サンプル](./examples/) | [DataGridWrapper ガイド](./www/README.md)
 
@@ -34,7 +34,7 @@ DataGrid5は、RustとWebAssemblyで構築された高性能で機能豊富な�
 
 ## 🎯 主な利点
 
-| 機能 | DataGrid5 | 従来のJSグリッド |
+| 機能 | Sheetflow | 従来のJSグリッド |
 |---------|-----------|---------------------|
 | パフォーマンス | **高性能** (WebGL + WASM) | JavaScript + DOM |
 | メモリ使用量 | **疎な格納** (HashMap) | 密な配列 |
@@ -140,7 +140,7 @@ python3 -m http.server 8080
 <!DOCTYPE html>
 <html>
 <head>
-    <title>DataGrid5 サンプル</title>
+    <title>Sheetflow サンプル</title>
 </head>
 <body>
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
@@ -193,7 +193,7 @@ python3 -m http.server 8080
 <!DOCTYPE html>
 <html>
 <head>
-    <title>DataGrid5 サンプル</title>
+    <title>Sheetflow サンプル</title>
 </head>
 <body>
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
@@ -264,7 +264,7 @@ for (let row = 1; row <= 100; row++) {
 
 ### 列のグループ化（複数レベルのヘッダー）
 
-DataGrid5は複数レベルの階層列ヘッダーをサポートし、視覚的に列をグループ化できます：
+Sheetflowは複数レベルの階層列ヘッダーをサポートし、視覚的に列をグループ化できます：
 
 ```javascript
 // 2レベルの例: 地域別に列をグループ化
@@ -386,7 +386,7 @@ const statusArray = JSON.parse(grid.get_all_column_editable_status());
 
 ### コンテキストメニュー編集
 
-DataGrid5は、挿入、削除（単一および一括）、完全な元に戻す/やり直しサポートを含む、行でのコンテキストメニュー操作用のAPIを提供します：
+Sheetflowは、挿入、削除（単一および一括）、完全な元に戻す/やり直しサポートを含む、行でのコンテキストメニュー操作用のAPIを提供します：
 
 ```javascript
 // 現在のアクティブセルの下に新しい行を挿入
@@ -501,7 +501,7 @@ document.addEventListener('keydown', (event) => {
 
 ### Excel互換クリップボード操作
 
-DataGrid5は、TSV（タブ区切り値）形式を使用したExcel互換性のある完全なクリップボードサポートを提供します：
+Sheetflowは、TSV（タブ区切り値）形式を使用したExcel互換性のある完全なクリップボードサポートを提供します：
 
 ```javascript
 // 選択されたセルをコピー（Ctrl+C）
@@ -564,7 +564,7 @@ gridWrapper.paste(); // Ctrl+Vと同じ
 - システムクリップボード統合
 - 複数セル範囲サポート
 - ペースト時の自動拡張
-- DataGrid5と他のアプリケーション間でのコピー
+- Sheetflowと他のアプリケーション間でのコピー
 - システムクリップボードが利用できない場合の内部クリップボードへのフォールバック
 
 ## 🎨 高度な設定
@@ -628,11 +628,11 @@ const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
 
 ## 🌐 ライブデモ
 
-ブラウザでDataGrid5を試してみましょう：
+ブラウザでSheetflowを試してみましょう：
 
 ### Playground
 
-[Cloudflare WorkersのPlayground](https://datagrid5-playground.oga5.workers.dev/)から利用できます。`demo/index.html` を直接開いてローカルでも試せます。静的ファイルとして配信する場合は `demo/` の4ファイルを同じディレクトリに置いてください。初期データは架空の企業の売上100列×10,000行です。DataGrid5 の Rust コアでデータを管理し、表示範囲だけを HTML で描画します。列見出しでソート、セルのダブルクリックで編集できます。売上推移は参照専用です。変更は再読み込みで消えます。
+[Cloudflare WorkersのPlayground](https://sheetflow-playground.oga5.workers.dev/)から利用できます。`demo/index.html` を直接開いてローカルでも試せます。静的ファイルとして配信する場合は `demo/` の4ファイルを同じディレクトリに置いてください。初期データは架空の企業の売上100列×10,000行です。Sheetflow の Rust コアでデータを管理し、表示範囲だけを HTML で描画します。列見出しでソート、セルのダブルクリックで編集できます。売上推移は参照専用です。変更は再読み込みで消えます。
 
 Cloudflare WorkersへはWranglerで `cd demo && wrangler deploy` を実行して公開します。Rust 側を変更した場合は、`./build_playground.sh` で `demo/engine.js` を再生成してください。
 

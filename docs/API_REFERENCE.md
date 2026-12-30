@@ -1,6 +1,6 @@
-# DataGrid5 API Reference
+# Sheetflow API Reference
 
-Complete API documentation for DataGrid5 WebAssembly grid control.
+Complete API documentation for Sheetflow WebAssembly grid control.
 
 [日本語版](./API_REFERENCE.ja.md)
 
@@ -28,7 +28,7 @@ Complete API documentation for DataGrid5 WebAssembly grid control.
 
 ## Quick Start with DataGridWrapper
 
-**DataGridWrapper** is the recommended high-level API that simplifies DataGrid5 usage by 50-80% less code:
+**DataGridWrapper** is the recommended high-level API that simplifies Sheetflow usage by 50-80% less code:
 
 ```javascript
 import init, { DataGrid } from './pkg/datagrid5.js';

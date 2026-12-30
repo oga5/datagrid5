@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# DataGrid5 Development Server Script
+# Sheetflow Development Server Script
 # Starts a local HTTP server for testing
 
 set -e
@@ -61,7 +61,7 @@ fi
 
 echo ""
 echo "╔════════════════════════════════════════╗"
-echo "║   DataGrid5 Development Server         ║"
+echo "║   Sheetflow Development Server         ║"
 echo "╔════════════════════════════════════════╗"
 echo ""
 

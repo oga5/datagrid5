@@ -159,7 +159,7 @@ $("download").onclick = () => {
   a.href = URL.createObjectURL(
     new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" }),
   );
-  a.download = "datagrid5.csv";
+  a.download = "sheetflow.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };

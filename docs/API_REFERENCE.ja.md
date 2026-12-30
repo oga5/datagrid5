@@ -1,6 +1,6 @@
-# DataGrid5 APIリファレンス
+# Sheetflow APIリファレンス
 
-DataGrid5 WebAssemblyグリッドコントロールの完全なAPIドキュメント
+Sheetflow WebAssemblyグリッドコントロールの完全なAPIドキュメント
 
 [English version](./API_REFERENCE.md)
 
@@ -28,7 +28,7 @@ DataGrid5 WebAssemblyグリッドコントロールの完全なAPIドキュメ�
 
 ## DataGridWrapperでのクイックスタート
 
-**DataGridWrapper** は推奨される高レベルAPIで、DataGrid5の使用を50-80%少ないコードで簡素化します：
+**DataGridWrapper** は推奨される高レベルAPIで、Sheetflowの使用を50-80%少ないコードで簡素化します：
 
 ```javascript
 import init, { DataGrid } from './pkg/datagrid5.js';

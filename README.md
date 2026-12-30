@@ -1,4 +1,4 @@
-# DataGrid5
+# Sheetflow
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Rust](https://img.shields.io/badge/rust-2021-orange.svg)](https://www.rust-lang.org/)
@@ -6,9 +6,9 @@
 
 **Ultra-fast WebAssembly-based grid control for modern browsers**
 
-DataGrid5 is a high-performance, feature-rich data grid component built with Rust and WebAssembly. It provides Excel-like functionality with GPU-accelerated rendering using WebGL.
+Sheetflow is a high-performance, feature-rich data grid component built with Rust and WebAssembly. It provides Excel-like functionality with GPU-accelerated rendering using WebGL.
 
-[Try the one-million-cell playground](https://datagrid5-playground.oga5.workers.dev/)
+[Try the one-million-cell playground](https://sheetflow-playground.oga5.workers.dev/)
 
 🌐 **[GitHub Pages Demo](https://oga5.github.io/datagrid5/)** | [日本語版 README](./README.ja.md) | [Documentation](./docs/) | [Examples](./examples/) | [DataGridWrapper Guide](./www/README.md)
 
@@ -34,7 +34,7 @@ DataGrid5 is a high-performance, feature-rich data grid component built with Rus
 
 ## 🎯 Key Advantages
 
-| Feature | DataGrid5 | Traditional JS Grids |
+| Feature | Sheetflow | Traditional JS Grids |
 |---------|-----------|---------------------|
 | Performance | **High performance** (WebGL + WASM) | JavaScript + DOM |
 | Memory Usage | **Sparse storage** (HashMap) | Dense arrays |
@@ -140,7 +140,7 @@ The easiest way to get started with ~80% less code:
 <!DOCTYPE html>
 <html>
 <head>
-    <title>DataGrid5 Example</title>
+    <title>Sheetflow Example</title>
 </head>
 <body>
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
@@ -193,7 +193,7 @@ See [DataGridWrapper Guide](./www/README.md) for details.
 <!DOCTYPE html>
 <html>
 <head>
-    <title>DataGrid5 Example</title>
+    <title>Sheetflow Example</title>
 </head>
 <body>
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
@@ -264,7 +264,7 @@ for (let row = 1; row <= 100; row++) {
 
 ### Column Grouping (Multi-level Headers)
 
-DataGrid5 supports multi-level hierarchical column headers, allowing you to group columns visually:
+Sheetflow supports multi-level hierarchical column headers, allowing you to group columns visually:
 
 ```javascript
 // 2-level example: Group columns by region
@@ -386,7 +386,7 @@ const statusArray = JSON.parse(grid.get_all_column_editable_status());
 
 ### Context Menu Editing
 
-DataGrid5 provides APIs for implementing context menu operations on rows, including insert, delete (single and bulk), and full undo/redo support:
+Sheetflow provides APIs for implementing context menu operations on rows, including insert, delete (single and bulk), and full undo/redo support:
 
 ```javascript
 // Insert a new row below the current active cell
@@ -501,7 +501,7 @@ document.addEventListener('keydown', (event) => {
 
 ### Excel-Compatible Clipboard Operations
 
-DataGrid5 provides full clipboard support with Excel compatibility using TSV (Tab-Separated Values) format:
+Sheetflow provides full clipboard support with Excel compatibility using TSV (Tab-Separated Values) format:
 
 ```javascript
 // Copy selected cells (Ctrl+C)
@@ -564,7 +564,7 @@ gridWrapper.paste(); // Same as Ctrl+V
 - System clipboard integration
 - Multi-cell range support
 - Automatic expansion on paste
-- Copy between DataGrid5 and other applications
+- Copy between Sheetflow and other applications
 - Fallback to internal clipboard if system clipboard unavailable
 
 ## 🎨 Advanced Configuration
@@ -628,7 +628,7 @@ const grid = DataGrid.from_container('my-grid', JSON.stringify(options));
 
 ## 🌐 Live Demo
 
-Try DataGrid5 in your browser:
+Try Sheetflow in your browser:
 
 **🚀 [Live Demo Site](https://oga5.github.io/datagrid5/)**
 

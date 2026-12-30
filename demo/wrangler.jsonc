@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
-  "name": "datagrid5-playground",
+  "name": "sheetflow-playground",
   "compatibility_date": "2026-12-28",
   "workers_dev": true,
   "assets": { "directory": ".", "not_found_handling": "404-page" }

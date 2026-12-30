@@ -3,7 +3,7 @@ name = "datagrid5"
 version = "0.1.0"
 edition = "2021"
 authors = ["datagrid5 contributors"]
-description = "Ultra-fast WebAssembly-based grid control for browsers"
+description = "Sheetflow is a high-performance WebAssembly data grid for browsers"
 license = "MIT"
 
 [lib]

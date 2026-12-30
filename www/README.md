@@ -1,8 +1,8 @@
-# DataGrid5 JavaScript Wrapper
+# Sheetflow JavaScript Wrapper
 
 ## Overview
 
-`DataGridWrapper` is a high-level JavaScript wrapper for DataGrid5 that simplifies common grid operations and reduces boilerplate code in examples and applications.
+`DataGridWrapper` is a high-level JavaScript wrapper for Sheetflow that simplifies common grid operations and reduces boilerplate code in examples and applications.
 
 ## Features
 
@@ -519,4 +519,4 @@ Requires:
 
 ## License
 
-Same as DataGrid5 main project.
+Same as Sheetflow main project.

@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# DataGrid5 Demo Deployment Script
+# Sheetflow Demo Deployment Script
 # This script builds and deploys the demo to GitHub Pages (gh-pages branch)
 
 set -e  # Exit on error
 
-echo "🚀 DataGrid5 Demo Deployment"
+echo "🚀 Sheetflow Demo Deployment"
 echo "============================"
 echo ""
 

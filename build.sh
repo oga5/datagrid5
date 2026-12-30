@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# DataGrid5 Build Script
+# Sheetflow Build Script
 # Builds WebAssembly package using wasm-pack
 
 set -e  # Exit on error
@@ -69,7 +69,7 @@ done
 # Print header
 echo ""
 echo "╔════════════════════════════════════════╗"
-echo "║   DataGrid5 WebAssembly Build Script  ║"
+echo "║   Sheetflow WebAssembly Build Script  ║"
 echo "╔════════════════════════════════════════╗"
 echo ""
 
@@ -112,7 +112,7 @@ fi
 
 # Build
 echo ""
-print_info "Building DataGrid5 (${BUILD_TYPE} mode)..."
+print_info "Building Sheetflow (${BUILD_TYPE} mode)..."
 echo ""
 
 START_TIME=$(date +%s)
