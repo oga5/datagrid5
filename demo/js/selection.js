@@ -204,35 +204,35 @@ function drag() {
   )
     extend(r, i);
 }
+grid.addEventListener("click", (e) => {
+  const columnHeader = e.target.closest(".cell.head[data-c]");
+  if (!columnHeader || e.target.closest(".filter-trigger") || edgeAt(e) >= 0)
+    return;
+  const col = +columnHeader.dataset.c;
+  e.preventDefault();
+  if (!e.shiftKey) headerAnchorCol = col;
+  else if (headerAnchorCol === null) headerAnchorCol = selected?.i ?? col;
+  headerAnchorRow = null;
+  const left = Math.min(headerAnchorCol, col);
+  const right = Math.max(headerAnchorCol, col);
+  const activeRow = Math.max(
+    0,
+    Math.min(
+      order.length - 1,
+      Math.floor((grid.scrollTop - header) / config.height),
+    ),
+  );
+  selected = {
+    r: activeRow,
+    i: col,
+    endR: activeRow,
+    endI: col === left ? right : left,
+    fullColumn: true,
+  };
+  paintSelection();
+});
 grid.onmousedown = (e) => {
   if (e.button !== 0 || editor) return;
-  const columnHeader = e.target.closest(".cell.head[data-c]");
-  if (columnHeader) {
-    const col = +columnHeader.dataset.c;
-    if (e.target.closest(".filter-trigger")) return;
-    e.preventDefault();
-    if (!e.shiftKey) headerAnchorCol = col;
-    else if (headerAnchorCol === null) headerAnchorCol = selected?.i ?? col;
-    headerAnchorRow = null;
-    const left = Math.min(headerAnchorCol, col);
-    const right = Math.max(headerAnchorCol, col);
-    const activeRow = Math.max(
-      0,
-      Math.min(
-        order.length - 1,
-        Math.floor((grid.scrollTop - header) / config.height),
-      ),
-    );
-    selected = {
-      r: activeRow,
-      i: col,
-      endR: activeRow,
-      endI: col === left ? right : left,
-      fullColumn: true,
-    };
-    paintSelection();
-    return;
-  }
   const numberCell = e.target.closest(".num[data-r]");
   if (numberCell && order.length) {
     const r = +numberCell.dataset.r;
