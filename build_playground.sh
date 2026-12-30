@@ -13,4 +13,5 @@ wasm-bindgen --target no-modules --no-typescript --out-dir "$tmp" target/wasm32-
   base64 < "$tmp/datagrid5_bg.wasm" | tr -d '\n'
   printf "'), c => c.charCodeAt(0));\n"
 } > demo/engine.js
+sed 's|^export .*|// Standalone playground build.|' www/choices.js > demo/js/choices.js
 bash version_playground.sh

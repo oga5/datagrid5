@@ -7,6 +7,7 @@ async function start() {
   const money = { currency: "¥", grouping: true, decimals: 2 };
   const schema = {
     2: { data_type: "enum", choices: ["契約中", "商談中", "検討中", "休止中"] },
+    6: { data_type: "enum", choices: staffChoices },
     7: { data_type: "date" },
     100: { data_type: "integer", format: { grouping: true } },
     101: { data_type: "decimal", scale: 2, format: money },
@@ -20,8 +21,7 @@ async function start() {
     109: { data_type: "text" },
   };
   for (const [col, options] of Object.entries(schema)) {
-    if (!data.configure_column(Number(col), JSON.stringify(options)))
-      throw new Error(titles[col]);
+    configureGridColumn(data, Number(col), options);
   }
   for (let i = 0; i < ROWS; i += 250) {
     data.load(

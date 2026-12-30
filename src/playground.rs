@@ -26,6 +26,12 @@ impl Playground {
             .map_or("", |c| c.data_type.name())
             .into()
     }
+    pub fn set_choice_provider(&mut self, col: usize, provider: js_sys::Function) -> bool {
+        self.grid.set_choice_provider(col, provider)
+    }
+    pub fn cell_choices(&self, row: usize, col: usize) -> Result<js_sys::Array, JsValue> {
+        self.grid.cell_choices(row, col)
+    }
     pub fn column_choices(&self, col: usize) -> String {
         self.grid.get_column_config(col).map_or_else(
             || "[]".into(),
@@ -71,7 +77,7 @@ impl Playground {
                             .map(str::to_owned)
                             .unwrap_or_else(|| value.to_string());
                         self.grid
-                            .parse_value(c, &text)
+                            .parse_value(start + r, c, &text)
                             .ok_or_else(|| JsValue::from_str("Invalid sample value"))?
                     }
                 };
@@ -265,44 +271,50 @@ impl Playground {
         if height > rows.len() || width > max_width.min(self.grid.col_count().saturating_sub(col)) {
             return vec![0, 0, 0];
         }
-        let mut changes = Vec::new();
-        // Validate even computed and aliased cells before the first mutation.
-        for (r, &index) in rows.iter().take(height).enumerate() {
-            let fields = &data[if single { 0 } else { r }];
-            for i in 0..if single { width } else { fields.len() } {
-                let c = col + i;
-                let text = &fields[if single { 0 } else { i }];
-                let aliases_month = c == 3
-                    && self.grid.col_count() >= 20
-                    && col + (if single { width } else { fields.len() }) <= 8;
-                if !self.grid.accepts(index as usize, c, text)
-                    || (aliases_month && !self.grid.accepts(index as usize, 8, text))
-                {
-                    return vec![0, 0, 1, r as u32, c as u32];
-                }
-            }
-        }
+        let mut pending = Vec::new();
         let mut skipped = 0;
+        let sales = self.grid.col_count() >= 20;
+        // Snapshot each parsed value once. A callback can return different options on its next call.
         for (r, &index) in rows.iter().take(height).enumerate() {
             let row = index as usize;
             let fields = &data[if single { 0 } else { r }];
-            let mut dirty = false;
             let count = if single { width } else { fields.len() };
             for i in 0..count {
                 let c = col + i;
-                // Column 3 aliases the latest month. Record that cell just once.
-                if c == 3 && self.grid.col_count() >= 20 && col + count > 8 {
+                let text = &fields[if single { 0 } else { i }];
+                let error = || vec![0, 0, 1, r as u32, c as u32];
+                let Some(value) = self.grid.validated_value(row, c, text) else {
+                    return error();
+                };
+                if c == 5 || (sales && c == 4) {
+                    skipped += 1;
                     continue;
                 }
-                let before = changes.len();
-                if !self.update(row, c, &fields[if single { 0 } else { i }], &mut changes) {
-                    skipped += 1;
+                if sales && c == 3 {
+                    if col + count > 8 {
+                        continue;
+                    }
+                    let Some(latest) = self.grid.validated_value(row, 8, text) else {
+                        return error();
+                    };
+                    pending.push((row, 8, latest));
+                } else {
+                    pending.push((row, c, value));
                 }
-                dirty |= changes.len() != before && (c == 3 || (8..20).contains(&c));
             }
-            if dirty {
-                self.summarize(row, &mut changes);
+        }
+        let mut changes = Vec::new();
+        let mut dirty = Vec::new();
+        for (row, c, value) in pending {
+            if let Some(change) = self.grid.apply_validated(row, c, value) {
+                changes.push(change);
+                if (8..20).contains(&c) && dirty.last() != Some(&row) {
+                    dirty.push(row);
+                }
             }
+        }
+        for row in dirty {
+            self.summarize(row, &mut changes);
         }
         if !changes.is_empty() {
             self.record(EditAction::SetMultipleCells { cells: changes });
@@ -366,12 +378,13 @@ impl Playground {
             return false;
         }
         let c = if sales && col == 3 { 8 } else { col };
-        if let Some(change) = self.grid.edit(row, c, text) {
+        let Some(value) = self.grid.validated_value(row, c, text) else {
+            return false;
+        };
+        if let Some(change) = self.grid.apply_validated(row, c, value) {
             changes.push(change);
-            true
-        } else {
-            self.grid.valid_input(row, c, text) && self.grid.parse_value(c, text).is_some()
         }
+        true
     }
     fn summarize(&mut self, row: usize, changes: &mut Changes) {
         if self.grid.col_count() < 20 {
@@ -619,9 +632,9 @@ mod typed_tests {
             assert!(
                 p.configure_column(0, &format!(r#"{{"data_type":"{kind}","choices":["yes"]}}"#))
             );
-            assert!(p.grid.accepts(0, 0, good), "{kind}");
-            assert!(!p.grid.accepts(0, 0, bad), "{kind}");
-            assert!(p.grid.accepts(0, 0, ""));
+            assert!(p.grid.validated_value(0, 0, good).is_some(), "{kind}");
+            assert!(p.grid.validated_value(0, 0, bad).is_none(), "{kind}");
+            assert!(p.grid.validated_value(0, 0, "").is_some());
         }
     }
 }

@@ -64,7 +64,7 @@ pub fn paste_entries<'a>(
     col: usize,
     rows: usize,
     cols: usize,
-) -> impl Iterator<Item = (usize, usize, &'a str)> + Clone {
+) -> impl Iterator<Item = (usize, usize, &'a str)> {
     data.iter()
         .take(rows.saturating_sub(row))
         .enumerate()

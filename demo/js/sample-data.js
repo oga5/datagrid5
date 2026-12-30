@@ -1,4 +1,43 @@
 "use strict";
+const staff = [
+  "佐藤 美咲",
+  "山田 健太",
+  "高橋 直樹",
+  "伊藤 陽菜",
+  "渡辺 悠",
+  "小林 翔太",
+];
+function staffChoices() {
+  const family = [
+    "中村",
+    "加藤",
+    "吉田",
+    "山本",
+    "森",
+    "鈴木",
+    "石井",
+    "清水",
+    "木村",
+    "阿部",
+    "斎藤",
+    "池田",
+    "前田",
+    "山口",
+    "井上",
+    "松本",
+    "林",
+    "岡田",
+    "山崎",
+  ];
+  return [
+    ...staff,
+    ...family.flatMap((last) =>
+      ["優", "彩乃", "和也", "結衣", "大輝", "葵"].map(
+        (first) => last + " " + first,
+      ),
+    ),
+  ];
+}
 const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
   (() => {
     const names = [
@@ -140,14 +179,7 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
         amount,
         change,
         months.slice(0, 12).reduce((a, b) => a + b),
-        [
-          "佐藤 美咲",
-          "山田 健太",
-          "高橋 直樹",
-          "伊藤 陽菜",
-          "渡辺 悠",
-          "小林 翔太",
-        ][i % 6],
+        staff[i % 6],
         "2026-12-" + String(28 - (i % 28)).padStart(2, "0"),
         ...months,
         (i % 12) + 1,

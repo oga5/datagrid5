@@ -5,6 +5,14 @@ grid.onclick = (e) => {
   if (!el || editor) return;
   const r = +el.dataset.r,
     i = +el.dataset.c;
+  if (
+    r >= 0 &&
+    el.classList.contains("enum-cell") &&
+    e.clientX > el.getBoundingClientRect().right - 25
+  ) {
+    beginEdit();
+    return;
+  }
   if (i < 0) return;
   if (r < 0) {
     if (e.shiftKey && order.length) {

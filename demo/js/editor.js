@@ -6,16 +6,36 @@ function beginEdit() {
     el = space.querySelector(".selected");
   if (!el || i === 4 || i === 5) return;
   cancelAnimationFrame(frame);
+  $("cellError").hidden = true;
   const type = model.column_type(i);
-  const input = document.createElement(type === "enum" ? "select" : "input");
+  let input;
   if (type === "enum") {
-    for (const choice of ["", ...JSON.parse(model.column_choices(i))])
-      input.add(new Option(choice, choice));
-  } else if (["time", "date", "datetime"].includes(type)) {
+    let values;
+    try {
+      values = model.cell_choices(row, i);
+    } catch {
+      showError("「" + titles[i] + "」の候補を取得できませんでした。");
+      return;
+    }
+    const current = model.value(row, i);
+    if (config["choices" + i]) {
+      editor = choiceDialog(values, current, titles[i], (value) => {
+        editor = null;
+        if (value !== null && value !== current) {
+          captureView();
+          if (model.edit(row, i, value)) filter(false);
+          else reportCellError(r, i, "入力");
+        }
+        grid.focus({ preventScroll: true });
+      });
+      return;
+    }
+    input = choiceCombo(values, current, titles[i]);
+  } else input = document.createElement("input");
+  if (["time", "date", "datetime"].includes(type)) {
     input.type = type === "datetime" ? "datetime-local" : type;
     input.step = "1";
   }
-  $("cellError").hidden = true;
   editor = input;
   input.value = model.value(row, i);
   input.setAttribute("aria-label", titles[i]);

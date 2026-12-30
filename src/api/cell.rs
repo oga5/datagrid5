@@ -17,6 +17,12 @@ impl DataGrid {
             .map_or("", |c| c.data_type.name())
             .into()
     }
+    pub fn set_choice_provider(&mut self, col: usize, provider: js_sys::Function) -> bool {
+        self.grid.set_choice_provider(col, provider)
+    }
+    pub fn cell_choices(&self, row: usize, col: usize) -> Result<js_sys::Array, JsValue> {
+        self.grid.cell_choices(row, col)
+    }
     pub fn column_choices(&self, col: usize) -> String {
         self.grid.get_column_config(col).map_or_else(
             || "[]".into(),
@@ -45,7 +51,7 @@ impl DataGrid {
 
     /// Set cell value without recording to undo stack (useful for bulk data loading)
     pub fn set_cell_value_no_undo(&mut self, row: usize, col: usize, value: &str) {
-        let Some(new_value) = self.grid.parse_value(col, value) else {
+        let Some(new_value) = self.grid.parse_value(row, col, value) else {
             return;
         };
         self.grid.set_value(row, col, new_value);

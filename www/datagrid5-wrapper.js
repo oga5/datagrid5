@@ -3,6 +3,8 @@
  * Provides high-level API for common grid operations
  */
 
+import { configureGridColumn, choiceCombo, choiceDialog } from './choices.js';
+
 export class DataGridWrapper {
     constructor(containerId, wasmModule, options = {}) {
         this.containerId = containerId;
@@ -242,9 +244,7 @@ export class DataGridWrapper {
             this.options.cols
         );
         this.options.columns?.forEach((column, index) => {
-            if (column && !this.grid.configure_column(index, JSON.stringify(column))) {
-                throw new Error('Invalid column configuration at index ' + index);
-            }
+            if (column) configureGridColumn(this.grid, index, column);
         });
     }
 
@@ -458,7 +458,7 @@ export class DataGridWrapper {
         // A canvas keydown bubbles here after it has already been handled.
         if (e.defaultPrevented) return;
         const target = e.target;
-        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
             if (target === this.cellEditor) this._historyShortcut(e);
             return;
         }
@@ -540,6 +540,10 @@ export class DataGridWrapper {
         this.cellEditor.style.top = `${y + offsetY}px`;
         this.cellEditor.style.width = `${width}px`;
         this.cellEditor.style.height = `${height}px`;
+        if (this.choiceControl?.tagName === 'SELECT') {
+            this.choiceControl.style.cssText = this.cellEditor.style.cssText;
+            this.choiceControl.style.display = 'block';
+        }
     }
 
     updateVirtualScrollSize() {
@@ -590,6 +594,42 @@ export class DataGridWrapper {
         this.setupEditorEvents();
     }
 
+    startChoiceEdit(row, col) {
+        const options = this.options.columns?.[col] || {};
+        const title = options.display_name || "候補";
+        const current = this.grid.get_cell_value(row, col);
+        let values;
+        try {
+            values = this.grid.cell_choices(row, col);
+        } catch (error) {
+            this.grid.end_edit();
+            this.container.dispatchEvent(new CustomEvent('choiceerror', { detail: { row, col, error } }));
+            return;
+        }
+        this.editingRow = row;
+        this.editingCol = col;
+        this.cellEditor.value = current;
+        if (options.choiceEditor === 'dialog') {
+            this.choiceControl = choiceDialog(values, current, title, value => {
+                if (value !== null) this.cellEditor.value = value;
+                this.endCellEdit(value !== null);
+            });
+        } else {
+            const select = choiceCombo(values, current, title);
+            this.choiceControl = select;
+            this.container.appendChild(select);
+            this.updateEditorPosition();
+            select.onchange = () => { this.cellEditor.value = select.value; };
+            select.onkeydown = e => {
+                e.stopPropagation();
+                this._onEditorKeyDown(e);
+            };
+            select.onblur = () => this.endCellEdit(this.options.blurBehavior === 'save');
+            select.focus();
+        }
+        this.container.dispatchEvent(new CustomEvent('celleditstart', { detail: { row, col, value: current } }));
+    }
+
     startCellEdit(row, col, initialValue = null) {
         if (!this.options.enableEditing || !this.cellEditor) return;
 
@@ -608,6 +648,11 @@ export class DataGridWrapper {
         this._log(`grid.start_edit returned: ${canEdit}`);
         if (!canEdit) {
             this._log('Cannot edit this cell');
+            return;
+        }
+
+        if (this.grid.column_type(col) === 'enum') {
+            this.startChoiceEdit(row, col);
             return;
         }
 
@@ -639,6 +684,7 @@ export class DataGridWrapper {
 
         // Focus and position cursor after a short delay to ensure DOM is ready
         setTimeout(() => {
+            if (this.choiceControl || this.editingRow !== row || this.editingCol !== col) return;
             this.cellEditor.focus();
             if (initialValue !== null) {
                 // Position cursor at end when starting with character input
@@ -664,12 +710,14 @@ export class DataGridWrapper {
         let changed = false;
 
         if (save && this.cellEditor.value !== oldValue) {
-            // Save value
-            console.log(`[Edit] Updating cell (${this.editingRow}, ${this.editingCol}): "${oldValue}" -> "${this.cellEditor.value}"`);
             this.grid.update_cell_value(this.editingRow, this.editingCol, this.cellEditor.value);
-            changed = true;
-            const undoCount = this.grid.get_undo_count();
-            console.log(`[Edit] After update_cell_value, undo_count: ${undoCount}, can_undo: ${this.grid.can_undo()}`);
+            changed = this.grid.get_cell_value(this.editingRow, this.editingCol) !== oldValue;
+            if (!changed && this.choiceControl) {
+                save = false;
+                this.container.dispatchEvent(new CustomEvent('choiceerror', {
+                    detail: { row: this.editingRow, col: this.editingCol, error: new Error('Invalid choice') }
+                }));
+            }
             this.requestRender();
         }
 
@@ -680,6 +728,12 @@ export class DataGridWrapper {
         this.editingRow = null;
         this.editingCol = null;
 
+        if (this.choiceControl) {
+            this.choiceControl.onblur = null;
+            if (this.choiceControl.open) this.choiceControl.close();
+            this.choiceControl.remove();
+            this.choiceControl = null;
+        }
         // Hide editor
         this.cellEditor.style.display = 'none';
         this.cellEditor.value = '';
@@ -693,7 +747,7 @@ export class DataGridWrapper {
                 row: currentRow,
                 col: currentCol,
                 oldValue,
-                newValue: save ? this.cellEditor.value : oldValue,
+                newValue: this.grid.get_cell_value(currentRow, currentCol),
                 changed,
                 saved: save
             }
@@ -859,6 +913,7 @@ export class DataGridWrapper {
     }
 
     destroy() {
+        if (this.choiceControl) this.endCellEdit(false);
         this._log('Destroying DataGridWrapper');
 
         // Clean up document click listener if it exists

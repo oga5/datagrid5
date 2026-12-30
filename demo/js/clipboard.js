@@ -42,7 +42,7 @@ function reportCellError(r, i, action) {
     date: "日付 (YYYY-MM-DD)",
     time: "時刻 (HH:MM:SS)",
     datetime: "日時 (YYYY-MM-DD HH:MM:SS)",
-    enum: JSON.parse(model.column_choices(i)).join(" / "),
+    enum: "候補一覧にある値",
     formula: "数式 (例 =@CW*@CX)",
   };
   showError(

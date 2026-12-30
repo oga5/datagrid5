@@ -135,6 +135,41 @@ const gridWrapper = new DataGridWrapper('container-id', wasmModule, {
 });
 ```
 
+### Choice columns
+
+Keep `choices.js` beside `datagrid5-wrapper.js`. Set `columns` to an array indexed by zero-based column number. Use `null` for unconfigured columns. A JSON configuration can supply a fixed list.
+
+```json
+{
+  "columns": [
+    { "data_type": "enum", "choices": ["Draft", "Approved"], "choiceEditor": "combo" },
+    { "data_type": "enum", "choices": ["East", "West"], "choiceEditor": "dialog" }
+  ]
+}
+```
+
+JavaScript can supply a synchronous callback for either editor.
+
+```js
+const staffById = new Map([[0, ["Aya", "Kai"]], [1, ["Kai", "Mia"]]]);
+const wrapper = new DataGridWrapper("grid", wasmModule, {
+  columns: [
+    { choices: ["Draft", "Approved"] },
+    {
+      display_name: "Assignee",
+      choiceEditor: "dialog",
+      choices: ({ row, col, rowId }) => staffById.get(rowId) ?? []
+    }
+  ]
+});
+```
+
+The default `combo` uses a native select. The `dialog` editor supports search, arrow keys, Enter, double-click, clearing and Escape. Open either by double-clicking the cell or pressing F2.
+
+The callback receives the current grid row and column plus the stable row ID. It must return an array of nonempty strings. Duplicate strings collapse to one option. Empty cell values clear the selection. The callback runs when the editor opens and again on validation, including once per nonempty pasted destination. Use external data keyed by row ID. For remote data, populate a cache before editing. Avoid calling back into the same grid from the callback while WebAssembly is updating it.
+
+An invalid selection or a callback failure blocks the edit. Listen for `choiceerror` on the container. If any paste destination fails validation, the entire paste fails without changing undo history. Keyboard paste emits `gridpasteerror` on failure and programmatic `wrapper.paste(text)` throws.
+
 ### Editing Behavior Options
 
 **blurBehavior**: Controls what happens when clicking outside the editor

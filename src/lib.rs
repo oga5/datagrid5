@@ -674,6 +674,10 @@ impl DataGrid {
                 cells.push(change);
             }
         }
+        self.record_edits(cells)
+    }
+
+    fn record_edits(&mut self, cells: Vec<(usize, usize, CellValue, CellValue)>) -> usize {
         let count = cells.len();
         if count > 0 {
             self.needs_full_render |= self
@@ -803,7 +807,7 @@ impl DataGrid {
                         .as_str()
                         .map(str::to_owned)
                         .unwrap_or_else(|| raw.to_string());
-                    let Some(value) = self.grid.parse_value(col, &text) else {
+                    let Some(value) = self.grid.parse_value(row, col, &text) else {
                         continue;
                     };
                     value

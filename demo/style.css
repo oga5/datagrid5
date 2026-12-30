@@ -1009,3 +1009,26 @@ footer > span:not(#stats) {
   box-shadow: 0 4px 16px #20263a20;
   pointer-events: none;
 }
+#settings select[id^="choices"] {
+  width: 142px;
+  font-size: 13px;
+}
+.cell.enum-cell {
+  padding-right: 24px;
+}
+.enum-cell::after {
+  content: attr(data-picker);
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 100%;
+  color: #60749a;
+  font-size: 14px;
+  cursor: pointer;
+}
+.enum-cell:has(select)::after {
+  display: none;
+}

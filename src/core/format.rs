@@ -92,14 +92,7 @@ impl Grid {
             return false;
         };
         let kind = options.data_type.unwrap_or(config.data_type);
-        if options.scale.is_some_and(|s| s > 28)
-            || (kind == super::DataType::Enum
-                && options
-                    .choices
-                    .as_ref()
-                    .unwrap_or(&config.choices)
-                    .is_empty())
-        {
+        if options.scale.is_some_and(|s| s > 28) {
             return false;
         }
         if (kind != config.data_type || options.choices.is_some() || options.scale.is_some())
@@ -109,6 +102,9 @@ impl Grid {
             return false;
         }
         let config = &mut self.column_configs[col];
+        if kind != config.data_type || options.choices.is_some() {
+            config.choice_provider = None;
+        }
         config.data_type = kind;
         if let Some(choices) = options.choices {
             config.choices = choices;

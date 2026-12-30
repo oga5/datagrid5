@@ -21,13 +21,29 @@ const fs = require("node:fs"),
         window.DataGridWrapper = (await import(url)).DataGridWrapper;
         URL.revokeObjectURL(url);
       },
-      fs.readFileSync("www/datagrid5-wrapper.js", "utf8"),
+      fs
+        .readFileSync("www/datagrid5-wrapper.js", "utf8")
+        .replace(
+          "'./choices.js'",
+          JSON.stringify(
+            "data:text/javascript;base64," +
+              fs.readFileSync("www/choices.js").toString("base64"),
+          ),
+        ),
     );
     await p.evaluate(async () => {
       await wasm_bindgen({ module_or_path: engineBytes });
       window.wrapper = new DataGridWrapper("test", wasm_bindgen, {
         rows: 150,
         cols: 20,
+        columns: [
+          null,
+          { choices: ["A", "B"], choiceEditor: "combo" },
+          {
+            choices: ({ row }) => ["shared", window.extra || "option-" + row],
+            choiceEditor: "dialog",
+          },
+        ],
       });
       window.g = wrapper.grid;
       g.set_cell_value(0, 0, "Z");
@@ -97,7 +113,61 @@ const fs = require("node:fs"),
       }),
       [0, "", "", ""],
     );
-    console.log("Canvas history and atomic paste OK");
+    await p.evaluate(() => wrapper.startCellEdit(0, 1));
+    await p.selectOption("#test select", "B");
+    await p.keyboard.press("Enter");
+    assert.equal(await p.evaluate(() => g.get_cell_value(0, 1)), "B");
+    await p.evaluate(() => wrapper.startCellEdit(0, 2));
+    await p.fill(".dg-choices input", "option-0");
+    await p.keyboard.press("Enter");
+    assert.equal(await p.evaluate(() => g.get_cell_value(0, 2)), "option-0");
+    assert.deepEqual(
+      await p.evaluate(() => {
+        g.select_cell(0, 1);
+        const count = g.get_undo_count();
+        try {
+          g.paste_cells("A\tshared\nA\toption-0");
+        } catch {
+          return [
+            g.get_undo_count() - count,
+            g.get_cell_value(0, 1),
+            g.get_cell_value(0, 2),
+          ];
+        }
+      }),
+      [0, "B", "option-0"],
+    );
+    await p.evaluate(() => {
+      window.extra = "updated";
+      wrapper.startCellEdit(0, 2);
+    });
+    await p.fill(".dg-choices input", "updated");
+    await p.keyboard.press("Enter");
+    assert.equal(await p.evaluate(() => g.get_cell_value(0, 2)), "updated");
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const calls = [];
+        g.set_choice_provider(2, (row, col, id) => {
+          calls.push(row);
+          if (row === 1) throw Error("provider unavailable");
+          return ["shared"];
+        });
+        g.select_cell(0, 1);
+        const count = g.get_undo_count();
+        try {
+          g.paste_cells("A\tshared\nA\tshared");
+        } catch {
+          return [
+            calls,
+            g.get_undo_count() - count,
+            g.get_cell_value(0, 1),
+            g.get_cell_value(0, 2),
+          ];
+        }
+      }),
+      [[0, 1], 0, "B", "updated"],
+    );
+    console.log("Canvas history, choices and atomic paste OK");
   } finally {
     await b.close();
   }

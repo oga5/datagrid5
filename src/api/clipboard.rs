@@ -124,10 +124,11 @@ impl DataGrid {
 impl DataGrid {
     fn paste_checked<'a>(
         &mut self,
-        entries: impl Iterator<Item = (usize, usize, &'a str)> + Clone,
+        entries: impl Iterator<Item = (usize, usize, &'a str)>,
     ) -> Result<(), GridError> {
-        for (row, col, text) in entries.clone() {
-            if !self.grid.accepts(row, col, text) {
+        let mut pending = Vec::new();
+        for (row, col, text) in entries {
+            let Some(value) = self.grid.validated_value(row, col, text) else {
                 return Err(GridError::PasteFailed {
                     reason: format!(
                         "{}{}: invalid {} value or protected cell",
@@ -136,9 +137,17 @@ impl DataGrid {
                         self.column_type(col)
                     ),
                 });
+            };
+            pending.push((row, col, value));
+        }
+        let mut changes = Vec::new();
+        for (row, col, value) in pending {
+            if let Some(change) = self.grid.apply_validated(row, col, value) {
+                self.dirty_cells.insert((row, col));
+                changes.push(change);
             }
         }
-        self.apply_edits(entries);
+        self.record_edits(changes);
         Ok(())
     }
 }

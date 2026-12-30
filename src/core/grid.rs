@@ -40,6 +40,7 @@ pub struct ColumnConfig {
     pub width: f32,           // Column width in pixels
     pub data_type: DataType,
     pub choices: Vec<String>,
+    pub choice_provider: Option<js_sys::Function>,
     pub scale: u32,
     pub format: super::format::DisplayFormat,
     pub editable: bool,   // Can cells in this column be edited
@@ -59,6 +60,7 @@ impl ColumnConfig {
             width: 100.0,
             data_type: DataType::Text,
             choices: Vec::new(),
+            choice_provider: None,
             scale: 2,
             format: Default::default(),
             editable: true,
@@ -820,10 +822,58 @@ impl Grid {
             && self.get_cell(row, col).is_none_or(|c| c.editable)
     }
 
-    pub fn parse_value(&self, col: usize, text: &str) -> Option<CellValue> {
+    pub fn cell_choices(
+        &self,
+        row: usize,
+        col: usize,
+    ) -> Result<js_sys::Array, wasm_bindgen::JsValue> {
+        let config = self
+            .get_column_config(col)
+            .ok_or_else(|| wasm_bindgen::JsValue::from_str("Invalid column"))?;
+        if config.choice_provider.is_some() {
+            return self
+                .dynamic_choices(row, col)
+                .ok_or_else(|| wasm_bindgen::JsValue::from_str("Choice provider failed"));
+        }
+        Ok(config
+            .choices
+            .iter()
+            .map(wasm_bindgen::JsValue::from)
+            .collect())
+    }
+    fn dynamic_choices(&self, row: usize, col: usize) -> Option<js_sys::Array> {
+        let provider = self.column_configs.get(col)?.choice_provider.as_ref()?;
+        let result = provider
+            .call3(
+                &wasm_bindgen::JsValue::UNDEFINED,
+                &row.into(),
+                &col.into(),
+                &self.row_id(row)?.into(),
+            )
+            .ok()?;
+        use wasm_bindgen::JsCast;
+        result.dyn_into().ok()
+    }
+    pub fn set_choice_provider(&mut self, col: usize, provider: js_sys::Function) -> bool {
+        let Some(cfg) = self.column_configs.get_mut(col) else {
+            return false;
+        };
+        if cfg.data_type != DataType::Enum {
+            return false;
+        }
+        cfg.choice_provider = Some(provider);
+        true
+    }
+    pub fn parse_value(&self, row: usize, col: usize, text: &str) -> Option<CellValue> {
         let config = self.column_configs.get(col)?;
         if text.is_empty() {
             return Some(CellValue::Empty);
+        }
+        if config.data_type == DataType::Enum && config.choice_provider.is_some() {
+            return self
+                .dynamic_choices(row, col)?
+                .includes(&text.into(), 0)
+                .then(|| CellValue::Enum(text.to_owned()));
         }
         let value = CellValue::parse(config.data_type, text, &config.choices, config.scale)?;
         if let CellValue::Formula(source) = &value {
@@ -842,10 +892,12 @@ impl Grid {
         Some(value)
     }
 
-    pub fn accepts(&self, row: usize, col: usize, text: &str) -> bool {
-        self.valid_input(row, col, text) && self.parse_value(col, text).is_some()
+    pub fn validated_value(&self, row: usize, col: usize, text: &str) -> Option<CellValue> {
+        if !self.valid_input(row, col, text) {
+            return None;
+        }
+        self.parse_value(row, col, text)
     }
-
     pub fn valid_input(&self, row: usize, col: usize, text: &str) -> bool {
         if !self.can_edit(row, col) {
             return false;
@@ -864,10 +916,15 @@ impl Grid {
         col: usize,
         text: &str,
     ) -> Option<(usize, usize, CellValue, CellValue)> {
-        if !self.valid_input(row, col, text) {
-            return None;
-        }
-        let new = self.parse_value(col, text)?;
+        let new = self.validated_value(row, col, text)?;
+        self.apply_validated(row, col, new)
+    }
+    pub fn apply_validated(
+        &mut self,
+        row: usize,
+        col: usize,
+        new: CellValue,
+    ) -> Option<(usize, usize, CellValue, CellValue)> {
         let old = self.get_value(row, col);
         if new == old {
             return None;

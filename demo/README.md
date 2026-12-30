@@ -80,3 +80,9 @@ Formula references use grid coordinates such as A1 before filtering, or @A for t
 For example, `{"data_type":"decimal","scale":2,"format":{"currency":"¥","grouping":true,"decimals":2}}` displays 1250.5 as ¥1,250.50. The format option `percent` multiplies by 100 for display. Copy uses the underlying value or formula without display symbols. Empty fields clear cells.
 
 Both paste APIs validate every destination before writing, including when filling a selection from one value. Invalid input leaves the grid and history unchanged. The playground identifies the first invalid cell in view order. Valid pasted values in the computed change and trend columns are ignored and the grid derives those values from monthly sales. A successful paste with changes is one undo step.
+
+## Choice editors
+
+In the settings panel, 選択肢の表示 switches each enum column independently between コンボボックス and ダイアログ. Double-click the cell or press F2. The 担当者 example generates 120 names through a JavaScript callback. Type a partial name, then choose a result and press Enter. Escape cancels. ステータス and 区分 use fixed arrays.
+
+See [wrapper options](../www/README.md#choice-columns) for column configuration. In the standalone demo, `app.js` sets up the choices and the form controls the editor mode. Edit the shared helper in `www/choices.js` and run `bash build_playground.sh` to refresh its standalone copy.

@@ -82,7 +82,7 @@ let headerKey = "",
   windowKey = "";
 function draw(scrolling = false) {
   if (!model) return;
-  if (editor) editor.blur();
+  if (editor && !editor.open) editor.blur();
   const previous = view;
   view = layout();
   const { columns, gutter, fixed, total } = view;
@@ -177,6 +177,14 @@ function draw(scrolling = false) {
     const row = order[r],
       value = model.value(row, i);
 
+    if (config["choices" + i] !== undefined && config.edit) {
+      el.classList.add("enum-cell");
+      el.dataset.picker = config["choices" + i] ? "…" : "▾";
+      el.setAttribute(
+        "aria-haspopup",
+        config["choices" + i] ? "dialog" : "listbox",
+      );
+    }
     const text = document.createElement("span");
     text.textContent = value;
     if (i === 103) {
