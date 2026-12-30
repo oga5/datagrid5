@@ -38,11 +38,14 @@ pub struct ColumnConfig {
     #[allow(dead_code)]
     pub internal_name: String, // Internal unique identifier
     pub width: f32,           // Column width in pixels
-    pub data_type: DataType,  // Data type (Text, Number, Date, Boolean)
-    pub editable: bool,       // Can cells in this column be edited
-    pub visible: bool,        // Is column visible
-    pub sortable: bool,       // Can column be sorted
-    pub filterable: bool,     // Can column be filtered
+    pub data_type: DataType,
+    pub choices: Vec<String>,
+    pub scale: u32,
+    pub format: super::format::DisplayFormat,
+    pub editable: bool,   // Can cells in this column be edited
+    pub visible: bool,    // Is column visible
+    pub sortable: bool,   // Can column be sorted
+    pub filterable: bool, // Can column be filtered
     validation_regex: Option<regex::Regex>,
     pub validation_pattern: Option<String>, // Regex pattern for validation (Rust regex syntax)
     pub validation_message: String,         // Error message when validation fails
@@ -55,6 +58,9 @@ impl ColumnConfig {
             internal_name,
             width: 100.0,
             data_type: DataType::Text,
+            choices: Vec::new(),
+            scale: 2,
+            format: Default::default(),
             editable: true,
             visible: true,
             sortable: true,
@@ -630,32 +636,13 @@ impl Grid {
         let mut row_values: Vec<(usize, CellValue)> = Vec::new();
 
         for row in 0..self.rows {
-            let value = self.get_value(row, col).clone();
+            let value = self.resolved(row, col);
             row_values.push((row, value));
         }
 
         // Sort rows based on column values
         row_values.sort_by(|(_, a), (_, b)| {
-            let cmp = match (a, b) {
-                (CellValue::Number(na), CellValue::Number(nb)) => {
-                    na.partial_cmp(nb).unwrap_or(std::cmp::Ordering::Equal)
-                }
-                (CellValue::Boolean(ba), CellValue::Boolean(bb)) => ba.cmp(bb),
-                (CellValue::Text(ta), CellValue::Text(tb)) => ta.cmp(tb),
-                (CellValue::Date(da), CellValue::Date(db)) => da.cmp(db),
-                (CellValue::Empty, CellValue::Empty) => std::cmp::Ordering::Equal,
-                (CellValue::Empty, _) => std::cmp::Ordering::Greater, // Empty values go to the end
-                (_, CellValue::Empty) => std::cmp::Ordering::Less,
-                // Mixed types: Number < Boolean < Date < Text
-                (CellValue::Number(_), _) => std::cmp::Ordering::Less,
-                (_, CellValue::Number(_)) => std::cmp::Ordering::Greater,
-                (CellValue::Boolean(_), CellValue::Date(_)) => std::cmp::Ordering::Less,
-                (CellValue::Boolean(_), CellValue::Text(_)) => std::cmp::Ordering::Less,
-                (CellValue::Date(_), CellValue::Boolean(_)) => std::cmp::Ordering::Greater,
-                (CellValue::Date(_), CellValue::Text(_)) => std::cmp::Ordering::Less,
-                (CellValue::Text(_), CellValue::Boolean(_)) => std::cmp::Ordering::Greater,
-                (CellValue::Text(_), CellValue::Date(_)) => std::cmp::Ordering::Greater,
-            };
+            let cmp = a.compare(b);
 
             if ascending {
                 cmp
@@ -729,7 +716,7 @@ impl Grid {
         for row in 0..self.rows {
             let mut values = Vec::new();
             for (col, _) in &self.sort_columns {
-                values.push(self.get_value(row, *col).clone());
+                values.push(self.resolved(row, *col));
             }
             row_values.push((row, values));
         }
@@ -744,25 +731,7 @@ impl Grid {
                 let a = &values_a[i];
                 let b = &values_b[i];
 
-                let cmp = match (a, b) {
-                    (CellValue::Number(na), CellValue::Number(nb)) => {
-                        na.partial_cmp(nb).unwrap_or(std::cmp::Ordering::Equal)
-                    }
-                    (CellValue::Boolean(ba), CellValue::Boolean(bb)) => ba.cmp(bb),
-                    (CellValue::Text(ta), CellValue::Text(tb)) => ta.cmp(tb),
-                    (CellValue::Date(da), CellValue::Date(db)) => da.cmp(db),
-                    (CellValue::Empty, CellValue::Empty) => std::cmp::Ordering::Equal,
-                    (CellValue::Empty, _) => std::cmp::Ordering::Greater,
-                    (_, CellValue::Empty) => std::cmp::Ordering::Less,
-                    (CellValue::Number(_), _) => std::cmp::Ordering::Less,
-                    (_, CellValue::Number(_)) => std::cmp::Ordering::Greater,
-                    (CellValue::Date(_), CellValue::Text(_)) => std::cmp::Ordering::Less,
-                    (CellValue::Date(_), CellValue::Boolean(_)) => std::cmp::Ordering::Less,
-                    (CellValue::Text(_), CellValue::Date(_)) => std::cmp::Ordering::Greater,
-                    (CellValue::Boolean(_), CellValue::Date(_)) => std::cmp::Ordering::Greater,
-                    (CellValue::Boolean(_), CellValue::Text(_)) => std::cmp::Ordering::Less,
-                    (CellValue::Text(_), CellValue::Boolean(_)) => std::cmp::Ordering::Greater,
-                };
+                let cmp = a.compare(b);
 
                 let final_cmp = if *ascending { cmp } else { cmp.reverse() };
 
@@ -856,20 +825,25 @@ impl Grid {
         if text.is_empty() {
             return Some(CellValue::Empty);
         }
-        match config.data_type {
-            DataType::Text => Some(CellValue::Text(text.into())),
-            DataType::Date => Some(CellValue::Date(text.into())),
-            DataType::Number => text
-                .parse::<f64>()
-                .ok()
-                .filter(|v| v.is_finite())
-                .map(CellValue::Number),
-            DataType::Boolean => match text {
-                "true" | "1" => Some(CellValue::Boolean(true)),
-                "false" | "0" => Some(CellValue::Boolean(false)),
-                _ => None,
-            },
+        let value = CellValue::parse(config.data_type, text, &config.choices, config.scale)?;
+        if let CellValue::Formula(source) = &value {
+            super::formula::evaluate(source, None, |r, c| {
+                if r >= self.row_count()
+                    || !matches!(
+                        self.column_configs.get(c)?.data_type,
+                        DataType::Number | DataType::Decimal | DataType::Integer
+                    )
+                {
+                    return None;
+                }
+                Some(rust_decimal::Decimal::ONE)
+            })?;
         }
+        Some(value)
+    }
+
+    pub fn accepts(&self, row: usize, col: usize, text: &str) -> bool {
+        self.valid_input(row, col, text) && self.parse_value(col, text).is_some()
     }
 
     pub fn valid_input(&self, row: usize, col: usize, text: &str) -> bool {

@@ -77,7 +77,27 @@ const fs = require("node:fs"),
       }),
       [2, 1, 150, 1, 2, 1],
     );
-    console.log("Canvas history OK");
+    assert.deepEqual(
+      await p.evaluate(() => {
+        g.clear_column_filters();
+        g.configure_column(10, '{"data_type":"integer"}');
+        g.configure_column(11, '{"data_type":"date"}');
+        g.select_cell(0, 10);
+        const before = g.get_undo_count();
+        try {
+          g.paste_cells("2\t2026-01-01\n3\t2026-02-29");
+        } catch (err) {
+          return [
+            g.get_undo_count() - before,
+            g.get_cell_value(0, 10),
+            g.get_cell_value(0, 11),
+            g.get_cell_value(1, 10),
+          ];
+        }
+      }),
+      [0, "", "", ""],
+    );
+    console.log("Canvas history and atomic paste OK");
   } finally {
     await b.close();
   }

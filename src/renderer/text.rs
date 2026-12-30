@@ -478,7 +478,7 @@ impl TextRenderer {
         let is_frozen_row = row < grid.frozen_rows;
         let is_frozen_col = col < grid.frozen_cols;
         // Early return for empty cells
-        let text = grid.get_value_string(row, col);
+        let text = grid.display_text(row, col);
         if text.is_empty() {
             return;
         }
@@ -532,7 +532,7 @@ impl TextRenderer {
         search_results: &[(usize, usize)],
         current_search_index: Option<usize>,
     ) {
-        let text = grid.get_value_string(row, col);
+        let text = grid.display_text(row, col);
         if text.is_empty() {
             return;
         }

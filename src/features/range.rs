@@ -42,10 +42,7 @@ impl Grid {
                 if len < 2 {
                     return None;
                 }
-                let number = |k| match source(lane, k) {
-                    CellValue::Number(n) => Some(n),
-                    _ => None,
-                };
+                let number = |k| source(lane, k).number();
                 let a = number(0)?;
                 let step = number(1)? - a;
                 (2..len)
@@ -108,13 +105,17 @@ impl Grid {
         for &r in rows {
             for c in col..col.saturating_add(width).min(self.col_count()) {
                 if let Some(cell) = self.get_cell(r as usize, c) {
-                    match &cell.value {
-                        CellValue::Empty => continue,
-                        CellValue::Number(n) => {
-                            sum += n;
-                            numbers += 1.;
-                        }
-                        _ => {}
+                    if cell.value.is_empty() {
+                        continue;
+                    }
+                    let number = if matches!(cell.value, CellValue::Formula(_)) {
+                        self.resolved(r as usize, c).number()
+                    } else {
+                        cell.value.number()
+                    };
+                    if let Some(n) = number {
+                        sum += n;
+                        numbers += 1.;
                     }
                     count += 1.;
                 }

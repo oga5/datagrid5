@@ -13,6 +13,26 @@ pub struct Playground {
 
 #[wasm_bindgen]
 impl Playground {
+    /// Configure types on empty columns. Formats can be changed independently.
+    pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
+        self.grid.configure_column(col, json)
+    }
+    pub fn display_value(&self, row: usize, col: usize) -> String {
+        self.grid.display_text(row, col)
+    }
+    pub fn column_type(&self, col: usize) -> String {
+        self.grid
+            .get_column_config(col)
+            .map_or("", |c| c.data_type.name())
+            .into()
+    }
+    pub fn column_choices(&self, col: usize) -> String {
+        self.grid.get_column_config(col).map_or_else(
+            || "[]".into(),
+            |c| serde_json::to_string(&c.choices).unwrap(),
+        )
+    }
+
     #[wasm_bindgen(constructor)]
     pub fn new(rows: usize, cols: usize) -> Self {
         let mut grid = Grid::new(rows, cols);
@@ -35,9 +55,25 @@ impl Playground {
         for (r, row) in data.into_iter().enumerate() {
             for (c, value) in row.into_iter().enumerate() {
                 let cell = match value {
-                    serde_json::Value::String(s) => CellValue::Text(s),
-                    serde_json::Value::Number(n) => CellValue::Number(n.as_f64().unwrap()),
-                    _ => return Err(JsValue::from_str("Expected text or number")),
+                    serde_json::Value::Number(n)
+                        if self
+                            .grid
+                            .column_configs
+                            .get(c)
+                            .is_some_and(|cfg| cfg.data_type == DataType::Number) =>
+                    {
+                        CellValue::Number(n.as_f64().unwrap())
+                    }
+                    serde_json::Value::Null => CellValue::Empty,
+                    _ => {
+                        let text = value
+                            .as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| value.to_string());
+                        self.grid
+                            .parse_value(c, &text)
+                            .ok_or_else(|| JsValue::from_str("Invalid sample value"))?
+                    }
                 };
                 self.grid.set_value(start + r, c, cell);
             }
@@ -198,14 +234,15 @@ impl Playground {
         let values: std::collections::BTreeSet<_> = self
             .matching_rows(limit, query, Some(col))
             .into_iter()
-            .map(|r| self.value(r as usize, col))
+            .map(|r| self.grid.resolved(r as usize, col).to_string())
             .collect();
         serde_json::to_string(&values).unwrap()
     }
     pub fn visible_rows(&self, limit: usize, query: &str) -> Vec<u32> {
         self.matching_rows(limit, query, None)
     }
-    /// Returns height, width and skipped count, or an empty array on invalid TSV.
+    /// Success: [height, width, computed cells]. Invalid input: [0,0,1,row offset,column].
+    /// A malformed TSV returns [] and an out-of-bounds paste returns [0,0,0].
     pub fn paste_range(
         &mut self,
         rows: &[u32],
@@ -229,6 +266,22 @@ impl Playground {
             return vec![0, 0, 0];
         }
         let mut changes = Vec::new();
+        // Validate even computed and aliased cells before the first mutation.
+        for (r, &index) in rows.iter().take(height).enumerate() {
+            let fields = &data[if single { 0 } else { r }];
+            for i in 0..if single { width } else { fields.len() } {
+                let c = col + i;
+                let text = &fields[if single { 0 } else { i }];
+                let aliases_month = c == 3
+                    && self.grid.col_count() >= 20
+                    && col + (if single { width } else { fields.len() }) <= 8;
+                if !self.grid.accepts(index as usize, c, text)
+                    || (aliases_month && !self.grid.accepts(index as usize, 8, text))
+                {
+                    return vec![0, 0, 1, r as u32, c as u32];
+                }
+            }
+        }
         let mut skipped = 0;
         for (r, &index) in rows.iter().take(height).enumerate() {
             let row = index as usize;
@@ -362,8 +415,12 @@ mod tests {
         assert!(data.undo());
         assert_eq!(data.value(0, 1), "D");
         assert_eq!(data.value(2, 0), "A");
-        assert_eq!(data.paste_range(&[0], 3, 3, 1, 3, "bad\t10\t12")[2], 2);
-        assert_eq!(data.value(0, 4), "10");
+        assert_eq!(
+            data.paste_range(&[0], 3, 3, 1, 3, "bad\t10\t12"),
+            [0, 0, 1, 0, 3]
+        );
+        assert_eq!(data.value(0, 4), "");
+        assert!(data.can_redo());
     }
     #[test]
     fn explicit_month_wins_over_alias() {
@@ -496,5 +553,75 @@ mod tests {
         assert_eq!(data.value(1, 3), "30");
         assert!(data.redo());
         assert_eq!(data.value(1, 3), "45");
+    }
+}
+
+#[cfg(test)]
+mod typed_tests {
+    use super::*;
+    #[test]
+    fn atomic_paste_and_recalculation() {
+        let mut p = Playground::new(2, 12);
+        for (col, opts) in [
+            (8, r#"{"data_type":"integer"}"#),
+            (9, r#"{"data_type":"decimal","scale":2}"#),
+            (
+                10,
+                r#"{"data_type":"formula","format":{"currency":"¥","decimals":2,"grouping":true}}"#,
+            ),
+        ] {
+            assert!(p.configure_column(col, opts));
+        }
+        let rows = &[1, 0];
+        assert_eq!(
+            p.paste_range(rows, 8, 4, 1, 1, "2\t750.25\t=@I*@J\n3\t4\t=J1/(I1-1)"),
+            [2, 3, 0]
+        );
+        assert_eq!(p.display_value(1, 10), "¥1,500.50");
+        assert_eq!(p.display_value(0, 10), "¥2.00");
+        assert!(p.edit(1, 8, "4"));
+        assert_eq!(p.display_value(1, 10), "¥3,001.00");
+        assert!(p.undo());
+        let before = p.copy_range(rows, 0, 12);
+        for (col, h, w, text) in [
+            (8, 1, 1, "7\t9\n4\t1.234"),
+            (8, 2, 2, "1.1"),
+            (7, 2, 2, "bad"),
+            (8, 1, 1, "1\t2\t=K1"),
+            (8, 1, 1, "1\t2\t=(@I+"),
+            (3, 1, 1, "1\tbad"),
+            (3, 1, 1, "bad\t2\t3\tA\tB\t5"),
+        ] {
+            assert_eq!(p.paste_range(rows, col, 12 - col, h, w, text).len(), 5);
+            assert_eq!(p.copy_range(rows, 0, 12), before);
+            assert!(p.can_redo());
+        }
+        assert!(p.redo());
+        assert_eq!(p.value(1, 8), "4");
+        assert!(p.undo());
+        assert!(p.undo());
+        assert!(!p.can_undo());
+    }
+    #[test]
+    fn strict_types() {
+        let mut p = Playground::new(1, 1);
+        for (kind, good, bad) in [
+            ("integer", "9223372036854775807", "9223372036854775808"),
+            ("decimal", "-1.25", "1.251"),
+            ("date", "2024-02-29", "2025-02-29"),
+            ("time", "23:59", "24:00"),
+            ("datetime", "2026-01-01T00:00", "2026-04-31T10:00"),
+            ("enum", "yes", "other"),
+            ("boolean", "1", "yes"),
+            ("number", "-2.51", "NaN"),
+            ("formula", "=2*(1+3)", "=A1"),
+        ] {
+            assert!(
+                p.configure_column(0, &format!(r#"{{"data_type":"{kind}","choices":["yes"]}}"#))
+            );
+            assert!(p.grid.accepts(0, 0, good), "{kind}");
+            assert!(!p.grid.accepts(0, 0, bad), "{kind}");
+            assert!(p.grid.accepts(0, 0, ""));
+        }
     }
 }

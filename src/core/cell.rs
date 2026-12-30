@@ -1,50 +1,171 @@
+use chrono::{NaiveDate, NaiveTime};
+use rust_decimal::Decimal;
 use std::fmt;
 
-/// Data type for column configuration
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum DataType {
     Text,
     Number,
+    Integer,
+    Decimal,
     Date,
+    Time,
+    DateTime,
     Boolean,
+    Enum,
+    Formula,
+}
+impl DataType {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Number => "number",
+            Self::Integer => "integer",
+            Self::Decimal => "decimal",
+            Self::Date => "date",
+            Self::Time => "time",
+            Self::DateTime => "datetime",
+            Self::Boolean => "boolean",
+            Self::Enum => "enum",
+            Self::Formula => "formula",
+        }
+    }
 }
 
-/// Represents the value stored in a grid cell
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum CellValue {
     #[default]
     Empty,
     Text(String),
     Number(f64),
+    Integer(i64),
+    Decimal(Decimal),
     Boolean(bool),
-    Date(String), // ISO 8601 format: YYYY-MM-DD or YYYY-MM-DD HH:MM:SS
+    Date(String),
+    Time(String),
+    DateTime(String),
+    Enum(String),
+    Formula(String),
 }
 
-impl PartialEq for CellValue {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (CellValue::Empty, CellValue::Empty) => true,
-            (CellValue::Text(a), CellValue::Text(b)) => a == b,
-            (CellValue::Number(a), CellValue::Number(b)) => a == b,
-            (CellValue::Boolean(a), CellValue::Boolean(b)) => a == b,
-            (CellValue::Date(a), CellValue::Date(b)) => a == b,
-            _ => false,
+fn date(s: &str) -> Option<String> {
+    let date = NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()?;
+    (date.to_string() == s && !s.starts_with("0000") && s.len() == 10).then(|| s.to_string())
+}
+fn time(s: &str) -> Option<String> {
+    let fmt = match s.len() {
+        5 => "%H:%M",
+        8 => "%H:%M:%S",
+        _ => return None,
+    };
+    let t = NaiveTime::parse_from_str(s, fmt).ok()?;
+    (t.format(fmt).to_string() == s && !s.ends_with(":60")).then(|| t.to_string())
+}
+impl CellValue {
+    pub fn parse(kind: DataType, s: &str, choices: &[String], scale: u32) -> Option<Self> {
+        if s.is_empty() {
+            return Some(Self::Empty);
+        }
+        Some(match kind {
+            DataType::Text => Self::Text(s.into()),
+            DataType::Number => Self::Number(s.parse::<f64>().ok().filter(|n| n.is_finite())?),
+            DataType::Integer => Self::Integer(s.parse().ok()?),
+            DataType::Decimal => {
+                let body = s.strip_prefix(['+', '-']).unwrap_or(s);
+                if !body.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+                    || body.ends_with('.')
+                    || body.starts_with('.')
+                    || body
+                        .split_once('.')
+                        .is_some_and(|(_, fraction)| fraction.len() > scale as usize)
+                {
+                    return None;
+                }
+                let mut value = Decimal::from_str_exact(s).ok()?;
+                value.rescale(scale);
+                if value.scale() != scale {
+                    return None;
+                }
+                Self::Decimal(value)
+            }
+            DataType::Boolean => match s.to_ascii_lowercase().as_str() {
+                "true" | "1" => Self::Boolean(true),
+                "false" | "0" => Self::Boolean(false),
+                _ => return None,
+            },
+            DataType::Date => Self::Date(date(s)?),
+            DataType::Time => Self::Time(time(s)?),
+            DataType::DateTime => {
+                let (d, t) = s.split_once(['T', ' '])?;
+                Self::DateTime(format!("{}T{}", date(d)?, time(t)?))
+            }
+            DataType::Enum => Self::Enum(choices.iter().find(|v| v.as_str() == s)?.clone()),
+            DataType::Formula => Self::Formula(s.to_string()),
+        })
+    }
+    pub fn is_empty(&self) -> bool {
+        matches!(self, Self::Empty)
+    }
+    pub fn kind(&self) -> Option<DataType> {
+        Some(match self {
+            Self::Empty => return None,
+            Self::Text(_) => DataType::Text,
+            Self::Number(_) => DataType::Number,
+            Self::Integer(_) => DataType::Integer,
+            Self::Decimal(_) => DataType::Decimal,
+            Self::Boolean(_) => DataType::Boolean,
+            Self::Date(_) => DataType::Date,
+            Self::Time(_) => DataType::Time,
+            Self::DateTime(_) => DataType::DateTime,
+            Self::Enum(_) => DataType::Enum,
+            Self::Formula(_) => DataType::Formula,
+        })
+    }
+    pub fn number(&self) -> Option<f64> {
+        use rust_decimal::prelude::ToPrimitive;
+        match self {
+            Self::Number(n) => Some(*n),
+            Self::Integer(n) => Some(*n as f64),
+            Self::Decimal(n) => n.to_f64(),
+            _ => None,
+        }
+    }
+    pub fn compare(&self, b: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        match (self, b) {
+            (Self::Empty, Self::Empty) => Ordering::Equal,
+            (Self::Empty, _) => Ordering::Greater,
+            (_, Self::Empty) => Ordering::Less,
+            (Self::Integer(a), Self::Integer(b)) => a.cmp(b),
+            (Self::Decimal(a), Self::Decimal(b)) => a.cmp(b),
+            (Self::Text(a), Self::Text(b))
+            | (Self::Enum(a), Self::Enum(b))
+            | (Self::Date(a), Self::Date(b))
+            | (Self::DateTime(a), Self::DateTime(b))
+            | (Self::Time(a), Self::Time(b)) => a.cmp(b),
+            _ => match (self.number(), b.number()) {
+                (Some(x), Some(y)) => x.total_cmp(&y),
+                (Some(_), _) => Ordering::Less,
+                (_, Some(_)) => Ordering::Greater,
+                _ => self.to_string().cmp(&b.to_string()),
+            },
         }
     }
 }
-
-impl CellValue {
-    pub fn is_empty(&self) -> bool {
-        matches!(self, CellValue::Empty)
-    }
-}
-
 impl fmt::Display for CellValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => Ok(()),
-            Self::Text(s) | Self::Date(s) => f.write_str(s),
+            Self::Text(s)
+            | Self::Date(s)
+            | Self::Time(s)
+            | Self::DateTime(s)
+            | Self::Enum(s)
+            | Self::Formula(s) => f.write_str(s),
             Self::Number(n) => write!(f, "{n}"),
+            Self::Integer(n) => write!(f, "{n}"),
+            Self::Decimal(n) => write!(f, "{n}"),
             Self::Boolean(b) => write!(f, "{b}"),
         }
     }

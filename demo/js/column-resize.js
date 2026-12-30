@@ -87,11 +87,13 @@ function autoFit(i) {
     for (const row of order) {
       const v = model.value(row, i);
       const display =
-        v && (i === 3 || i === 5 || i >= 8)
-          ? currency(v)
-          : i === 4 && v
-            ? (+v >= 0 ? "↗ +" : "↘ ") + v + "%"
-            : v;
+        i >= 100
+          ? model.display_value(row, i)
+          : v && (i === 3 || i === 5 || i >= 8)
+            ? currency(v)
+            : i === 4 && v
+              ? (+v >= 0 ? "↗ +" : "↘ ") + v + "%"
+              : v;
       width = Math.max(width, ctx.measureText(display).width + extra);
       if (width >= 1200) break;
     }

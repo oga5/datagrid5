@@ -2,6 +2,28 @@ use crate::*;
 
 #[wasm_bindgen]
 impl DataGrid {
+    /// Configure types on empty columns. Formats can be changed independently.
+    pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
+        let ok = self.grid.configure_column(col, json);
+        self.needs_full_render |= ok;
+        ok
+    }
+    pub fn display_value(&self, row: usize, col: usize) -> String {
+        self.grid.display_text(row, col)
+    }
+    pub fn column_type(&self, col: usize) -> String {
+        self.grid
+            .get_column_config(col)
+            .map_or("", |c| c.data_type.name())
+            .into()
+    }
+    pub fn column_choices(&self, col: usize) -> String {
+        self.grid.get_column_config(col).map_or_else(
+            || "[]".into(),
+            |c| serde_json::to_string(&c.choices).unwrap(),
+        )
+    }
+
     pub fn column_widths(&self) -> Vec<f32> {
         (0..self.grid.col_count())
             .map(|c| self.grid.col_width(c))

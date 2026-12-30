@@ -147,13 +147,8 @@ impl DataGrid {
 
                 let col_width = col_config["width"].as_f64().unwrap_or(100.0) as f32;
 
-                let data_type = match col_config["data_type"].as_str() {
-                    Some("number") => DataType::Number,
-                    Some("date") => DataType::Date,
-                    Some("boolean") => DataType::Boolean,
-                    _ => DataType::Text,
-                };
-
+                let data_type = serde_json::from_value::<DataType>(col_config["data_type"].clone())
+                    .unwrap_or(DataType::Text);
                 let editable = col_config["editable"].as_bool().unwrap_or(true);
                 let visible = col_config["visible"].as_bool().unwrap_or(true);
                 let sortable = col_config["sortable"].as_bool().unwrap_or(true);
@@ -162,6 +157,11 @@ impl DataGrid {
                 let mut config = ColumnConfig::new(display_name, internal_name);
                 config.width = col_width;
                 config.data_type = data_type;
+                config.choices =
+                    serde_json::from_value(col_config["choices"].clone()).unwrap_or_default();
+                config.scale = col_config["scale"].as_u64().unwrap_or(2).min(28) as u32;
+                config.format =
+                    serde_json::from_value(col_config["format"].clone()).unwrap_or_default();
                 config.editable = editable;
                 config.visible = visible;
                 config.sortable = sortable;
@@ -676,6 +676,11 @@ impl DataGrid {
         }
         let count = cells.len();
         if count > 0 {
+            self.needs_full_render |= self
+                .grid
+                .column_configs
+                .iter()
+                .any(|c| c.data_type == DataType::Formula);
             self.undo_redo
                 .record_action(EditAction::SetMultipleCells { cells });
         }
@@ -780,40 +785,30 @@ impl DataGrid {
                 continue;
             }
 
-            // Get column data type if configured
-            let expected_type = self
-                .grid
-                .get_column_config(col)
-                .map(|c| c.data_type.clone());
-
-            let cell_value = match &cell_data["value"] {
+            let raw = &cell_data["value"];
+            let cell_value = match raw {
                 serde_json::Value::Null => CellValue::Empty,
-                serde_json::Value::String(s) => {
-                    // Convert based on column data type
-                    match expected_type {
-                        Some(DataType::Number) => {
-                            if let Ok(n) = s.parse::<f64>() {
-                                CellValue::Number(n)
-                            } else {
-                                CellValue::Text(s.clone())
-                            }
-                        }
-                        Some(DataType::Date) => CellValue::Date(s.clone()),
-                        Some(DataType::Boolean) => CellValue::Boolean(s == "true" || s == "1"),
-                        _ => CellValue::Text(s.clone()),
-                    }
+                serde_json::Value::Number(n)
+                    if self.grid.column_configs[col].data_type == DataType::Text =>
+                {
+                    CellValue::Number(n.as_f64().unwrap())
                 }
-                serde_json::Value::Number(n) => {
-                    if let Some(f) = n.as_f64() {
-                        CellValue::Number(f)
-                    } else {
-                        CellValue::Empty
-                    }
+                serde_json::Value::Bool(b)
+                    if self.grid.column_configs[col].data_type == DataType::Text =>
+                {
+                    CellValue::Boolean(*b)
                 }
-                serde_json::Value::Bool(b) => CellValue::Boolean(*b),
-                _ => CellValue::Empty,
+                _ => {
+                    let text = raw
+                        .as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| raw.to_string());
+                    let Some(value) = self.grid.parse_value(col, &text) else {
+                        continue;
+                    };
+                    value
+                }
             };
-
             self.grid.set_value(row, col, cell_value.clone());
             self.dirty_cells.insert((row, col));
             loaded_count += 1;
@@ -1783,7 +1778,7 @@ impl DataGrid {
         let mut max_text_width = 0.0_f32;
 
         for row in 0..self.grid.row_count() {
-            let text = self.grid.get_value_string(row, col);
+            let text = self.grid.display_text(row, col);
             if !text.is_empty() {
                 let text_width = self.text_renderer.measure_text(&text);
                 max_text_width = max_text_width.max(text_width);
@@ -2091,21 +2086,7 @@ impl DataGrid {
                 if let Some(_cell) = self.grid.get_cell(row, col) {
                     let value = self.grid.get_value(row, col);
                     if !matches!(value, CellValue::Empty) {
-                        let (value_str, type_str) = match value {
-                            CellValue::Text(s) => (s.clone(), "text"),
-                            CellValue::Number(n) => (n.to_string(), "number"),
-                            CellValue::Boolean(b) => (b.to_string(), "boolean"),
-                            CellValue::Date(d) => (d.clone(), "date"),
-                            CellValue::Empty => continue,
-                        };
-
-                        data.push(format!(
-                            r#"{{"row":{},"col":{},"value":"{}","type":"{}"}}"#,
-                            row,
-                            col,
-                            value_str.replace("\"", "\\\""),
-                            type_str
-                        ));
+                        data.push(serde_json::json!({"row":row,"col":col,"value":value.to_string(),"type":value.kind().unwrap().name()}).to_string());
                     }
                 }
             }
@@ -2133,21 +2114,7 @@ impl DataGrid {
                 if let Some(_cell) = self.grid.get_cell(row, col) {
                     let value = self.grid.get_value(row, col);
                     if !matches!(value, CellValue::Empty) {
-                        let (value_str, type_str) = match value {
-                            CellValue::Text(s) => (s.clone(), "text"),
-                            CellValue::Number(n) => (n.to_string(), "number"),
-                            CellValue::Boolean(b) => (b.to_string(), "boolean"),
-                            CellValue::Date(d) => (d.clone(), "date"),
-                            CellValue::Empty => continue,
-                        };
-
-                        data.push(format!(
-                            r#"{{"row":{},"col":{},"value":"{}","type":"{}"}}"#,
-                            row,
-                            col,
-                            value_str.replace("\"", "\\\""),
-                            type_str
-                        ));
+                        data.push(serde_json::json!({"row":row,"col":col,"value":value.to_string(),"type":value.kind().unwrap().name()}).to_string());
                     }
                 }
             }
@@ -2174,34 +2141,18 @@ impl DataGrid {
                 continue;
             }
 
-            let cell_value = match cell_data["type"].as_str() {
-                Some("text") => {
-                    CellValue::Text(cell_data["value"].as_str().unwrap_or("").to_string())
-                }
-                Some("number") => {
-                    let val = cell_data["value"]
-                        .as_f64()
-                        .or_else(|| {
-                            cell_data["value"]
-                                .as_str()
-                                .and_then(|s| s.parse::<f64>().ok())
-                        })
-                        .unwrap_or(0.0);
-                    CellValue::Number(val)
-                }
-                Some("boolean") => {
-                    let val = cell_data["value"]
-                        .as_bool()
-                        .or_else(|| cell_data["value"].as_str().map(|s| s == "true"))
-                        .unwrap_or(false);
-                    CellValue::Boolean(val)
-                }
-                Some("date") => {
-                    CellValue::Date(cell_data["value"].as_str().unwrap_or("").to_string())
-                }
-                _ => CellValue::Empty,
+            let raw = &cell_data["value"];
+            let text = raw
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| raw.to_string());
+            let config = &self.grid.column_configs[col];
+            let kind =
+                serde_json::from_value(cell_data["type"].clone()).unwrap_or(config.data_type);
+            let Some(cell_value) = CellValue::parse(kind, &text, &config.choices, config.scale)
+            else {
+                continue;
             };
-
             self.grid.set_value(row, col, cell_value);
             self.dirty_cells.insert((row, col));
             updated_count += 1;

@@ -526,7 +526,8 @@ input[role="switch"]:checked:before {
   background: #eef0f5;
   color: #69748b;
 }
-.cell input {
+.cell select,
+.cell input:not([type="checkbox"]) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -658,7 +659,8 @@ pre {
   overflow: hidden;
   user-select: none;
 }
-.cell input {
+.cell select,
+.cell input:not([type="checkbox"]) {
   user-select: text;
 }
 .at-edge .head,
@@ -973,4 +975,37 @@ footer > span:not(#stats) {
 #filterSort button {
   flex: 1;
   justify-content: flex-start;
+}
+#showTypes {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid #cbd8fa;
+  border-radius: 7px;
+  background: #f2f6ff;
+  color: #245ac7;
+  padding: 8px;
+  font-weight: 600;
+}
+.cell input[type="checkbox"] {
+  margin: auto;
+  width: 17px;
+  height: 17px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+#cellError {
+  position: fixed;
+  z-index: 100;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  background: #fff1f1;
+  color: #921e32;
+  border: 1px solid #ebacb8;
+  border-radius: 10px;
+  padding: 12px 18px;
+  box-shadow: 0 4px 16px #20263a20;
+  pointer-events: none;
 }

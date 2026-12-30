@@ -87,12 +87,8 @@ impl DataGrid {
         })?;
         if data.len() == 1 && data[0].len() == 1 && !self.selection.is_empty() {
             let value = data[0][0].as_ref();
-            self.apply_edits(
-                self.selection
-                    .get_cells()
-                    .into_iter()
-                    .map(|(r, c)| (r, c, value)),
-            );
+            let cells = self.selection.get_cells_sorted();
+            self.paste_checked(cells.iter().map(|&(r, c)| (r, c, value)))?;
             return Ok(());
         }
 
@@ -108,13 +104,41 @@ impl DataGrid {
             });
         };
 
-        self.apply_edits(crate::features::clipboard::paste_entries(
-            &data,
-            start_row,
-            start_col,
-            self.grid.row_count(),
-            self.grid.col_count(),
-        ));
+        let rows = self.grid.row_count();
+        let cols = self.grid.col_count();
+        if data.len() > rows.saturating_sub(start_row)
+            || data
+                .iter()
+                .any(|line| line.len() > cols.saturating_sub(start_col))
+        {
+            return Err(GridError::PasteFailed {
+                reason: "Paste exceeds grid bounds".into(),
+            });
+        }
+        self.paste_checked(crate::features::clipboard::paste_entries(
+            &data, start_row, start_col, rows, cols,
+        ))
+    }
+}
+
+impl DataGrid {
+    fn paste_checked<'a>(
+        &mut self,
+        entries: impl Iterator<Item = (usize, usize, &'a str)> + Clone,
+    ) -> Result<(), GridError> {
+        for (row, col, text) in entries.clone() {
+            if !self.grid.accepts(row, col, text) {
+                return Err(GridError::PasteFailed {
+                    reason: format!(
+                        "{}{}: invalid {} value or protected cell",
+                        Grid::get_col_name(col),
+                        row + 1,
+                        self.column_type(col)
+                    ),
+                });
+            }
+        }
+        self.apply_edits(entries);
         Ok(())
     }
 }

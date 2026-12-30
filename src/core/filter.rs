@@ -64,7 +64,7 @@ impl Filters {
     pub fn matches(&self, grid: &Grid, row: usize, except: Option<usize>) -> bool {
         !self.enabled
             || self.columns.iter().all(|(&col, rule)| {
-                Some(col) == except || rule.matches(&grid.get_value_string(row, col))
+                Some(col) == except || rule.matches(&grid.resolved(row, col).to_string())
             })
     }
 }

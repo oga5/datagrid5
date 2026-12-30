@@ -96,11 +96,21 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
         (_, i) =>
           latestYear - Math.floor(i / 12) + "年" + (12 - (i % 12)) + "月",
       ),
+      "数量 (CW)",
+      "単価 (CX)",
+      "金額 (数式)",
+      "確認済",
+      "区分",
+      "日付",
+      "時刻",
+      "日時",
+      "比率",
+      "メモ",
     ];
     const fmt = new Intl.NumberFormat("ja-JP");
     const currency = (n) => "¥" + fmt.format(n);
     const ROWS = 10000,
-      COLS = 100;
+      COLS = 110;
     function sample(i) {
       const k = i % names.length;
       let seed = i + 312;
@@ -138,8 +148,18 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
           "渡辺 悠",
           "小林 翔太",
         ][i % 6],
-        "2026/12/" + String(28 - (i % 28)).padStart(2, "0"),
+        "2026-12-" + String(28 - (i % 28)).padStart(2, "0"),
         ...months,
+        (i % 12) + 1,
+        "1250.50",
+        "=@CW*@CX",
+        i % 2 === 0,
+        ["標準", "優先", "保留"][i % 3],
+        "2026-12-30",
+        "09:30:00",
+        "2026-12-30T09:30:00",
+        0.125,
+        "サンプル",
       ];
     }
 

@@ -89,7 +89,7 @@ const openFilter = (() => {
   let col, numeric, values, matches, chosen, page;
   function display(value) {
     if (value === "") return "（空白）";
-    if (!numeric) return value;
+    if (!numeric || col >= 100) return value;
     return col === 4 ? value + "%" : currency(value);
   }
   function validate() {
@@ -251,7 +251,9 @@ const openFilter = (() => {
   };
   return function open(i, trigger) {
     col = i;
-    numeric = [3, 4, 5].includes(i) || i >= firstMonth;
+    numeric = ["number", "decimal", "integer", "formula"].includes(
+      model.column_type(i),
+    );
     const rule = columnFilters[i];
     const [op, operand] =
       rule === "nonEmpty" ? [rule] : Object.entries(rule ?? { values: [] })[0];

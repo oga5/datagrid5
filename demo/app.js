@@ -4,6 +4,25 @@ async function start() {
   $("download").disabled = true;
   await wasm_bindgen({ module_or_path: engineBytes });
   const data = new wasm_bindgen.Playground(ROWS, COLS);
+  const money = { currency: "¥", grouping: true, decimals: 2 };
+  const schema = {
+    2: { data_type: "enum", choices: ["契約中", "商談中", "検討中", "休止中"] },
+    7: { data_type: "date" },
+    100: { data_type: "integer", format: { grouping: true } },
+    101: { data_type: "decimal", scale: 2, format: money },
+    102: { data_type: "formula", format: money },
+    103: { data_type: "boolean" },
+    104: { data_type: "enum", choices: ["標準", "優先", "保留"] },
+    105: { data_type: "date" },
+    106: { data_type: "time" },
+    107: { data_type: "datetime" },
+    108: { data_type: "number", format: { percent: true, decimals: 1 } },
+    109: { data_type: "text" },
+  };
+  for (const [col, options] of Object.entries(schema)) {
+    if (!data.configure_column(Number(col), JSON.stringify(options)))
+      throw new Error(titles[col]);
+  }
   for (let i = 0; i < ROWS; i += 250) {
     data.load(
       i,

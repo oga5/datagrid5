@@ -25,6 +25,37 @@ grid.onpaste = (e) => {
   e.preventDefault();
   applyPaste(e.clipboardData.getData("text/plain"));
 };
+let errorTimer;
+function showError(message) {
+  const alert = $("cellError");
+  alert.textContent = message;
+  alert.hidden = false;
+  clearTimeout(errorTimer);
+  errorTimer = setTimeout(() => (alert.hidden = true), 7000);
+}
+function reportCellError(r, i, action) {
+  const hint = {
+    number: "数値",
+    integer: "整数",
+    decimal: "小数第2位までの数値",
+    boolean: "true / false / 1 / 0",
+    date: "日付 (YYYY-MM-DD)",
+    time: "時刻 (HH:MM:SS)",
+    datetime: "日時 (YYYY-MM-DD HH:MM:SS)",
+    enum: JSON.parse(model.column_choices(i)).join(" / "),
+    formula: "数式 (例 =@CW*@CX)",
+  };
+  showError(
+    action +
+      "を中止しました。" +
+      (r + 1) +
+      "行目「" +
+      titles[i] +
+      "」には " +
+      (hint[model.column_type(i)] || "有効な値") +
+      " を入力してください。",
+  );
+}
 function applyPaste(text, target = bounds(), expanded = null) {
   if (!config.edit) return;
   const { top, bottom, left, right } = target;
@@ -37,13 +68,18 @@ function applyPaste(text, target = bounds(), expanded = null) {
     right - left + 1,
     text,
   );
+  $("cellError").hidden = true;
+  if (result.length === 5) {
+    reportCellError(top + result[3], result[4], "貼り付け");
+    return;
+  }
   if (!result.length) {
-    $("pos").textContent = "引用符が不正なため貼り付けを中止しました";
+    showError("引用符が不正なため貼り付けを中止しました");
     return;
   }
   const [height, width, skipped] = result;
   if (!height) {
-    $("pos").textContent = "表の範囲を超えるため貼り付けを中止しました";
+    showError("表の範囲を超えるため貼り付けを中止しました");
     return;
   }
   copied = null;
@@ -59,6 +95,5 @@ function applyPaste(text, target = bounds(), expanded = null) {
       endI: expanded.right,
     };
   filter(false);
-  if (skipped)
-    $("pos").textContent = skipped + " セルをスキップ（数値以外・自動計算列）";
+  if (skipped) $("pos").textContent = skipped + " セルをスキップ（自動計算列）";
 }

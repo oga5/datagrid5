@@ -55,3 +55,28 @@ The toolbar's 複数列ソート dialog edits a draft list of columns, direction
 Enable フィルター in the 操作 settings. Open a header dropdown or press Alt+Down in a selected cell. Choose values (including blanks), search across all pages, or use a text or numeric condition. Searching selects the matching candidates. The list shows up to 100 values per page. A column matches any checked value, and rows must match every filtered column. Candidate lists respect the company search and filters on other columns.
 
 The active filter bar shows the row count and opens each applied condition. Clear one column, clear all, or switch filtering off. Each change uses the same undo and redo history as sorting, column resizing and editing. Switching off clears the conditions, and Undo restores them. CSV export and range operations use the filtered rows.
+
+## Typed columns and paste validation
+
+The default view is 100 columns by 10,000 rows. Choose **データ型を試す** in settings to show 110 columns and jump to the ten examples. Double-click to edit a value. The checkbox updates on click. The sample amount uses `=@CW*@CX` to multiply quantity and unit price on the same row.
+
+Configure empty columns before loading data with `configure_column(index, JSON.stringify(options))`. The method returns false for an invalid configuration. Display formats can also be changed on populated columns.
+
+| data_type | Accepted values |
+| --- | --- |
+| text | Any text |
+| number | Finite floating-point number |
+| integer | Signed 64-bit integer |
+| decimal | Fixed-point decimal with at most `scale` fractional digits (default 2) |
+| date | Valid YYYY-MM-DD |
+| time | HH:MM or HH:MM:SS |
+| datetime | Date and time separated by T or a space |
+| boolean | true, false, 1, 0 |
+| enum | Exact entry in the `choices` array |
+| formula | Leading =, arithmetic (+ - * /), parentheses, decimal literals, numeric column references |
+
+Formula references use grid coordinates such as A1 before filtering, or @A for the current row. References to other formulas and spreadsheet functions are unsupported. Syntax and reference types are checked before paste. Evaluation errors such as division by zero display #ERROR!.
+
+For example, `{"data_type":"decimal","scale":2,"format":{"currency":"¥","grouping":true,"decimals":2}}` displays 1250.5 as ¥1,250.50. The format option `percent` multiplies by 100 for display. Copy uses the underlying value or formula without display symbols. Empty fields clear cells.
+
+Both paste APIs validate every destination before writing, including when filling a selection from one value. Invalid input leaves the grid and history unchanged. The playground identifies the first invalid cell in view order. Valid pasted values in the computed change and trend columns are ignored and the grid derives those values from monthly sales. A successful paste with changes is one undo step.

@@ -241,6 +241,11 @@ export class DataGridWrapper {
             this.options.rows,
             this.options.cols
         );
+        this.options.columns?.forEach((column, index) => {
+            if (column && !this.grid.configure_column(index, JSON.stringify(column))) {
+                throw new Error('Invalid column configuration at index ' + index);
+            }
+        });
     }
 
     setupEventHandlers() {
@@ -1045,7 +1050,7 @@ export class DataGridWrapper {
                 this.requestRender();
             }
         } catch (err) {
-            console.error('[Wrapper] Paste error:', err);
+            this.container.dispatchEvent(new CustomEvent('gridpasteerror', { detail: { message: String(err) } }));
         }
     }
 

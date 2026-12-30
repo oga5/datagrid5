@@ -29,7 +29,7 @@ function chart(row, positive) {
 }
 function defaultWidth(i, font) {
   const defaults = [188, 111, 124, 130, 102, 138, 122, 124];
-  return (defaults[i] ?? 136) + Math.max(0, font - 14) * 7;
+  return (defaults[i] ?? (i === 107 ? 220 : 136)) + Math.max(0, font - 14) * 7;
 }
 let widthFont;
 function setWidth(i, width) {
@@ -127,7 +127,7 @@ function draw(scrolling = false) {
       c.left +
       "px";
     if (head && config.quarters) {
-      if (i < firstMonth) el.setAttribute("aria-rowspan", "2");
+      if (i < firstMonth || i >= 100) el.setAttribute("aria-rowspan", "2");
       else {
         el.style.top = quarterHeight + "px";
         el.style.height = monthHeight + "px";
@@ -179,7 +179,30 @@ function draw(scrolling = false) {
 
     const text = document.createElement("span");
     text.textContent = value;
-    if (i === 0) {
+    if (i === 103) {
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = value === "true";
+      box.indeterminate = value === "";
+      box.disabled = !config.edit;
+      box.setAttribute("aria-label", titles[i]);
+      box.onmousedown =
+        box.onclick =
+        box.ondblclick =
+        box.onpointerdown =
+          (e) => e.stopPropagation();
+      box.onchange = () => {
+        captureView();
+        model.edit(row, i, String(box.checked));
+        filter(false);
+        grid.focus({ preventScroll: true });
+      };
+      el.append(box);
+      return;
+    } else if (i >= 100) {
+      text.textContent = model.display_value(row, i);
+      if ([100, 101, 102, 108].includes(i)) el.classList.add("right");
+    } else if (i === 0) {
       const k = model.id(row) % 10;
       el.classList.add("company");
       el.innerHTML =
@@ -206,7 +229,7 @@ function draw(scrolling = false) {
       el.title = "年間売上 " + currency(value);
       return;
     }
-    el.title = text.textContent;
+    el.title = i === 102 ? value : text.textContent;
     el.append(text);
   }
   function line(r, row = document.createElement("div")) {
@@ -222,8 +245,12 @@ function draw(scrolling = false) {
       for (const c of columns.slice(0, firstMonth)) cell(row, r, c);
       const months = document.createElement("div");
       months.setAttribute("role", "row");
-      for (let start = firstMonth; start < columns.length; start += 3) {
-        const group = columns.slice(start, start + 3);
+      for (
+        let start = firstMonth;
+        start < Math.min(100, columns.length);
+        start += 3
+      ) {
+        const group = columns.slice(start, Math.min(100, start + 3));
         const offset = start - firstMonth;
         const year = latestYear - Math.floor(offset / 12);
         const quarter = 4 - (offset % 12) / 3;
@@ -241,6 +268,7 @@ function draw(scrolling = false) {
         row.append(label);
         for (const c of group) cell(months, r, c);
       }
+      for (const c of columns.slice(100)) cell(row, r, c);
       row.setAttribute("role", "rowgroup");
       const upper = document.createElement("div");
       upper.className = "upper-row";

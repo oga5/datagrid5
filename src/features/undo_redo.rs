@@ -85,7 +85,7 @@ pub enum EditAction {
     DeleteColumn {
         index: usize,
         filter: Option<Rule>,
-        config: ColumnConfig,
+        config: Box<ColumnConfig>,
         width: f32,
         cells: Vec<(usize, Cell)>,
         borders: Vec<(usize, CellBorders)>,
@@ -100,7 +100,12 @@ pub enum EditAction {
 
 fn payload(value: &CellValue) -> usize {
     match value {
-        CellValue::Text(s) | CellValue::Date(s) => s.capacity(),
+        CellValue::Text(s)
+        | CellValue::Date(s)
+        | CellValue::Time(s)
+        | CellValue::DateTime(s)
+        | CellValue::Enum(s)
+        | CellValue::Formula(s) => s.capacity(),
         _ => 0,
     }
 }
@@ -167,6 +172,10 @@ impl EditAction {
                     filter.as_ref().map_or(0, Rule::bytes)
                         + allocated(cells)
                         + allocated(borders)
+                        + std::mem::size_of::<ColumnConfig>()
+                        + config.choices.capacity() * std::mem::size_of::<String>()
+                        + config.choices.iter().map(String::capacity).sum::<usize>()
+                        + config.format.currency.capacity()
                         + config.display_name.capacity()
                         + config.internal_name.capacity()
                         + config.validation_message.capacity()
@@ -242,7 +251,7 @@ impl EditAction {
                     if let Some(rule) = filter {
                         grid.filters.columns.insert(*index, rule.clone());
                     }
-                    grid.set_column_config(*index, config.clone());
+                    grid.set_column_config(*index, (**config).clone());
                     grid.set_col_width(*index, *width);
                     grid.restore_column_cells(*index, cells);
                     grid.restore_column_borders(*index, borders);
@@ -457,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn paste_respects_types_validation_and_permissions() {
+    fn individual_edits_respect_types_validation_and_permissions() {
         let (mut g, mut h, mut v) = sample();
         g.set_column_editable(1, false);
         g.set_column_validation(0, "^[0-9]+$".into(), String::new());
@@ -535,7 +544,7 @@ mod tests {
         h.record_action(EditAction::DeleteColumn {
             filter: None,
             index: 0,
-            config: g.column_configs[0].clone(),
+            config: g.column_configs[0].clone().into(),
             width: g.col_width(0),
             cells: g.get_column_cells(0),
             borders: g.column_borders(0),
