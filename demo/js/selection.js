@@ -96,7 +96,9 @@ function bounds() {
     right: Math.max(i, endI),
   };
 }
-let anchor = null;
+let anchor = null,
+  headerAnchorCol = null,
+  headerAnchorRow = null;
 const marked = new Set();
 function paintSelection() {
   const rect = selected && bounds();
@@ -117,6 +119,20 @@ function paintSelection() {
   }
   for (const el of marked)
     if (!next.has(el)) el.removeAttribute("aria-selected");
+  for (const header of space.querySelectorAll(".head[data-c]")) {
+    const col = +header.dataset.c;
+    header.classList.toggle(
+      "selected-axis",
+      !!rect && col >= rect.left && col <= rect.right,
+    );
+  }
+  for (const rowHeader of space.querySelectorAll(".num[data-r]")) {
+    const row = +rowHeader.dataset.r;
+    rowHeader.classList.toggle(
+      "selected-axis",
+      !!rect && row >= rect.top && row <= rect.bottom,
+    );
+  }
   marked.clear();
   for (const el of next) marked.add(el);
   if (active !== anchor) {
@@ -180,24 +196,49 @@ function drag() {
     extend(r, i);
 }
 grid.onmousedown = (e) => {
-  if (e.button === 0 && e.target.closest(".num") && order.length) {
-    const r = +e.target.closest(".num").dataset.r;
+  if (e.button !== 0 || editor) return;
+  const columnHeader = e.target.closest(".cell.head[data-c]");
+  if (columnHeader) {
+    const col = +columnHeader.dataset.c;
+    if (e.target.closest(".filter-trigger")) return;
     e.preventDefault();
     grid.focus({ preventScroll: true });
-    selectRect({
-      top: r < 0 ? 0 : r,
-      bottom: r < 0 ? order.length - 1 : r,
-      left: 0,
-      right: config.cols - 1,
-    });
+    if (!e.shiftKey) headerAnchorCol = col;
+    else if (headerAnchorCol === null) headerAnchorCol = selected?.i ?? col;
+    headerAnchorRow = null;
+    selected = {
+      r: 0,
+      i: Math.min(headerAnchorCol, col),
+      endR: order.length - 1,
+      endI: Math.max(headerAnchorCol, col),
+    };
+    paintSelection();
+    return;
+  }
+  const numberCell = e.target.closest(".num[data-r]");
+  if (numberCell && order.length) {
+    const r = +numberCell.dataset.r;
+    e.preventDefault();
+    grid.focus({ preventScroll: true });
+    if (!e.shiftKey) headerAnchorRow = r;
+    else if (headerAnchorRow === null) headerAnchorRow = selected?.r ?? r;
+    headerAnchorCol = null;
+    selected = {
+      r: Math.min(headerAnchorRow, r),
+      i: 0,
+      endR: Math.max(headerAnchorRow, r),
+      endI: config.cols - 1,
+    };
+    paintSelection();
     return;
   }
   const el = e.target.closest('[role="gridcell"]');
-  if (e.button !== 0 || !el || e.target === editor) return;
+  if (!el || e.target === editor) return;
   e.preventDefault();
   grid.focus({ preventScroll: true });
   const r = +el.dataset.r,
     i = +el.dataset.c;
+  headerAnchorCol = headerAnchorRow = null;
   if (e.shiftKey && selected) extend(r, i);
   else {
     selected = { r, i };
@@ -205,15 +246,6 @@ grid.onmousedown = (e) => {
   }
   pointer = { x: e.clientX, y: e.clientY };
 };
-function stopDrag() {
-  if (filling) {
-    filling = null;
-    paintSelection();
-  }
-  pointer = null;
-  cancelAnimationFrame(dragFrame);
-  dragFrame = 0;
-}
 window.addEventListener("mousemove", (e) => {
   if (!pointer) return;
   if (!(e.buttons & 1)) return stopDrag();

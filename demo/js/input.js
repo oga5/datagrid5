@@ -13,19 +13,8 @@ grid.onclick = (e) => {
     beginEdit();
     return;
   }
+  if (r < 0) return;
   if (i < 0) return;
-  if (r < 0) {
-    if (e.shiftKey && order.length) {
-      grid.focus({ preventScroll: true });
-      selectRect({ top: 0, bottom: order.length - 1, left: i, right: i });
-      return;
-    }
-    if (!config.sorting) return;
-    captureView();
-    if (e.ctrlKey || e.metaKey) model.toggle_multi_column_sort(i);
-    else model.sort(i, sortKeys[0] !== i + 1);
-    filter();
-  }
 };
 grid.ondblclick = (e) => {
   if (e.target.closest(".selected")) beginEdit();
