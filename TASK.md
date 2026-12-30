@@ -1,4 +1,4 @@
-# DataGrid5 - Ultra-Fast WebAssembly Grid Control
+# Sheetflow - Ultra-Fast WebAssembly Grid Control
 
 ## Project Overview
 C++からRustへの移植により、ブラウザで動作する超高速グリッドコントロールライブラリを実装する。
