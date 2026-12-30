@@ -449,10 +449,6 @@ input[role="switch"]:checked:before {
   justify-content: space-between;
   gap: 4px;
 }
-.cell.sortable {
-  cursor: pointer;
-}
-.cell.sortable:hover,
 .cell.sorted {
   color: var(--accent);
   background: #f2f1ff;

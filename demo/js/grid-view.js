@@ -158,13 +158,6 @@ function draw(scrolling = false) {
         el.replaceChildren(name);
         el.title = name.textContent;
       }
-      if (config.sorting && (!config.filters || sorted)) {
-        el.classList.add("sortable");
-        el.insertAdjacentHTML(
-          "beforeend",
-          icon(sorted ? (ascending ? "asc" : "desc") : "sort", 15),
-        );
-      }
       if (config.filters) el.append(filterButton(i));
       if (sorted) {
         el.classList.add("sorted");
