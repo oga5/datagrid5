@@ -163,9 +163,10 @@ grid.onkeydown = (e) => {
   e.preventDefault();
   r = Math.max(0, Math.min(order.length - 1, r));
   i = Math.max(0, Math.min(config.cols - 1, i));
-  if (e.shiftKey && e.key !== "Tab")
+  if (e.shiftKey && e.key !== "Tab") {
+    delete selected.fullColumn;
     Object.assign(selected, { endR: r, endI: i });
-  else selected = { r, i };
+  } else selected = { r, i };
   if (e.key.startsWith("Page"))
     grid.scrollTop += (e.key === "PageUp" ? -1 : 1) * page * config.height;
   const { columns, fixed } = layout(),

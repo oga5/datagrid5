@@ -90,8 +90,8 @@ handle.onmousedown = (e) => {
 function bounds() {
   const { r, i, endR = r, endI = i } = selected;
   return {
-    top: Math.min(r, endR),
-    bottom: Math.max(r, endR),
+    top: selected.fullColumn ? 0 : Math.min(r, endR),
+    bottom: selected.fullColumn ? order.length - 1 : Math.max(r, endR),
     left: Math.min(i, endI),
     right: Math.max(i, endI),
   };
@@ -158,6 +158,7 @@ function paintSelection() {
   }
 }
 function extend(r, i) {
+  delete selected.fullColumn;
   selected.endR = r;
   selected.endI = i;
   paintSelection();
@@ -218,8 +219,9 @@ grid.onmousedown = (e) => {
     selected = {
       r: activeRow,
       i: col,
-      endR: activeRow === 0 ? order.length - 1 : 0,
+      endR: activeRow,
       endI: col === left ? right : left,
+      fullColumn: true,
     };
     paintSelection();
     return;
