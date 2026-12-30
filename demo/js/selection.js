@@ -206,11 +206,20 @@ grid.onmousedown = (e) => {
     if (!e.shiftKey) headerAnchorCol = col;
     else if (headerAnchorCol === null) headerAnchorCol = selected?.i ?? col;
     headerAnchorRow = null;
+    const left = Math.min(headerAnchorCol, col);
+    const right = Math.max(headerAnchorCol, col);
+    const activeRow = Math.max(
+      0,
+      Math.min(
+        order.length - 1,
+        Math.floor((grid.scrollTop - header) / config.height),
+      ),
+    );
     selected = {
-      r: 0,
-      i: Math.min(headerAnchorCol, col),
-      endR: order.length - 1,
-      endI: Math.max(headerAnchorCol, col),
+      r: activeRow,
+      i: col,
+      endR: activeRow === 0 ? order.length - 1 : 0,
+      endI: col === left ? right : left,
     };
     paintSelection();
     return;
