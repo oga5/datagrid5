@@ -34,7 +34,6 @@ grid.addEventListener("pointerdown", (e) => {
   const i = edgeAt(e);
   if (i < 0) return;
   e.preventDefault();
-  grid.focus({ preventScroll: true });
   const box = grid.getBoundingClientRect();
   const edge = space
     .querySelector('.head[data-c="' + i + '"]')

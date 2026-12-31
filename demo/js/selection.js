@@ -98,7 +98,8 @@ function bounds() {
 }
 let anchor = null,
   headerAnchorCol = null,
-  headerAnchorRow = null;
+  headerAnchorRow = null,
+  headerPressScroll = null;
 const marked = new Set();
 function paintSelection() {
   const rect = selected && bounds();
@@ -214,8 +215,9 @@ grid.addEventListener("click", (e) => {
       Math.floor((grid.scrollTop - header) / config.height),
     ),
   );
-  const scrollTop = grid.scrollTop;
-  const scrollLeft = grid.scrollLeft;
+  const scrollTop = headerPressScroll?.top ?? grid.scrollTop;
+  const scrollLeft = headerPressScroll?.left ?? grid.scrollLeft;
+  headerPressScroll = null;
   selected = {
     r: activeRow,
     i: col,
@@ -230,6 +232,7 @@ grid.addEventListener("click", (e) => {
 grid.onmousedown = (e) => {
   if (e.button !== 0 || editor) return;
   if (e.target.closest(".cell.head[data-c]")) {
+    headerPressScroll = { top: grid.scrollTop, left: grid.scrollLeft };
     e.preventDefault();
     return;
   }
