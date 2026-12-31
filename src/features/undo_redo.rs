@@ -134,7 +134,12 @@ fn allocated<T>(items: &Vec<T>) -> usize {
 }
 
 fn cell_payload(cell: &Cell) -> usize {
-    payload(&cell.value) + cell.settings.as_ref().map_or(0, |s| s.bytes())
+    payload(&cell.value)
+        + cell
+            .original
+            .as_deref()
+            .map_or(0, |v| size_of::<CellValue>() + payload(v))
+        + cell.settings.as_ref().map_or(0, |s| s.bytes())
 }
 impl EditAction {
     #[cfg(feature = "playground")]
@@ -222,7 +227,10 @@ impl EditAction {
             Self::Filter(pair) => grid.filters = if undo { &pair.0 } else { &pair.1 }.clone(),
             Self::Sort(states) => if undo { &states.0 } else { &states.1 }.restore(grid),
             Self::ConfigureCell { id, col, cells } => {
-                *grid.cell_by_id(*id, *col) = if undo { &cells.0 } else { &cells.1 }.clone();
+                let snapshot = if undo { &cells.0 } else { &cells.1 };
+                let cell = grid.cell_by_id(*id, *col);
+                cell.settings.clone_from(&snapshot.settings);
+                cell.edit_value(snapshot.value.clone());
             }
             Self::Widths(widths) => {
                 for &(i, before, after) in widths {
@@ -231,7 +239,8 @@ impl EditAction {
             }
             Self::SetMultipleCells { cells } => {
                 for (id, col, old, new) in cells {
-                    grid.cell_by_id(*id, *col).value = if undo { old } else { new }.clone();
+                    grid.cell_by_id(*id, *col)
+                        .edit_value(if undo { old } else { new }.clone());
                 }
             }
             Self::SetStyle {

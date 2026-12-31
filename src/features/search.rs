@@ -211,7 +211,7 @@ impl SearchState {
         for row in 0..grid.row_count() {
             for col in 0..grid.col_count() {
                 if let Some(cell) = grid.get_cell(row, col) {
-                    if cell.modified {
+                    if cell.is_modified() {
                         self.search_results.push((row, col));
                     }
                 }

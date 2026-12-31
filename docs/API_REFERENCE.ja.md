@@ -665,3 +665,13 @@ grid.set_cell_bg_color(0, 0, 0xADD8E6FF);
 ---
 
 実用的な例については、[examples](../examples/)ディレクトリを参照してください。
+
+## 変更セルと初期値
+
+Sheetflow と Playground では、初期値と現在の値を型も含めて比較します。初期値に戻ると強調表示が消えます。書式だけの変更は対象外です。
+
+- `is_cell_modified(row, col)` で変更の有無を確認できます。
+- `get_original_cell_value(row, col)` は書式適用前の初期値を文字列で返します。未変更なら現在値、空セルなら空文字です。
+- `get_modified_cell_count()` と `get_modified_cells_json()` は全行を走査します。JSON 配列の各要素には 0 始まりの row、col、並べ替えで変わらない row_id、文字列の original_value、value、型名の original_type、type が含まれます。空セルの型は null です。
+
+Sheetflow の一括ロード、`set_cells_batch`、`set_cell_value_no_undo` は対象セルの初期値を設定します。保存後に `clear_all_modified_flags()` を呼ぶと、現在値が新しい基準になります。デモでは `applySettings({ modifiedColor: "#fff1b8" })` で色を指定できます。削除予約行は灰色を優先します。

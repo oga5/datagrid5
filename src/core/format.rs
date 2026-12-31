@@ -237,8 +237,7 @@ impl Grid {
             if text != before.value.to_string() && !self.valid_input(row, col, &text) {
                 return None;
             }
-            after.value = self.parse_with_settings(row, col, &text, Some(&settings))?;
-            after.modified |= before.value != after.value;
+            after.edit_value(self.parse_with_settings(row, col, &text, Some(&settings))?);
         }
         self.has_formula_overrides |= settings.data_type == Some(DataType::Formula);
         after.settings = (settings != CellSettings::default()).then(|| Box::new(settings));

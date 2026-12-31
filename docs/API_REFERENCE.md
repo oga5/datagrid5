@@ -665,3 +665,13 @@ Right-click a row header to insert or delete rows. Shift-click to select a range
 ---
 
 For working examples, see the [examples](../examples/) directory.
+
+## Modified cells
+
+Sheetflow and Playground compare typed values against their initial values. Restoring the initial value removes the highlight. Formatting alone does not count as an edit.
+
+- `is_cell_modified(row, col)` checks one cell.
+- `get_original_cell_value(row, col)` returns the unformatted initial string, the current string for an unchanged cell, or an empty string for a blank.
+- `get_modified_cell_count()` and `get_modified_cells_json()` scan all rows. Each JSON array entry contains zero-based row and col, stable row_id, strings original_value and value, and type names original_type and type (null for blank cells).
+
+Sheetflow bulk loads, `set_cells_batch` and `set_cell_value_no_undo` establish initial values. Call `clear_all_modified_flags()` after saving to accept current values as the new baseline. The demo supports `applySettings({ modifiedColor: "#fff1b8" })`. Pending deletion takes visual priority.

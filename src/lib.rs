@@ -1615,37 +1615,35 @@ impl Sheetflow {
 
     /// Clear modified flags from all cells
     pub fn clear_all_modified_flags(&mut self) {
+        self.needs_full_render = true;
         for row in 0..self.grid.row_count() {
             for col in 0..self.grid.col_count() {
                 if let Some(cell) = self.grid.get_cell_mut(row, col) {
-                    cell.modified = false;
+                    cell.original = None;
                 }
             }
         }
     }
 
-    /// Check if a cell is modified
     pub fn is_cell_modified(&self, row: usize, col: usize) -> bool {
-        if let Some(cell) = self.grid.get_cell(row, col) {
-            cell.modified
-        } else {
-            false
-        }
+        self.grid
+            .get_cell(row, col)
+            .is_some_and(|c| c.is_modified())
     }
 
-    /// Get count of modified cells
+    pub fn get_original_cell_value(&self, row: usize, col: usize) -> String {
+        self.grid
+            .get_cell(row, col)
+            .map(|c| c.original_value().to_string())
+            .unwrap_or_default()
+    }
+
+    pub fn get_modified_cells_json(&self) -> String {
+        self.grid.modified_json()
+    }
+
     pub fn get_modified_cell_count(&self) -> usize {
-        let mut count = 0;
-        for row in 0..self.grid.row_count() {
-            for col in 0..self.grid.col_count() {
-                if let Some(cell) = self.grid.get_cell(row, col) {
-                    if cell.modified {
-                        count += 1;
-                    }
-                }
-            }
-        }
-        count
+        self.grid.modified_cells().count()
     }
 
     /// Search for text in grid cells (case-insensitive by default)

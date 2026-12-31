@@ -92,11 +92,6 @@ impl Sheetflow {
         };
         self.grid.set_value(row, col, new_value);
 
-        // Mark cell as modified
-        if let Some(cell) = self.grid.get_cell_mut(row, col) {
-            cell.modified = true;
-        }
-
         // Mark cell as dirty for differential rendering
         self.dirty_cells.insert((row, col));
         // Note: We do NOT record to undo stack

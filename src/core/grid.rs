@@ -265,8 +265,35 @@ impl Grid {
     /// Set cell value at position (row, col)
     pub fn set_value(&mut self, row: usize, col: usize, value: CellValue) {
         if row < self.rows && col < self.cols {
-            self.cells.entry(self.order[row], col).value = value;
+            let cell = self.cells.entry(self.order[row], col);
+            cell.value = value;
+            cell.original = None;
         }
+    }
+
+    pub fn modified_cells(&self) -> impl Iterator<Item = (usize, usize, &Cell)> {
+        (0..self.rows).flat_map(move |row| {
+            (0..self.cols).filter_map(move |col| {
+                self.get_cell(row, col)
+                    .filter(|c| c.is_modified())
+                    .map(|c| (row, col, c))
+            })
+        })
+    }
+
+    pub fn modified_json(&self) -> String {
+        let changes: Vec<_> = self
+            .modified_cells()
+            .map(|(row, col, c)| {
+                serde_json::json!({
+                    "row": row, "row_id": self.order[row], "col": col,
+                    "original_value": c.original_value().to_string(), "value": c.value.to_string(),
+                    "original_type": c.original_value().kind().map(|t| t.name()),
+                    "type": c.value.kind().map(|t| t.name())
+                })
+            })
+            .collect();
+        serde_json::to_string(&changes).unwrap()
     }
 
     /// Get cell value
@@ -1018,8 +1045,7 @@ impl Grid {
         }
         let id = self.order[row];
         let cell = self.cell_by_id(id, col);
-        cell.value = new.clone();
-        cell.modified = true;
+        cell.edit_value(new.clone());
         Some((id, col, old, new))
     }
 

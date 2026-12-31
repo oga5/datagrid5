@@ -337,7 +337,7 @@ impl WebGLRenderer {
                 let bg_color = if pending {
                     [0.83, 0.84, 0.86, 1.]
                 } else if let Some(cell) = cell {
-                    if let Some(cell_color) = cell.bg_color {
+                    if let Some(cell_color) = cell.display_background() {
                         // Convert u32 RGBA to float array
                         let r = ((cell_color >> 24) & 0xFF) as f32 / 255.0;
                         let g = ((cell_color >> 16) & 0xFF) as f32 / 255.0;

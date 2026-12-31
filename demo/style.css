@@ -1151,3 +1151,7 @@ footer > span:not(#stats) {
 #space .pending-row > .num { box-shadow: inset 3px 0 #777f8e; }
 #space .added-row > .num { box-shadow: inset 3px 0 #159665; }
 #space .grid-row.pending-row > .cell[aria-selected="true"] { background: #c5c9d4; }
+
+#space .grid-row:not(.pending-row) > .cell.modified {
+  background-color: var(--modified-color, #fff1b8);
+}

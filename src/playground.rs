@@ -161,6 +161,27 @@ impl Playground {
         }
         Ok(())
     }
+    pub fn is_cell_modified(&self, row: usize, col: usize) -> bool {
+        self.grid
+            .get_cell(row, col)
+            .is_some_and(|c| c.is_modified())
+    }
+
+    pub fn get_original_cell_value(&self, row: usize, col: usize) -> String {
+        self.grid
+            .get_cell(row, col)
+            .map(|c| c.original_value().to_string())
+            .unwrap_or_default()
+    }
+
+    pub fn get_modified_cells_json(&self) -> String {
+        self.grid.modified_json()
+    }
+
+    pub fn get_modified_cell_count(&self) -> usize {
+        self.grid.modified_cells().count()
+    }
+
     pub fn value(&self, row: usize, col: usize) -> String {
         self.grid.get_value_string(row, col)
     }
@@ -737,6 +758,36 @@ mod tests {
         data.sort(1, false);
         assert!(!data.can_redo());
     }
+    #[test]
+    fn changes_follow_initial_values() {
+        let mut data = Playground::new(2, 4);
+        data.load(0, r#"[["A","IT","Trial",120],["B","IT","Trial",30]]"#)
+            .unwrap();
+        assert_eq!(data.get_modified_cell_count(), 0);
+        data.sort(3, true);
+        assert!(data.edit(0, 3, "45"));
+        assert!(data.edit(0, 3, "52"));
+        data.reset_order();
+        assert_eq!(data.get_original_cell_value(1, 3), "30");
+        assert!(data.delete_selected_rows(&[1], false));
+        assert_eq!(data.get_modified_cell_count(), 0);
+        assert!(data.undo());
+        assert_eq!(data.get_original_cell_value(1, 3), "30");
+        assert!(data.edit(1, 3, "30"));
+        assert!(!data.is_cell_modified(1, 3));
+        assert!(data.undo());
+        assert!(data.is_cell_modified(1, 3));
+        assert!(data.redo());
+        assert_eq!(data.get_modified_cells_json(), "[]");
+        assert!(data.insert_rows(0, 1));
+        data.paste_range(&[0, 1], 0, 1, 2, 1, "X");
+        assert_eq!(data.get_original_cell_value(0, 0), "");
+        assert_eq!(data.get_original_cell_value(1, 0), "A");
+        assert_eq!(data.get_modified_cell_count(), 2);
+        assert!(data.undo());
+        assert_eq!(data.get_modified_cell_count(), 0);
+    }
+
     #[test]
     fn edits_follow_records_after_sort_and_reset() {
         let mut data = Playground::new(2, 4);

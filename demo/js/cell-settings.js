@@ -27,6 +27,9 @@ function openCellSettings(r, i) {
   const format = $("cellFormat");
   const lock = $("cellLock");
   const content = $("cellContent");
+  const initial = $("cellOriginal");
+  initial.parentElement.hidden = !model.is_cell_modified(row, i);
+  initial.value = model.get_original_cell_value(row, i) || "（空欄）";
   $("cellTitle").textContent = r + 1 + "行目 · " + titles[i];
   type.value = settings.data_type ?? "";
   lock.value = String(settings.readonly ?? "");

@@ -237,6 +237,12 @@ function draw(scrolling = false) {
     lineElement.cells.set(i, el);
     const row = order[r],
       value = model.value(row, i);
+    const modified = model.is_cell_modified(row, i);
+    if (modified) {
+      el.classList.add("modified");
+      el.title =
+        "初期値 " + (model.get_original_cell_value(row, i) || "（空欄）");
+    }
 
     const settings = model.has_cell_settings(row, i)
       ? JSON.parse(model.cell_settings(row, i))
@@ -310,10 +316,13 @@ function draw(scrolling = false) {
       text.textContent = (+value >= 0 ? "↗ +" : "↘ ") + value + "%";
     } else if (i === 5 && value !== "") {
       el.innerHTML = chart(row, +model.value(row, 4) >= 0);
-      el.title = "年間売上 " + currency(value);
+      el.title =
+        "年間売上 " + currency(value) + (modified ? "\n" + el.title : "");
       return;
     }
-    el.title = i === 102 ? value : text.textContent;
+    el.title =
+      (i === 102 ? value : text.textContent) +
+      (modified ? "\n" + el.title : "");
     el.append(text);
   }
   function line(r, row = document.createElement("div")) {

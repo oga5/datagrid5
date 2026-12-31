@@ -72,7 +72,7 @@ function read() {
       x.id,
       x.type === "checkbox"
         ? x.checked
-        : x.id === "dateFormat" || x.id === "rowDeletion"
+        : x.type === "color" || x.id === "dateFormat" || x.id === "rowDeletion"
           ? x.value
           : Number(x.value),
     ]),
@@ -88,6 +88,7 @@ function read() {
     );
   }
   updateSteppers();
+  space.style.setProperty("--modified-color", config.modifiedColor);
   space.style.fontSize = config.font + "px";
   space.classList.toggle("stripe", config.stripe);
   space.classList.toggle("lines", config.lines);

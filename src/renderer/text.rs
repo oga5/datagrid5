@@ -424,7 +424,7 @@ impl TextRenderer {
             self.context
                 .fill_rect(bg_x as f64, bg_y as f64, bg_width as f64, bg_height as f64);
         } else if let Some(cell) = grid.get_cell(row, col) {
-            if let Some(bg_color) = cell.bg_color {
+            if let Some(bg_color) = cell.display_background() {
                 let bg_str = u32_to_rgba_string(bg_color);
                 self.context.set_fill_style_str(&bg_str);
                 self.context
@@ -642,7 +642,7 @@ impl TextRenderer {
                 bg_height as f64,
             );
         } else if let Some(cell) = cell {
-            if let Some(bg_color) = cell.bg_color {
+            if let Some(bg_color) = cell.display_background() {
                 // Use custom background color
                 let bg_str = u32_to_rgba_string(bg_color);
                 self.context.set_fill_style_str(&bg_str);

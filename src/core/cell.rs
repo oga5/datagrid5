@@ -219,7 +219,7 @@ pub struct Cell {
     pub settings: Option<Box<super::format::CellSettings>>,
     pub value: CellValue,
     pub editable: bool,
-    pub modified: bool,        // Track if cell has been edited
+    pub(crate) original: Option<Box<CellValue>>,
     pub bg_color: Option<u32>, // RGBA color as u32
     pub fg_color: Option<u32>,
     pub font_bold: bool,
@@ -227,12 +227,40 @@ pub struct Cell {
 }
 
 impl Cell {
+    pub fn is_modified(&self) -> bool {
+        self.original.is_some()
+    }
+
+    pub fn original_value(&self) -> &CellValue {
+        self.original.as_deref().unwrap_or(&self.value)
+    }
+
+    pub fn edit_value(&mut self, value: CellValue) {
+        if self.value == value {
+            return;
+        }
+        let old = std::mem::replace(&mut self.value, value);
+        if self.original.is_none() {
+            self.original = Some(Box::new(old));
+        } else if self.original.as_deref() == Some(&self.value) {
+            self.original = None;
+        }
+    }
+
+    pub fn display_background(&self) -> Option<u32> {
+        if self.is_modified() {
+            Some(0xfff1b8ff)
+        } else {
+            self.bg_color
+        }
+    }
+
     pub fn new(value: CellValue) -> Self {
         Self {
             value,
             settings: None,
             editable: true,
-            modified: false,
+            original: None,
             bg_color: None,
             fg_color: None,
             font_bold: false,

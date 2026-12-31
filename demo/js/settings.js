@@ -100,6 +100,8 @@ function applySettings(options) {
     if (!Object.hasOwn(options, field.id)) continue;
     const value = options[field.id];
     if (field.type === "checkbox") field.checked = Boolean(value);
+    else if (field.type === "color" && /^#[0-9a-f]{6}$/i.test(value))
+      field.value = value;
     else if (field.tagName === "SELECT") {
       if ([...field.options].some((o) => o.value === String(value)))
         field.value = value;
