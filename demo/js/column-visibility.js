@@ -1,17 +1,7 @@
 "use strict";
 const hiddenColumnWidths = new Map();
-let menuColumn = -1,
-  menuColumns = [];
+let menuRange;
 const columnMenu = $("columnMenu");
-function rangeHiddenColumns(ranges) {
-  const widths = model.column_widths();
-  const found = [];
-  for (const range of ranges) {
-    for (let col = range.left; col <= range.right; col++)
-      if (widths[col] === 0 && !found.includes(col)) found.push(col);
-  }
-  return found.sort((a, b) => a - b);
-}
 function closeColumnMenu() {
   columnMenu.hidden = true;
 }
@@ -20,31 +10,20 @@ function openColumnMenu(e) {
   const cell = e.target.closest(".cell[data-r][data-c]");
   const col = header ? +header.dataset.c : cell ? +cell.dataset.c : -1;
   if (col < 0) return;
-  const clickedSelected =
-    selected &&
-    (header ||
-      (() => {
-        const rect = bounds();
-        return (
-          +cell.dataset.r >= rect.top &&
-          +cell.dataset.r <= rect.bottom &&
-          col >= rect.left &&
-          col <= rect.right
-        );
-      })());
-  if (!header && !clickedSelected) return;
+  const rect = selected && bounds();
+  const inSelection =
+    rect && col >= rect.left && col <= rect.right &&
+    (header || (+cell.dataset.r >= rect.top && +cell.dataset.r <= rect.bottom));
+  if (!header && !inSelection) return;
   e.preventDefault();
-  menuColumn = col;
-  const selectedRange = clickedSelected ? bounds() : { left: col, right: col };
-  menuColumns = rangeHiddenColumns([selectedRange]);
-  const isVisible = model.column_widths()[col] > 0;
-  $("hideColumn").hidden = !isVisible;
-  $("showColumns").hidden = menuColumns.length === 0;
-  if (menuColumns.length)
-    $("showColumns").textContent =
-      menuColumns.length === 1
-        ? "非表示の列を再表示"
-        : menuColumns.length + " 列を再表示";
+  menuRange = inSelection ? rect : { left: col, right: col };
+  const widths = model.column_widths().subarray(menuRange.left, menuRange.right + 1);
+  const visible = widths.reduce((n, width) => n + (width > 0), 0);
+  const hidden = widths.length - visible;
+  $("hideColumn").hidden = !visible;
+  $("hideColumn").textContent = visible > 1 ? visible + " 列を非表示" : "この列を非表示";
+  $("showColumns").hidden = !hidden;
+  $("showColumns").textContent = hidden > 1 ? hidden + " 列を再表示" : "非表示の列を再表示";
   if ($("hideColumn").hidden && $("showColumns").hidden) {
     closeColumnMenu();
     return;
@@ -63,22 +42,22 @@ document.addEventListener("pointerdown", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeColumnMenu();
 });
-$("hideColumn").onclick = () => {
-  const width = model.column_widths()[menuColumn];
-  if (width > 0) {
-    hiddenColumnWidths.set(menuColumn, width);
-    captureView();
-    model.set_column_width(menuColumn, 0);
-    draw();
+function changeColumnVisibility(show) {
+  const { left, right } = menuRange;
+  const widths = model.column_widths().slice(left, right + 1);
+  for (let i = 0; i < widths.length; i++) {
+    const col = left + i;
+    if (show && widths[i] === 0) {
+      widths[i] = hiddenColumnWidths.get(col) ?? defaultWidth(col, config.font);
+    } else if (!show && widths[i] > 0) {
+      hiddenColumnWidths.set(col, widths[i]);
+      widths[i] = 0;
+    }
   }
-  closeColumnMenu();
-};
-$("showColumns").onclick = () => {
   captureView();
-  for (const col of menuColumns) {
-    const width = hiddenColumnWidths.get(col) ?? defaultWidth(col, config.font);
-    model.set_column_width(col, width);
-  }
+  model.set_column_widths(left, widths);
   draw();
   closeColumnMenu();
-};
+}
+$("hideColumn").onclick = () => changeColumnVisibility(false);
+$("showColumns").onclick = () => changeColumnVisibility(true);

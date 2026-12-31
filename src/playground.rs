@@ -205,11 +205,27 @@ impl Playground {
             .collect()
     }
     pub fn set_column_width(&mut self, col: usize, width: f32) {
-        let old = self.grid.col_width(col);
-        self.grid.set_col_width(col, width);
-        let new = self.grid.col_width(col);
-        if old != new {
-            self.record(EditAction::Widths(vec![(col, old, new)]));
+        self.set_column_widths(col, &[width]);
+    }
+    pub fn set_column_widths(&mut self, start: usize, widths: &[f32]) {
+        if start > self.grid.col_count() || widths.len() > self.grid.col_count() - start {
+            return;
+        }
+        let mut changes = Vec::new();
+        for (offset, &width) in widths.iter().enumerate() {
+            let col = start + offset;
+            let old = self.grid.col_width(col);
+            if old == width {
+                continue;
+            }
+            self.grid.set_col_width(col, width);
+            let new = self.grid.col_width(col);
+            if old != new {
+                changes.push((col, old, new));
+            }
+        }
+        if !changes.is_empty() {
+            self.record(EditAction::Widths(changes));
         }
     }
     pub fn filter_state(&self) -> String {
