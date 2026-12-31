@@ -975,16 +975,6 @@ footer > span:not(#stats) {
   flex: 1;
   justify-content: flex-start;
 }
-#showTypes {
-  width: 100%;
-  margin-top: 10px;
-  border: 1px solid #cbd8fa;
-  border-radius: 7px;
-  background: #f2f6ff;
-  color: #245ac7;
-  padding: 8px;
-  font-weight: 600;
-}
 .cell input[type="checkbox"] {
   margin: auto;
   width: 17px;

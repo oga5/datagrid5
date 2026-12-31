@@ -58,22 +58,22 @@ The active filter bar shows the row count and opens each applied condition. Clea
 
 ## Typed columns and paste validation
 
-The default view is 100 columns by 10,000 rows. Choose **データ型を試す** in settings to show 110 columns and jump to the ten examples. Double-click to edit a value. The checkbox updates on click. The sample amount uses `=@CW*@CX` to multiply quantity and unit price on the same row.
+The default view is 110 columns by 10,000 rows, including ten typed sample columns at the far right. Double-click to edit a value. The checkbox updates on click. The sample amount uses `=@CW*@CX` to multiply quantity and unit price on the same row.
 
 Configure empty columns before loading data with `configure_column(index, JSON.stringify(options))`. The method returns false for an invalid configuration. Display formats can also be changed on populated columns.
 
-| data_type | Accepted values |
-| --- | --- |
-| text | Any text |
-| number | Finite floating-point number |
-| integer | Signed 64-bit integer |
-| decimal | Fixed-point decimal with at most `scale` fractional digits (default 2) |
-| date | Valid YYYY-MM-DD |
-| time | HH:MM or HH:MM:SS |
-| datetime | Date and time separated by T or a space |
-| boolean | true, false, 1, 0 |
-| enum | Exact entry in the `choices` array |
-| formula | Leading =, arithmetic (+ - * /), parentheses, decimal literals, numeric column references |
+| data_type | Accepted values                                                                           |
+| --------- | ----------------------------------------------------------------------------------------- |
+| text      | Any text                                                                                  |
+| number    | Finite floating-point number                                                              |
+| integer   | Signed 64-bit integer                                                                     |
+| decimal   | Fixed-point decimal with at most `scale` fractional digits (default 2)                    |
+| date      | Valid YYYY-MM-DD                                                                          |
+| time      | HH:MM or HH:MM:SS                                                                         |
+| datetime  | Date and time separated by T or a space                                                   |
+| boolean   | true, false, 1, 0                                                                         |
+| enum      | Exact entry in the `choices` array                                                        |
+| formula   | Leading =, arithmetic (+ - * /), parentheses, decimal literals, numeric column references |
 
 Formula references use grid coordinates such as A1 before filtering, or @A for the current row. References to other formulas and spreadsheet functions are unsupported. Syntax and reference types are checked before paste. Evaluation errors such as division by zero display #ERROR!.
 

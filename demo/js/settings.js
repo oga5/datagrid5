@@ -1,14 +1,4 @@
 "use strict";
-$("showTypes").onclick = () => {
-  if (!model) return;
-  $("cols").value = COLS;
-  read();
-  filter();
-  document.body.classList.remove("open");
-  const { columns, fixed } = layout();
-  grid.scrollLeft = columns[100].left - columns[fixed].left;
-  grid.focus({ preventScroll: true });
-};
 $("monthly").onclick = () => {
   const { columns, fixed } = layout();
   const start = columns[firstMonth].left - columns[fixed].left;

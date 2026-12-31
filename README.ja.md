@@ -34,14 +34,14 @@ Sheetflowは、RustとWebAssemblyで構築された高性能で機能豊富な�
 
 ## 🎯 主な利点
 
-| 機能 | Sheetflow | 従来のJSグリッド |
-|---------|-----------|---------------------|
-| パフォーマンス | **高性能** (WebGL + WASM) | JavaScript + DOM |
-| メモリ使用量 | **疎な格納** (HashMap) | 密な配列 |
-| 大規模データセット | ✅ 100万行以上 | ❌ 約5万行に制限 |
-| 仮想スクロール | ✅ GPUアクセラレーション | ✅ CPU依存 |
-| データ型 | テキスト、数値、日付、ブール値 | 限定的 |
-| ワーカースレッド | ✅ バックグラウンド処理 | ❌ UIをブロック |
+| 機能               | Sheetflow                      | 従来のJSグリッド |
+| ------------------ | ------------------------------ | ---------------- |
+| パフォーマンス     | **高性能** (WebGL + WASM)      | JavaScript + DOM |
+| メモリ使用量       | **疎な格納** (HashMap)         | 密な配列         |
+| 大規模データセット | ✅ 100万行以上                 | ❌ 約5万行に制限 |
+| 仮想スクロール     | ✅ GPUアクセラレーション       | ✅ CPU依存       |
+| データ型           | テキスト、数値、日付、ブール値 | 限定的           |
+| ワーカースレッド   | ✅ バックグラウンド処理        | ❌ UIをブロック  |
 
 ## 🏗️ アーキテクチャ
 
@@ -111,6 +111,7 @@ python3 -m http.server 8080
 ```
 
 ブラウザを開いて以下にアクセス：
+
 - メインデモ: http://localhost:8080/www/
 - サンプル: http://localhost:8080/examples/
 
@@ -139,44 +140,49 @@ python3 -m http.server 8080
 ```html
 <!DOCTYPE html>
 <html>
-<head>
+  <head>
     <title>Sheetflow サンプル</title>
-</head>
-<body>
+  </head>
+  <body>
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
 
     <script type="module">
-        import init from './pkg/sheetflow.js';
-        import { DataGridWrapper } from './www/datagrid5-wrapper.js';
+      import init from "./pkg/sheetflow.js";
+      import { DataGridWrapper } from "./www/datagrid5-wrapper.js";
 
-        // WebAssemblyを初期化
-        const wasmModule = await init();
+      // WebAssemblyを初期化
+      const wasmModule = await init();
 
-        // ラッパーでグリッドを作成 - すべて自動処理！
-        const gridWrapper = new DataGridWrapper('grid-container', wasmModule, {
-            rows: 100,
-            cols: 10,
-            enableEditing: true,
-            enableVirtualScroll: true
-        });
+      // ラッパーでグリッドを作成 - すべて自動処理！
+      const gridWrapper = new DataGridWrapper("grid-container", wasmModule, {
+        rows: 100,
+        cols: 10,
+        enableEditing: true,
+        enableVirtualScroll: true,
+      });
 
-        // データ操作用のグリッドにアクセス
-        const grid = gridWrapper.getGrid();
-        grid.update_cell_value(0, 0, "商品");
-        grid.update_cell_value(0, 1, "価格");
-        grid.update_cell_value(1, 0, "ノートPC");
-        grid.update_cell_value(1, 1, "¥99,999");
+      // データ操作用のグリッドにアクセス
+      const grid = gridWrapper.getGrid();
+      grid.update_cell_value(0, 0, "商品");
+      grid.update_cell_value(0, 1, "価格");
+      grid.update_cell_value(1, 0, "ノートPC");
+      grid.update_cell_value(1, 1, "¥99,999");
 
-        // 編集イベントをリッスン（オプション）
-        document.getElementById('grid-container').addEventListener('celleditend', (e) => {
-            console.log(`セル (${e.detail.row}, ${e.detail.col}) が変更: ${e.detail.newValue}`);
+      // 編集イベントをリッスン（オプション）
+      document
+        .getElementById("grid-container")
+        .addEventListener("celleditend", (e) => {
+          console.log(
+            `セル (${e.detail.row}, ${e.detail.col}) が変更: ${e.detail.newValue}`,
+          );
         });
     </script>
-</body>
+  </body>
 </html>
 ```
 
 **DataGridWrapperが提供するもの:**
+
 - ✅ 自動キャンバス設定とイベント処理
 - ✅ キーボードナビゲーション付き組み込みセルエディタ
 - ✅ クリップボードサポート（Ctrl+C/X/V）
@@ -192,39 +198,42 @@ python3 -m http.server 8080
 ```html
 <!DOCTYPE html>
 <html>
-<head>
+  <head>
     <title>Sheetflow サンプル</title>
-</head>
-<body>
+  </head>
+  <body>
     <div id="grid-container" style="width: 100%; height: 600px;"></div>
 
     <script type="module">
-        import init, { Sheetflow } from './pkg/sheetflow.js';
+      import init, { Sheetflow } from "./pkg/sheetflow.js";
 
-        // WebAssemblyを初期化
-        await init();
+      // WebAssemblyを初期化
+      await init();
 
-        // シンプルな設定でグリッドを作成
-        const grid = Sheetflow.from_container('grid-container', JSON.stringify({
-            rows: 100,
-            cols: 10,
-            width: 800,
-            height: 600
-        }));
+      // シンプルな設定でグリッドを作成
+      const grid = Sheetflow.from_container(
+        "grid-container",
+        JSON.stringify({
+          rows: 100,
+          cols: 10,
+          width: 800,
+          height: 600,
+        }),
+      );
 
-        // データをロード
-        const data = [
-            { row: 0, col: 0, value: "商品" },
-            { row: 0, col: 1, value: "価格" },
-            { row: 1, col: 0, value: "ノートPC" },
-            { row: 1, col: 1, value: 99999 }
-        ];
-        grid.load_data_json(JSON.stringify(data));
+      // データをロード
+      const data = [
+        { row: 0, col: 0, value: "商品" },
+        { row: 0, col: 1, value: "価格" },
+        { row: 1, col: 0, value: "ノートPC" },
+        { row: 1, col: 1, value: 99999 },
+      ];
+      grid.load_data_json(JSON.stringify(data));
 
-        // レンダリング
-        grid.render();
+      // レンダリング
+      grid.render();
     </script>
-</body>
+  </body>
 </html>
 ```
 
@@ -235,30 +244,36 @@ python3 -m http.server 8080
 ```javascript
 // カスタム列ヘッダーを定義
 const columnHeaders = [
-    "従業員ID", "氏名", "メールアドレス", "部署",
-    "給与", "入社日", "ステータス", "上長"
+  "従業員ID",
+  "氏名",
+  "メールアドレス",
+  "部署",
+  "給与",
+  "入社日",
+  "ステータス",
+  "上長",
 ];
 
 // スタイル付きでヘッダーを設定
 for (let col = 0; col < columnHeaders.length; col++) {
-    grid.update_cell_value(0, col, columnHeaders[col]);
+  grid.update_cell_value(0, col, columnHeaders[col]);
 
-    // ヘッダー行をスタイル設定
-    grid.set_cell_bg_color(0, col, 0x667eeaFF);  // 青い背景
-    grid.set_cell_fg_color(0, col, 0xFFFFFFFF);  // 白いテキスト
-    grid.set_cell_font_style(0, col, true, false);  // 太字
+  // ヘッダー行をスタイル設定
+  grid.set_cell_bg_color(0, col, 0x667eeaff); // 青い背景
+  grid.set_cell_fg_color(0, col, 0xffffffff); // 白いテキスト
+  grid.set_cell_font_style(0, col, true, false); // 太字
 }
 
 // データ行を埋める
 for (let row = 1; row <= 100; row++) {
-    grid.update_cell_value(row, 0, `EMP${1000 + row}`);
-    grid.update_cell_value(row, 1, `社員 ${row}`);
-    grid.update_cell_value(row, 2, `employee${row}@company.co.jp`);
-    grid.update_cell_value(row, 3, "エンジニアリング");
-    grid.update_cell_value(row, 4, `¥${5000000 + row * 100000}`);
-    grid.update_cell_value(row, 5, "2020-01-15");
-    grid.update_cell_value(row, 6, "在職中");
-    grid.update_cell_value(row, 7, "上長名");
+  grid.update_cell_value(row, 0, `EMP${1000 + row}`);
+  grid.update_cell_value(row, 1, `社員 ${row}`);
+  grid.update_cell_value(row, 2, `employee${row}@company.co.jp`);
+  grid.update_cell_value(row, 3, "エンジニアリング");
+  grid.update_cell_value(row, 4, `¥${5000000 + row * 100000}`);
+  grid.update_cell_value(row, 5, "2020-01-15");
+  grid.update_cell_value(row, 6, "在職中");
+  grid.update_cell_value(row, 7, "上長名");
 }
 ```
 
@@ -268,27 +283,28 @@ Sheetflowは複数レベルの階層列ヘッダーをサポートし、視覚�
 
 ```javascript
 // 2レベルの例: 地域別に列をグループ化
-grid.add_column_group("東京", 0, 3, 0);     // 東京グループの列0-3
-grid.add_column_group("大阪", 4, 9, 0);     // 大阪グループの列4-9
-grid.add_column_group("その他", 10, 19, 0);  // その他グループの列10-19
+grid.add_column_group("東京", 0, 3, 0); // 東京グループの列0-3
+grid.add_column_group("大阪", 4, 9, 0); // 大阪グループの列4-9
+grid.add_column_group("その他", 10, 19, 0); // その他グループの列10-19
 
 // 3レベルの例: 地方 > 都市 > 店舗
-grid.add_column_group("関東地方", 0, 7, 0);     // トップレベル
+grid.add_column_group("関東地方", 0, 7, 0); // トップレベル
 grid.add_column_group("関西地方", 8, 15, 0);
 
-grid.add_column_group("東京", 0, 3, 1);            // 第2レベル
+grid.add_column_group("東京", 0, 3, 1); // 第2レベル
 grid.add_column_group("神奈川", 4, 7, 1);
 grid.add_column_group("大阪", 8, 11, 1);
 grid.add_column_group("京都", 12, 15, 1);
 
 // 必要に応じてヘッダー行の高さを調整
-grid.set_header_row_height(35);  // デフォルトは30px
+grid.set_header_row_height(35); // デフォルトは30px
 
 // シンプルなヘッダーに戻すにはすべてのグループをクリア
 grid.clear_column_groups();
 ```
 
 **パラメータ:**
+
 - `label`: グループラベルテキスト
 - `start_col`: 最初の列インデックス（0ベース）
 - `end_col`: 最後の列インデックス（0ベース、含む）
@@ -303,40 +319,40 @@ grid.clear_column_groups();
 ```javascript
 // 従業員ID列の検証を設定
 grid.set_column_validation(
-    0,                              // 列インデックス
-    "^EMP[0-9]{4}$",               // 正規表現パターン
-    '"EMP"の後に4桁の数字が必要です'  // エラーメッセージ
+  0, // 列インデックス
+  "^EMP[0-9]{4}$", // 正規表現パターン
+  '"EMP"の後に4桁の数字が必要です', // エラーメッセージ
 );
 
 // メールの検証
 grid.set_column_validation(
-    2,
-    "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
-    "正しいメールアドレス形式で入力してください"
+  2,
+  "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
+  "正しいメールアドレス形式で入力してください",
 );
 
 // 電話番号の検証
 grid.set_column_validation(
-    3,
-    "^0\\d{1,4}-\\d{1,4}-\\d{4}$",
-    "電話番号はハイフン区切りで入力してください"
+  3,
+  "^0\\d{1,4}-\\d{1,4}-\\d{4}$",
+  "電話番号はハイフン区切りで入力してください",
 );
 
 // 年齢の検証（1-99）
 grid.set_column_validation(
-    4,
-    "^[1-9][0-9]?$",
-    "年齢は1〜99の数字で入力してください"
+  4,
+  "^[1-9][0-9]?$",
+  "年齢は1〜99の数字で入力してください",
 );
 
 // 列の検証ルールを取得
 const validationJson = grid.get_column_validation(0);
 if (validationJson) {
-    const { pattern, message } = JSON.parse(validationJson);
-    const regex = new RegExp(pattern);
-    if (!regex.test(inputValue)) {
-        alert(message);
-    }
+  const { pattern, message } = JSON.parse(validationJson);
+  const regex = new RegExp(pattern);
+  if (!regex.test(inputValue)) {
+    alert(message);
+  }
 }
 
 // 列の検証をクリア
@@ -344,6 +360,7 @@ grid.clear_column_validation(0);
 ```
 
 **一般的なパターン:**
+
 - メール: `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`
 - 電話（日本）: `^0\d{1,4}-\d{1,4}-\d{4}$`
 - 郵便番号（日本）: `^\d{3}-\d{4}$`
@@ -357,17 +374,17 @@ grid.clear_column_validation(0);
 
 ```javascript
 // 特定の列を読み取り専用に設定
-grid.set_column_editable(0, false);  // ID列 - 読み取り専用
-grid.set_column_editable(5, false);  // 作成日 - 読み取り専用
-grid.set_column_editable(6, false);  // 更新日 - 読み取り専用
+grid.set_column_editable(0, false); // ID列 - 読み取り専用
+grid.set_column_editable(5, false); // 作成日 - 読み取り専用
+grid.set_column_editable(6, false); // 更新日 - 読み取り専用
 
 // 列を編集可能に設定
-grid.set_column_editable(1, true);   // 名前列 - 編集可能
-grid.set_column_editable(2, true);   // メール列 - 編集可能
+grid.set_column_editable(1, true); // 名前列 - 編集可能
+grid.set_column_editable(2, true); // メール列 - 編集可能
 
 // 列が編集可能かどうかを確認
 const isEditable = grid.is_column_editable(0);
-console.log(`列0は${isEditable ? '編集可能' : '読み取り専用'}です`);
+console.log(`列0は${isEditable ? "編集可能" : "読み取り専用"}です`);
 
 // すべての列の編集可能ステータスを取得
 const statusArray = JSON.parse(grid.get_all_column_editable_status());
@@ -378,6 +395,7 @@ const statusArray = JSON.parse(grid.get_all_column_editable_status());
 ```
 
 **一般的な使用例:**
+
 - 自動生成ID（読み取り専用）
 - システムタイムスタンプ（created_at、updated_at）
 - 計算フィールド（合計、計算値）
@@ -399,7 +417,7 @@ grid.delete_row(activeRow);
 // 現在の選択から一意の行インデックスを取得
 const selectedRowsJson = grid.get_selected_row_indices();
 const selectedRows = JSON.parse(selectedRowsJson);
-console.log(`選択された行: ${selectedRows.join(', ')}`);
+console.log(`選択された行: ${selectedRows.join(", ")}`);
 
 // 複数行を一括削除（元に戻すサポート付き）
 grid.delete_rows(selectedRowsJson);
@@ -407,13 +425,13 @@ grid.delete_rows(selectedRowsJson);
 // 最後の操作を元に戻す
 const undoSuccess = grid.undo();
 if (undoSuccess) {
-    console.log('元に戻す成功');
+  console.log("元に戻す成功");
 }
 
 // 最後に元に戻した操作をやり直す
 const redoSuccess = grid.redo();
 if (redoSuccess) {
-    console.log('やり直し成功');
+  console.log("やり直し成功");
 }
 
 // 元に戻す/やり直し操作が可能かどうかを確認
@@ -425,74 +443,84 @@ const canRedo = grid.can_redo();
 
 ```javascript
 // 右クリックでコンテキストメニューを表示
-canvas.addEventListener('contextmenu', (event) => {
-    event.preventDefault();
+canvas.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
 
-    const rect = canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
 
-    // アクティブセルの位置を取得
-    const activeCell = grid.get_active_cell();
-    if (activeCell) {
-        const { row, col } = JSON.parse(activeCell);
-        showContextMenu(event.clientX, event.clientY, row);
-    }
+  // アクティブセルの位置を取得
+  const activeCell = grid.get_active_cell();
+  if (activeCell) {
+    const { row, col } = JSON.parse(activeCell);
+    showContextMenu(event.clientX, event.clientY, row);
+  }
 });
 
 function showContextMenu(x, y, row) {
-    const menu = document.getElementById('context-menu');
-    menu.style.left = x + 'px';
-    menu.style.top = y + 'px';
-    menu.style.display = 'block';
+  const menu = document.getElementById("context-menu");
+  menu.style.left = x + "px";
+  menu.style.top = y + "px";
+  menu.style.display = "block";
 
-    // 後で使用するために行を保存
-    contextMenuRow = row;
+  // 後で使用するために行を保存
+  contextMenuRow = row;
 
-    // 選択に基づいてメニュー項目を更新
-    const selectedRowsJson = grid.get_selected_row_indices();
-    const selectedRows = JSON.parse(selectedRowsJson);
+  // 選択に基づいてメニュー項目を更新
+  const selectedRowsJson = grid.get_selected_row_indices();
+  const selectedRows = JSON.parse(selectedRowsJson);
 
-    if (selectedRows.length > 1) {
-        // 一括削除オプションを表示
-        document.getElementById('menu-delete-selected').style.display = 'block';
-        document.getElementById('selected-count').textContent = selectedRows.length;
-    }
+  if (selectedRows.length > 1) {
+    // 一括削除オプションを表示
+    document.getElementById("menu-delete-selected").style.display = "block";
+    document.getElementById("selected-count").textContent = selectedRows.length;
+  }
 }
 
 // メニュー項目のクリックを処理
-document.getElementById('menu-insert-row').addEventListener('click', () => {
-    grid.insert_row(contextMenuRow + 1);
-    hideContextMenu();
+document.getElementById("menu-insert-row").addEventListener("click", () => {
+  grid.insert_row(contextMenuRow + 1);
+  hideContextMenu();
 });
 
-document.getElementById('menu-delete-row').addEventListener('click', () => {
-    grid.delete_row(contextMenuRow);
-    hideContextMenu();
+document.getElementById("menu-delete-row").addEventListener("click", () => {
+  grid.delete_row(contextMenuRow);
+  hideContextMenu();
 });
 
-document.getElementById('menu-delete-selected').addEventListener('click', () => {
+document
+  .getElementById("menu-delete-selected")
+  .addEventListener("click", () => {
     const selectedRowsJson = grid.get_selected_row_indices();
     grid.delete_rows(selectedRowsJson);
     hideContextMenu();
-});
+  });
 ```
 
 **元に戻す/やり直しのキーボードショートカット:**
 
 ```javascript
-document.addEventListener('keydown', (event) => {
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key === 'z') {
-        event.preventDefault();
-        grid.undo();
-    } else if ((event.ctrlKey || event.metaKey) && (event.shiftKey && event.key === 'z' || event.key === 'y')) {
-        event.preventDefault();
-        grid.redo();
-    }
+document.addEventListener("keydown", (event) => {
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    event.key === "z"
+  ) {
+    event.preventDefault();
+    grid.undo();
+  } else if (
+    (event.ctrlKey || event.metaKey) &&
+    ((event.shiftKey && event.key === "z") || event.key === "y")
+  ) {
+    event.preventDefault();
+    grid.redo();
+  }
 });
 ```
 
 **機能:**
+
 - 任意の位置に行を挿入
 - 単一行または複数選択行を削除
 - すべての行操作の完全な元に戻す/やり直しサポート
@@ -507,23 +535,23 @@ Sheetflowは、TSV（タブ区切り値）形式を使用したExcel互換性の
 // 選択されたセルをコピー（Ctrl+C）
 const tsvData = grid.copy_selected_cells();
 if (tsvData) {
-    navigator.clipboard.writeText(tsvData);
-    console.log('クリップボードにコピーしました');
+  navigator.clipboard.writeText(tsvData);
+  console.log("クリップボードにコピーしました");
 }
 
 // 選択されたセルをカット（Ctrl+X）
 const cutData = grid.cut_selected_cells();
 if (cutData) {
-    navigator.clipboard.writeText(cutData);
-    console.log('クリップボードにカット - セルをクリア');
+  navigator.clipboard.writeText(cutData);
+  console.log("クリップボードにカット - セルをクリア");
 }
 
 // クリップボードからペースト（Ctrl+V）
-navigator.clipboard.readText().then(tsvData => {
-    const success = grid.paste_cells(tsvData);
-    if (success) {
-        console.log('クリップボードからペーストしました');
-    }
+navigator.clipboard.readText().then((tsvData) => {
+  const success = grid.paste_cells(tsvData);
+  if (success) {
+    console.log("クリップボードからペーストしました");
+  }
 });
 ```
 
@@ -532,34 +560,35 @@ navigator.clipboard.readText().then(tsvData => {
 クリップボード操作はCtrl+C/X/Vキーボードショートカットで自動的に処理されます：
 
 ```javascript
-const gridWrapper = new DataGridWrapper('grid-container', wasmModule, {
-    rows: 100,
-    cols: 26,
-    enableEditing: true
+const gridWrapper = new DataGridWrapper("grid-container", wasmModule, {
+  rows: 100,
+  cols: 26,
+  enableEditing: true,
 });
 
 // クリップボードイベントをリッスン
-const container = document.getElementById('grid-container');
+const container = document.getElementById("grid-container");
 
-container.addEventListener('gridcopy', (e) => {
-    console.log('コピー:', e.detail.data);
+container.addEventListener("gridcopy", (e) => {
+  console.log("コピー:", e.detail.data);
 });
 
-container.addEventListener('gridcut', (e) => {
-    console.log('カット:', e.detail.data);
+container.addEventListener("gridcut", (e) => {
+  console.log("カット:", e.detail.data);
 });
 
-container.addEventListener('gridpaste', (e) => {
-    console.log('ペースト:', e.detail.data);
+container.addEventListener("gridpaste", (e) => {
+  console.log("ペースト:", e.detail.data);
 });
 
 // またはプログラムで実行
-gridWrapper.copy();  // Ctrl+Cと同じ
-gridWrapper.cut();   // Ctrl+Xと同じ
+gridWrapper.copy(); // Ctrl+Cと同じ
+gridWrapper.cut(); // Ctrl+Xと同じ
 gridWrapper.paste(); // Ctrl+Vと同じ
 ```
 
 **機能:**
+
 - ExcelやGoogle Sheetsと互換性のあるTSV形式
 - システムクリップボード統合
 - 複数セル範囲サポート
@@ -573,49 +602,49 @@ gridWrapper.paste(); // Ctrl+Vと同じ
 
 ```javascript
 const options = {
-    rows: 100,
-    cols: 5,
-    columns: [
-        {
-            display_name: "従業員ID",
-            internal_name: "emp_id",
-            width: 80,
-            data_type: "number",
-            editable: false
-        },
-        {
-            display_name: "氏名",
-            internal_name: "name",
-            width: 150,
-            data_type: "text"
-        },
-        {
-            display_name: "入社日",
-            internal_name: "hire_date",
-            width: 110,
-            data_type: "date"
-        },
-        {
-            display_name: "給与",
-            internal_name: "salary",
-            width: 100,
-            data_type: "number"
-        },
-        {
-            display_name: "在職中",
-            internal_name: "is_active",
-            width: 70,
-            data_type: "boolean"
-        }
-    ],
-    frozen_rows: 1,      // ヘッダー行を固定
-    frozen_cols: 1,      // 最初の列を固定
-    readonly: false,
-    show_headers: true,
-    alternate_row_colors: true
+  rows: 100,
+  cols: 5,
+  columns: [
+    {
+      display_name: "従業員ID",
+      internal_name: "emp_id",
+      width: 80,
+      data_type: "number",
+      editable: false,
+    },
+    {
+      display_name: "氏名",
+      internal_name: "name",
+      width: 150,
+      data_type: "text",
+    },
+    {
+      display_name: "入社日",
+      internal_name: "hire_date",
+      width: 110,
+      data_type: "date",
+    },
+    {
+      display_name: "給与",
+      internal_name: "salary",
+      width: 100,
+      data_type: "number",
+    },
+    {
+      display_name: "在職中",
+      internal_name: "is_active",
+      width: 70,
+      data_type: "boolean",
+    },
+  ],
+  frozen_rows: 1, // ヘッダー行を固定
+  frozen_cols: 1, // 最初の列を固定
+  readonly: false,
+  show_headers: true,
+  alternate_row_colors: true,
 };
 
-const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
+const grid = Sheetflow.from_container("my-grid", JSON.stringify(options));
 ```
 
 ## 📖 ドキュメント
@@ -632,7 +661,7 @@ const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
 
 ### Playground
 
-[Cloudflare WorkersのPlayground](https://sheetflow-playground.oga5.workers.dev/)から利用できます。`demo/index.html` を直接開いてローカルでも試せます。静的ファイルとして配信する場合は `demo/` の4ファイルを同じディレクトリに置いてください。初期データは架空の企業の売上100列×10,000行です。Sheetflow の Rust コアでデータを管理し、表示範囲だけを HTML で描画します。列見出しでソート、セルのダブルクリックで編集できます。売上推移は参照専用です。変更は再読み込みで消えます。
+[Cloudflare WorkersのPlayground](https://sheetflow-playground.oga5.workers.dev/)から利用できます。`demo/index.html` を直接開いてローカルでも試せます。静的ファイルとして配信する場合は `demo/` の4ファイルを同じディレクトリに置いてください。初期データは架空の企業の売上とデータ型サンプルを含む110列×10,000行です。Sheetflow の Rust コアでデータを管理し、表示範囲だけを HTML で描画します。列見出しでソート、セルのダブルクリックで編集できます。売上推移は参照専用です。変更は再読み込みで消えます。
 
 Cloudflare WorkersへはWranglerで `cd demo && wrangler deploy` を実行して公開します。Rust 側を変更した場合は、`./build_playground.sh` で `demo/engine.js` を再生成してください。
 
