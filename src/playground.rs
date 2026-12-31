@@ -41,8 +41,7 @@ impl Playground {
 
     #[wasm_bindgen(constructor)]
     pub fn new(rows: usize, cols: usize) -> Self {
-        let mut grid = Grid::new(rows, cols);
-        grid.reserve_cells(rows * cols);
+        let mut grid = Grid::dense(rows, cols);
         for (col, config) in grid.column_configs.iter_mut().enumerate() {
             if matches!(col, 3..=5 | 8..) {
                 config.data_type = DataType::Number;
@@ -72,10 +71,10 @@ impl Playground {
                     }
                     serde_json::Value::Null => CellValue::Empty,
                     _ => {
-                        let text = value
-                            .as_str()
-                            .map(str::to_owned)
-                            .unwrap_or_else(|| value.to_string());
+                        let text = match value {
+                            serde_json::Value::String(s) => s,
+                            other => other.to_string(),
+                        };
                         self.grid
                             .parse_value(start + r, c, &text)
                             .ok_or_else(|| JsValue::from_str("Invalid sample value"))?
@@ -343,7 +342,11 @@ impl Playground {
             .filter(|&r| {
                 self.grid.row_id(r).is_some_and(|id| id < limit)
                     && self.grid.filters.matches(&self.grid, r, except)
-                    && (query.is_empty() || self.value(r, 0).to_lowercase().contains(&query))
+                    && (query.is_empty()
+                        || self
+                            .grid
+                            .get_cell(r, 0)
+                            .is_some_and(|cell| cell.value.text().to_lowercase().contains(&query)))
             })
             .map(|r| r as u32)
             .collect()

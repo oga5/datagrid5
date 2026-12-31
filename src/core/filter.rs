@@ -1,4 +1,4 @@
-use super::Grid;
+use super::{CellValue, Grid};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,22 +19,24 @@ pub enum Rule {
 }
 
 impl Rule {
-    fn matches(&self, value: &str) -> bool {
+    fn matches(&self, cell: &CellValue) -> bool {
+        let number = || match cell {
+            CellValue::Number(n) => Some(*n),
+            CellValue::Integer(n) => Some(*n as f64),
+            _ => cell.text().parse::<f64>().ok(),
+        };
         match self {
-            Self::Values(set) => set.contains(value),
-            Self::NonEmpty => !value.is_empty(),
-            Self::Contains(s) => value.to_lowercase().contains(&s.to_lowercase()),
-            Self::StartsWith(s) => value.to_lowercase().starts_with(&s.to_lowercase()),
-            Self::EndsWith(s) => value.to_lowercase().ends_with(&s.to_lowercase()),
-            _ => value.parse::<f64>().is_ok_and(|n| match self {
-                Self::Equal(x) => n == *x,
-                Self::Above(x) => n > *x,
-                Self::Below(x) => n < *x,
-                Self::AtLeast(x) => n >= *x,
-                Self::AtMost(x) => n <= *x,
-                Self::Between([low, high]) => (*low..=*high).contains(&n),
-                _ => false,
-            }),
+            Self::Values(set) => set.contains(cell.text().as_ref()),
+            Self::NonEmpty => !cell.text().is_empty(),
+            Self::Contains(s) => cell.text().to_lowercase().contains(&s.to_lowercase()),
+            Self::StartsWith(s) => cell.text().to_lowercase().starts_with(&s.to_lowercase()),
+            Self::EndsWith(s) => cell.text().to_lowercase().ends_with(&s.to_lowercase()),
+            Self::Equal(x) => number() == Some(*x),
+            Self::Above(x) => number().is_some_and(|n| n > *x),
+            Self::Below(x) => number().is_some_and(|n| n < *x),
+            Self::AtLeast(x) => number().is_some_and(|n| n >= *x),
+            Self::AtMost(x) => number().is_some_and(|n| n <= *x),
+            Self::Between([low, high]) => number().is_some_and(|n| (*low..=*high).contains(&n)),
         }
     }
     pub fn bytes(&self) -> usize {
@@ -63,9 +65,10 @@ impl Filters {
     }
     pub fn matches(&self, grid: &Grid, row: usize, except: Option<usize>) -> bool {
         !self.enabled
-            || self.columns.iter().all(|(&col, rule)| {
-                Some(col) == except || rule.matches(&grid.resolved(row, col).to_string())
-            })
+            || self
+                .columns
+                .iter()
+                .all(|(&col, rule)| Some(col) == except || rule.matches(&grid.resolved(row, col)))
     }
 }
 

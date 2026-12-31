@@ -174,6 +174,8 @@ For advanced use cases, you can use the low-level Sheetflow API directly. **Note
 
 Creates a new Sheetflow instance from a container div.
 
+For fixed dimensions with most cells populated, set `"dense": true` in the JSON options. This allocates all slots up front and indexes them by row ID and column. The default is sparse storage. Inserting or removing rows or columns or resizing the grid converts dense storage to sparse storage and temporarily increases memory use. Sorting and changing column widths preserve the storage mode.
+
 **Parameters:**
 - `container_id: string` - ID of the container div element
 - `options_json: string` - JSON string containing grid configuration

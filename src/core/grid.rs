@@ -1,4 +1,5 @@
 use super::cell::{Cell, CellBorders, CellValue, DataType};
+use super::storage::Storage;
 use std::collections::{HashMap, HashSet};
 
 /// Column group for multi-level headers
@@ -113,12 +114,10 @@ pub struct DeletedRow {
 pub struct Grid {
     rows: usize,
     cols: usize,
-    // Display positions map to immutable keys in both sparse maps.
+    // Display positions map to immutable keys in cell storage.
     order: Vec<usize>,
     next_id: usize,
-    // Sparse storage: only store non-empty cells
-    // Key: (row, col), Value: Cell
-    cells: HashMap<(usize, usize), Cell>,
+    cells: Storage,
 
     // Sparse storage for cell borders (only cells with custom borders)
     // Key: (row, col), Value: CellBorders
@@ -187,7 +186,7 @@ impl Grid {
             cols,
             order: (0..rows).collect(),
             next_id: rows,
-            cells: HashMap::new(),
+            cells: Storage::Sparse(HashMap::new()),
             cell_borders: HashMap::new(),
             column_configs,
             column_groups: Vec::new(),
@@ -227,25 +226,25 @@ impl Grid {
 
     /// Get cell at position (row, col)
     pub fn get_cell(&self, row: usize, col: usize) -> Option<&Cell> {
-        self.cells.get(&(*self.order.get(row)?, col))
+        self.cells.get(*self.order.get(row)?, col)
     }
 
     /// Get mutable cell at position (row, col)
     pub fn get_cell_mut(&mut self, row: usize, col: usize) -> Option<&mut Cell> {
-        self.cells.get_mut(&(*self.order.get(row)?, col))
+        self.cells.get_mut(*self.order.get(row)?, col)
     }
 
     /// Set cell at position (row, col)
     pub fn set_cell(&mut self, row: usize, col: usize, cell: Cell) {
         if row < self.rows && col < self.cols {
-            self.cells.insert((self.order[row], col), cell);
+            *self.cells.entry(self.order[row], col) = cell;
         }
     }
 
     /// Set cell value at position (row, col)
     pub fn set_value(&mut self, row: usize, col: usize, value: CellValue) {
         if row < self.rows && col < self.cols {
-            self.cells.entry((self.order[row], col)).or_default().value = value;
+            self.cells.entry(self.order[row], col).value = value;
         }
     }
 
@@ -329,6 +328,7 @@ impl Grid {
             .resize_with(cols, || ColumnConfig::new(String::new(), String::new()));
         // Remove cells outside new bounds
         self.cells
+            .sparse_mut()
             .retain(|&(r, c), _| kept.contains(&r) && c < cols);
 
         // Remove borders outside new bounds
@@ -399,9 +399,10 @@ impl Grid {
         result
     }
 
-    #[cfg(feature = "playground")]
-    pub fn reserve_cells(&mut self, count: usize) {
-        self.cells.reserve(count);
+    pub fn dense(rows: usize, cols: usize) -> Self {
+        let mut grid = Self::new(rows, cols);
+        grid.cells = Storage::dense(rows, cols);
+        grid
     }
 
     pub fn row_id(&self, index: usize) -> Option<usize> {
@@ -409,7 +410,7 @@ impl Grid {
     }
 
     pub fn cell_by_id(&mut self, id: usize, col: usize) -> &mut Cell {
-        self.cells.entry((id, col)).or_default()
+        self.cells.entry(id, col)
     }
 
     pub fn insert_row(&mut self, index: usize) -> usize {
@@ -420,6 +421,7 @@ impl Grid {
     }
 
     pub fn insert_row_with_id(&mut self, index: usize, id: usize) {
+        self.cells.sparse_mut();
         self.order.insert(index, id);
         self.row_heights.insert(index, self.default_row_height);
         self.rows += 1;
@@ -453,7 +455,7 @@ impl Grid {
         if deleted.is_empty() {
             return deleted;
         }
-        self.cells.retain(|&(id, col), cell| {
+        self.cells.sparse_mut().retain(|&(id, col), cell| {
             if let Some(&slot) = slots.get(&id) {
                 deleted[slot].cells.push((col, std::mem::take(cell)));
                 return false;
@@ -500,7 +502,7 @@ impl Grid {
             self.order.push(row.id);
             self.row_heights.push(row.height);
             for (col, cell) in &row.cells {
-                self.cells.insert((row.id, *col), cell.clone());
+                *self.cells.entry(row.id, *col) = cell.clone();
             }
             for (col, borders) in &row.borders {
                 self.cell_borders.insert((row.id, *col), borders.clone());
@@ -543,14 +545,14 @@ impl Grid {
             .extend(shifted.into_iter().map(|(c, r)| (c + 1, r)));
         // Move all cells at or after the insertion point right by one column
         let mut new_cells = HashMap::new();
-        for ((row, col), cell) in self.cells.drain() {
+        for ((row, col), cell) in self.cells.sparse_mut().drain() {
             if col >= at_index {
                 new_cells.insert((row, col + 1), cell);
             } else {
                 new_cells.insert((row, col), cell);
             }
         }
-        self.cells = new_cells;
+        self.cells = Storage::Sparse(new_cells);
 
         // Move all borders at or after the insertion point right by one column
         let mut new_borders = HashMap::new();
@@ -588,7 +590,7 @@ impl Grid {
             .extend(shifted.into_iter().map(|(c, r)| (c - 1, r)));
         // Remove cells in the deleted column and shift remaining cells left
         let mut new_cells = HashMap::new();
-        for ((row, col), cell) in self.cells.drain() {
+        for ((row, col), cell) in self.cells.sparse_mut().drain() {
             if col == index {
                 // Skip cells in deleted column
                 continue;
@@ -599,7 +601,7 @@ impl Grid {
                 new_cells.insert((row, col), cell);
             }
         }
-        self.cells = new_cells;
+        self.cells = Storage::Sparse(new_cells);
 
         // Remove borders in the deleted column and shift remaining borders left
         let mut new_borders = HashMap::new();
@@ -634,27 +636,7 @@ impl Grid {
         self.sort_column = Some(col);
         self.sort_ascending = ascending;
 
-        // Collect all row indices and their values in the sort column
-        let mut row_values: Vec<(usize, CellValue)> = Vec::new();
-
-        for row in 0..self.rows {
-            let value = self.resolved(row, col);
-            row_values.push((row, value));
-        }
-
-        // Sort rows based on column values
-        row_values.sort_by(|(_, a), (_, b)| {
-            let cmp = a.compare(b);
-
-            if ascending {
-                cmp
-            } else {
-                cmp.reverse()
-            }
-        });
-
-        let indices: Vec<_> = row_values.into_iter().map(|(i, _)| i).collect();
-        self.reorder(&indices);
+        self.sort_rows(&[(col, ascending)]);
 
         // Clear multi-column sort when single column sort is used
         self.sort_columns.clear();
@@ -708,44 +690,30 @@ impl Grid {
 
     /// Sort by multiple columns
     pub fn sort_by_multiple_columns(&mut self) {
-        if self.sort_columns.is_empty() {
+        self.sort_rows(&self.sort_columns.clone());
+    }
+
+    fn sort_rows(&mut self, keys: &[(usize, bool)]) {
+        if keys.is_empty() || self.rows < 2 {
             return;
         }
-
-        // Collect all row indices and their values in all sort columns
-        let mut row_values: Vec<(usize, Vec<CellValue>)> = Vec::new();
-
+        // Resolve formulas once, borrow ordinary cells, then sort only row indices.
+        let mut values = Vec::with_capacity(self.rows * keys.len());
         for row in 0..self.rows {
-            let mut values = Vec::new();
-            for (col, _) in &self.sort_columns {
-                values.push(self.resolved(row, *col));
+            for &(col, _) in keys {
+                values.push(self.resolved(row, col));
             }
-            row_values.push((row, values));
         }
-
-        // Sort rows based on multiple column values
-        row_values.sort_by(|(_, values_a), (_, values_b)| {
-            for (i, (_col, ascending)) in self.sort_columns.iter().enumerate() {
-                if i >= values_a.len() || i >= values_b.len() {
-                    break;
-                }
-
-                let a = &values_a[i];
-                let b = &values_b[i];
-
-                let cmp = a.compare(b);
-
-                let final_cmp = if *ascending { cmp } else { cmp.reverse() };
-
-                if final_cmp != std::cmp::Ordering::Equal {
-                    return final_cmp;
+        let mut indices: Vec<_> = (0..self.rows).collect();
+        indices.sort_by(|&a, &b| {
+            for (i, &(_, ascending)) in keys.iter().enumerate() {
+                let cmp = values[a * keys.len() + i].compare(&values[b * keys.len() + i]);
+                if !cmp.is_eq() {
+                    return if ascending { cmp } else { cmp.reverse() };
                 }
             }
-
             std::cmp::Ordering::Equal
         });
-
-        let indices: Vec<_> = row_values.into_iter().map(|(i, _)| i).collect();
         self.reorder(&indices);
     }
 
@@ -938,22 +906,13 @@ impl Grid {
 
     /// Get all cells in a specific column (for undo/redo)
     pub fn get_column_cells(&self, col: usize) -> Vec<(usize, Cell)> {
-        self.cells
-            .iter()
-            .filter_map(|((r, c), cell)| {
-                if *c == col {
-                    Some((*r, cell.clone()))
-                } else {
-                    None
-                }
-            })
-            .collect()
+        self.cells.column(col)
     }
 
     /// Restore cells for a specific column (for undo)
     pub fn restore_column_cells(&mut self, col: usize, cells: &[(usize, Cell)]) {
         for (row, cell) in cells {
-            self.cells.insert((*row, col), cell.clone());
+            *self.cells.entry(*row, col) = cell.clone();
         }
     }
 

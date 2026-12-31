@@ -93,7 +93,17 @@ impl Grid {
                 if c > col {
                     text.push('\t');
                 }
-                write_field(&mut text, &self.get_value_string(r as usize, c));
+                use std::fmt::Write;
+                match self.get_cell(r as usize, c).map(|cell| &cell.value) {
+                    Some(
+                        v @ (CellValue::Number(_)
+                        | CellValue::Integer(_)
+                        | CellValue::Decimal(_)
+                        | CellValue::Boolean(_)),
+                    ) => write!(text, "{v}").unwrap(),
+                    Some(v) => write_field(&mut text, &v.text()),
+                    None => write_field(&mut text, ""),
+                }
             }
         }
         text

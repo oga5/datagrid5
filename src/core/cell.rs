@@ -104,6 +104,19 @@ impl CellValue {
             DataType::Formula => Self::Formula(s.to_string()),
         })
     }
+    pub fn text(&self) -> std::borrow::Cow<'_, str> {
+        use std::borrow::Cow;
+        match self {
+            Self::Empty => Cow::Borrowed(""),
+            Self::Text(s)
+            | Self::Date(s)
+            | Self::Time(s)
+            | Self::DateTime(s)
+            | Self::Enum(s)
+            | Self::Formula(s) => Cow::Borrowed(s),
+            _ => Cow::Owned(self.to_string()),
+        }
+    }
     pub fn is_empty(&self) -> bool {
         matches!(self, Self::Empty)
     }

@@ -3,6 +3,7 @@ pub mod filter;
 pub mod format;
 mod formula;
 pub mod grid;
+mod storage;
 pub mod types;
 pub mod viewport;
 

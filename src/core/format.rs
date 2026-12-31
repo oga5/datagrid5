@@ -1,5 +1,6 @@
 use super::{CellValue, Grid};
 use rust_decimal::Decimal;
+use std::borrow::Cow;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
@@ -51,10 +52,13 @@ impl DisplayFormat {
     }
 }
 impl Grid {
-    pub fn resolved(&self, row: usize, col: usize) -> CellValue {
-        match self.get_value(row, col) {
-            CellValue::Formula(s) => {
-                super::formula::evaluate(&s, Some(row), |r, c| match self.get_value(r, c) {
+    pub fn resolved(&self, row: usize, col: usize) -> Cow<'_, CellValue> {
+        match self
+            .get_cell(row, col)
+            .map_or(&CellValue::Empty, |cell| &cell.value)
+        {
+            CellValue::Formula(s) => Cow::Owned(
+                super::formula::evaluate(s, Some(row), |r, c| match self.get_value(r, c) {
                     CellValue::Empty => Some(Decimal::ZERO),
                     CellValue::Decimal(n) => Some(n),
                     CellValue::Integer(n) => Some(n.into()),
@@ -62,9 +66,9 @@ impl Grid {
                     _ => None,
                 })
                 .map(CellValue::Decimal)
-                .unwrap_or_else(|| CellValue::Text("#ERROR!".into()))
-            }
-            value => value,
+                .unwrap_or_else(|| CellValue::Text("#ERROR!".into())),
+            ),
+            value => Cow::Borrowed(value),
         }
     }
     pub fn display_text(&self, row: usize, col: usize) -> String {
