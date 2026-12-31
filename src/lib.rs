@@ -126,8 +126,8 @@ impl Sheetflow {
         let canvas_width = width as f32;
         let canvas_height = height as f32;
 
-        let mut grid = if options["dense"] == true {
-            Grid::dense(rows, cols)
+        let mut grid = if options["dense"] == false {
+            Grid::sparse(rows, cols)
         } else {
             Grid::new(rows, cols)
         };

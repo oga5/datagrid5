@@ -170,6 +170,18 @@ pub struct Grid {
 impl Grid {
     /// Create a new grid with specified dimensions
     pub fn new(rows: usize, cols: usize) -> Self {
+        Self::dense(rows, cols)
+    }
+
+    pub fn dense(rows: usize, cols: usize) -> Self {
+        Self::with_storage(rows, cols, Storage::dense(rows, cols))
+    }
+
+    pub fn sparse(rows: usize, cols: usize) -> Self {
+        Self::with_storage(rows, cols, Storage::Sparse(HashMap::new()))
+    }
+
+    fn with_storage(rows: usize, cols: usize, cells: Storage) -> Self {
         let default_col_width = 100.0;
         let default_row_height = 25.0;
 
@@ -186,7 +198,7 @@ impl Grid {
             cols,
             order: (0..rows).collect(),
             next_id: rows,
-            cells: Storage::Sparse(HashMap::new()),
+            cells,
             cell_borders: HashMap::new(),
             column_configs,
             column_groups: Vec::new(),
@@ -397,12 +409,6 @@ impl Grid {
         }
 
         result
-    }
-
-    pub fn dense(rows: usize, cols: usize) -> Self {
-        let mut grid = Self::new(rows, cols);
-        grid.cells = Storage::dense(rows, cols);
-        grid
     }
 
     pub fn row_id(&self, index: usize) -> Option<usize> {
@@ -1118,4 +1124,11 @@ mod tests {
         grid.set_value(3, 3, CellValue::Number(42.0));
         assert_eq!(grid.get_value_string(3, 3), "42");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn storage_defaults_to_dense_and_supports_sparse() {
+    assert!(matches!(Grid::new(2, 3).cells, Storage::Dense { .. }));
+    assert!(matches!(Grid::sparse(2, 3).cells, Storage::Sparse(_)));
 }

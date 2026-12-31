@@ -41,7 +41,7 @@ impl Playground {
 
     #[wasm_bindgen(constructor)]
     pub fn new(rows: usize, cols: usize) -> Self {
-        let mut grid = Grid::dense(rows, cols);
+        let mut grid = Grid::new(rows, cols);
         for (col, config) in grid.column_configs.iter_mut().enumerate() {
             if matches!(col, 3..=5 | 8..) {
                 config.data_type = DataType::Number;

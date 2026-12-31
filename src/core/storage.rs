@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn dense_and_sparse_preserve_cells_across_structural_edits() {
-        for mut grid in [Grid::new(3, 2), Grid::dense(3, 2)] {
+        for mut grid in [Grid::new(3, 2), Grid::sparse(3, 2)] {
             for (row, value) in [3, 1, 1].into_iter().enumerate() {
                 grid.set_value(row, 0, CellValue::Integer(value));
                 grid.set_value(row, 1, CellValue::Text(format!("row {row}")));

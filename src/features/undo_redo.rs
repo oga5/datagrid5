@@ -507,7 +507,7 @@ mod tests {
 
     #[test]
     fn large_sparse_delete() {
-        let mut g = Grid::new(100_000, 10);
+        let mut g = Grid::sparse(100_000, 10);
         for i in (0..100_000).step_by(10) {
             g.set_value(i, 0, CellValue::Number(i as f64));
         }
