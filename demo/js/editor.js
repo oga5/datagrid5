@@ -56,7 +56,7 @@ function beginEdit() {
         selected = { r, i };
         reportCellError(r, i, "入力");
       } else {
-        selected = null;
+        selected = { r, i };
         filter(false);
         return;
       }
