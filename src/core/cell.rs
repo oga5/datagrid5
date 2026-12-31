@@ -2,7 +2,7 @@ use chrono::{NaiveDate, NaiveTime};
 use rust_decimal::Decimal;
 use std::fmt;
 
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DataType {
     Text,
@@ -216,6 +216,7 @@ pub struct CellBorders {
 /// Represents a single cell in the grid
 #[derive(Clone, Debug)]
 pub struct Cell {
+    pub settings: Option<Box<super::format::CellSettings>>,
     pub value: CellValue,
     pub editable: bool,
     pub modified: bool,        // Track if cell has been edited
@@ -229,6 +230,7 @@ impl Cell {
     pub fn new(value: CellValue) -> Self {
         Self {
             value,
+            settings: None,
             editable: true,
             modified: false,
             bg_color: None,

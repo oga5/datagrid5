@@ -176,6 +176,21 @@ const fs = require("node:fs"),
       wrapper.endCellEdit(true);
       return [initial, g.display_value(0, 11), g.get_cell_value(0, 11)];
     }), ["2026/10/12", "2028/02/29", "2028-02-29"]);
+    assert.deepEqual(await p.evaluate(() => {
+      g.configure_column(12, '{"data_type":"integer","readonly":true}');
+      g.set_cell_value_no_undo(0, 12, "42");
+      g.set_cell_value(0, 12, "19");
+      const locked = g.get_cell_value(0, 12);
+      g.configure_cell(0, 12, '{"readonly":false,"data_type":"text"}');
+      g.set_cell_value(0, 12, "合計");
+      g.configure_cell(1, 12, '{"format":{"currency":"¥"}}');
+      g.set_cell_value_no_undo(1, 12, "200");
+      g.select_cell(0, 12);
+      let failed = false;
+      try { g.paste_cells("変更\n99"); } catch { failed = true; }
+      return [locked, g.can_edit(0, 12), g.can_edit(1, 12), failed,
+        g.get_cell_value(0, 12), g.display_value(1, 12)];
+    }), ["42", true, false, true, "合計", "¥200"]);
     console.log("Canvas history, choices and atomic paste OK");
   } finally {
     await b.close();

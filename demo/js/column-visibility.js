@@ -12,18 +12,45 @@ function openColumnMenu(e) {
   if (col < 0) return;
   const rect = selected && bounds();
   const inSelection =
-    rect && col >= rect.left && col <= rect.right &&
+    rect &&
+    col >= rect.left &&
+    col <= rect.right &&
     (header || (+cell.dataset.r >= rect.top && +cell.dataset.r <= rect.bottom));
-  if (!header && !inSelection) return;
+  if (editor) return;
+  if (cell && !header && !inSelection) {
+    selected = { r: +cell.dataset.r, i: col };
+    paintSelection();
+  }
+  $("cellOptions").hidden = !!header || !config.edit;
+  $("cellOptions").onclick = () => {
+    closeColumnMenu();
+    openCellSettings(+cell.dataset.r, col);
+  };
+  $("columnLock").hidden = !header || !config.edit;
+  const locked = model.column_readonly(col);
+  $("columnLock").textContent = locked
+    ? "この列の読み取り専用を解除"
+    : "この列を読み取り専用にする";
+  $("columnLock").onclick = () => {
+    closeColumnMenu();
+    captureView();
+    model.set_column_readonly(col, !locked);
+    draw();
+    grid.focus({ preventScroll: true });
+  };
   e.preventDefault();
   menuRange = inSelection ? rect : { left: col, right: col };
-  const widths = model.column_widths().subarray(menuRange.left, menuRange.right + 1);
+  const widths = model
+    .column_widths()
+    .subarray(menuRange.left, menuRange.right + 1);
   const visible = widths.reduce((n, width) => n + (width > 0), 0);
   const hidden = widths.length - visible;
   $("hideColumn").hidden = !visible;
-  $("hideColumn").textContent = visible > 1 ? visible + " 列を非表示" : "この列を非表示";
+  $("hideColumn").textContent =
+    visible > 1 ? visible + " 列を非表示" : "この列を非表示";
   $("showColumns").hidden = !hidden;
-  $("showColumns").textContent = hidden > 1 ? hidden + " 列を再表示" : "非表示の列を再表示";
+  $("showColumns").textContent =
+    hidden > 1 ? hidden + " 列を再表示" : "非表示の列を再表示";
   if ($("hideColumn").hidden && $("showColumns").hidden) {
     closeColumnMenu();
     return;
@@ -33,7 +60,10 @@ function openColumnMenu(e) {
     Math.max(8, Math.min(e.clientX, innerWidth - columnMenu.offsetWidth - 8)) +
     "px";
   columnMenu.style.top =
-    Math.max(8, Math.min(e.clientY, innerHeight - 80)) + "px";
+    Math.max(
+      8,
+      Math.min(e.clientY, innerHeight - columnMenu.offsetHeight - 8),
+    ) + "px";
 }
 grid.addEventListener("contextmenu", openColumnMenu);
 document.addEventListener("pointerdown", (e) => {

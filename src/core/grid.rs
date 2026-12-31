@@ -159,6 +159,7 @@ pub struct Grid {
     pub filters: super::filter::Filters,
 
     // Grid-wide options
+    pub has_formula_overrides: bool,
     pub readonly: bool,             // Read-only mode (no editing)
     pub enable_context_menu: bool,  // Enable right-click context menu
     pub enable_row_selection: bool, // Allow row selection
@@ -217,6 +218,7 @@ impl Grid {
             frozen_rows: 0,
             frozen_cols: 0,
             filters: Default::default(),
+            has_formula_overrides: false,
             readonly: false,
             enable_context_menu: true,
             enable_row_selection: true,
@@ -792,8 +794,11 @@ impl Grid {
         !self.readonly
             && row < self.rows
             && col < self.cols
-            && self.is_column_editable(col)
             && self.get_cell(row, col).is_none_or(|c| c.editable)
+            && self
+                .cell_settings(row, col)
+                .and_then(|s| s.readonly)
+                .map_or_else(|| self.is_column_editable(col), |v| !v)
     }
 
     pub fn cell_choices(
@@ -804,6 +809,12 @@ impl Grid {
         let config = self
             .get_column_config(col)
             .ok_or_else(|| wasm_bindgen::JsValue::from_str("Invalid column"))?;
+        if let Some(choices) = self
+            .cell_settings(row, col)
+            .and_then(|s| s.choices.as_ref())
+        {
+            return Ok(choices.iter().map(wasm_bindgen::JsValue::from).collect());
+        }
         if config.choice_provider.is_some() {
             return self
                 .dynamic_choices(row, col)
@@ -839,22 +850,36 @@ impl Grid {
         true
     }
     pub fn parse_value(&self, row: usize, col: usize, text: &str) -> Option<CellValue> {
+        self.parse_with_settings(row, col, text, self.cell_settings(row, col))
+    }
+    pub(super) fn parse_with_settings(
+        &self,
+        row: usize,
+        col: usize,
+        text: &str,
+        settings: Option<&super::format::CellSettings>,
+    ) -> Option<CellValue> {
         let config = self.column_configs.get(col)?;
+        let kind = settings
+            .and_then(|s| s.data_type)
+            .unwrap_or(config.data_type);
+        let choices = settings.and_then(|s| s.choices.as_deref());
+        let scale = settings.and_then(|s| s.scale).unwrap_or(config.scale);
         if text.is_empty() {
             return Some(CellValue::Empty);
         }
-        if config.data_type == DataType::Enum && config.choice_provider.is_some() {
+        if kind == DataType::Enum && choices.is_none() && config.choice_provider.is_some() {
             return self
                 .dynamic_choices(row, col)?
                 .includes(&text.into(), 0)
                 .then(|| CellValue::Enum(text.to_owned()));
         }
-        let value = CellValue::parse(config.data_type, text, &config.choices, config.scale)?;
+        let value = CellValue::parse(kind, text, choices.unwrap_or(&config.choices), scale)?;
         if let CellValue::Formula(source) = &value {
-            super::formula::evaluate(source, None, |r, c| {
+            super::formula::evaluate(source, row, true, |r, c| {
                 if r >= self.row_count()
                     || !matches!(
-                        self.column_configs.get(c)?.data_type,
+                        self.cell_type(r, c)?,
                         DataType::Number | DataType::Decimal | DataType::Integer
                     )
                 {

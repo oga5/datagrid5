@@ -1,8 +1,8 @@
-use super::{CellValue, Grid};
+use super::{CellValue, DataType, Grid};
 use rust_decimal::Decimal;
 use std::borrow::Cow;
 
-#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct DisplayFormat {
     pub date: DateFormat,
@@ -11,7 +11,7 @@ pub struct DisplayFormat {
     pub decimals: Option<u8>,
     pub percent: bool,
 }
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DateFormat {
     #[default]
     #[serde(rename = "YYYY-MM-DD")]
@@ -80,7 +80,7 @@ impl Grid {
             .map_or(&CellValue::Empty, |cell| &cell.value)
         {
             CellValue::Formula(s) => Cow::Owned(
-                super::formula::evaluate(s, Some(row), |r, c| match self.get_value(r, c) {
+                super::formula::evaluate(s, row, false, |r, c| match self.get_value(r, c) {
                     CellValue::Empty => Some(Decimal::ZERO),
                     CellValue::Decimal(n) => Some(n),
                     CellValue::Integer(n) => Some(n.into()),
@@ -94,15 +94,16 @@ impl Grid {
         }
     }
     pub fn display_text(&self, row: usize, col: usize) -> String {
-        self.column_configs
-            .get(col)
-            .map(|config| config.format.render(&self.resolved(row, col)))
+        self.cell_format(row, col)
+            .map(|format| format.render(&self.resolved(row, col)))
             .unwrap_or_default()
     }
 }
 
 #[derive(serde::Deserialize)]
 struct ColumnOptions {
+    readonly: Option<bool>,
+    editable: Option<bool>,
     data_type: Option<super::DataType>,
     choices: Option<Vec<String>>,
     scale: Option<u32>,
@@ -131,6 +132,9 @@ impl Grid {
         if kind != config.data_type || options.choices.is_some() {
             config.choice_provider = None;
         }
+        if let Some(editable) = options.readonly.map(|v| !v).or(options.editable) {
+            config.editable = editable;
+        }
         config.data_type = kind;
         if let Some(choices) = options.choices {
             config.choices = choices;
@@ -142,5 +146,108 @@ impl Grid {
             config.format = format;
         }
         true
+    }
+}
+
+/// Only exceptional cells allocate settings. Each absent property follows the column.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CellSettings {
+    pub data_type: Option<DataType>,
+    pub format: Option<DisplayFormat>,
+    pub readonly: Option<bool>,
+    pub choices: Option<Vec<String>>,
+    pub scale: Option<u32>,
+}
+
+impl CellSettings {
+    pub fn bytes(&self) -> usize {
+        size_of::<Self>()
+            + self.format.as_ref().map_or(0, |f| f.currency.capacity())
+            + self.choices.as_ref().map_or(0, |v| {
+                v.capacity() * size_of::<String>() + v.iter().map(String::capacity).sum::<usize>()
+            })
+    }
+}
+
+impl Grid {
+    pub fn cell_settings(&self, row: usize, col: usize) -> Option<&CellSettings> {
+        self.get_cell(row, col)?.settings.as_deref()
+    }
+    pub fn cell_type(&self, row: usize, col: usize) -> Option<DataType> {
+        let column = self.column_configs.get(col)?;
+        (row < self.row_count()).then(|| {
+            self.cell_settings(row, col)
+                .and_then(|s| s.data_type)
+                .unwrap_or(column.data_type)
+        })
+    }
+    pub fn cell_format(&self, row: usize, col: usize) -> Option<&DisplayFormat> {
+        let column = self.column_configs.get(col)?;
+        Some(
+            self.cell_settings(row, col)
+                .and_then(|s| s.format.as_ref())
+                .unwrap_or(&column.format),
+        )
+    }
+    // Validate both the replacement value and the settings before touching storage.
+    pub fn configure_cell(
+        &mut self,
+        row: usize,
+        col: usize,
+        json: &str,
+    ) -> Option<crate::EditAction> {
+        let id = self.row_id(row)?;
+        let column = self.column_configs.get(col)?;
+        let mut patch =
+            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()?;
+        let value = patch.remove("value");
+        if let Some(editable) = patch.remove("editable") {
+            if patch.contains_key("readonly") {
+                return None;
+            }
+            let readonly = if editable.is_null() {
+                editable
+            } else {
+                (!editable.as_bool()?).into()
+            };
+            patch.insert("readonly".into(), readonly);
+        }
+        let before = self.get_cell(row, col).cloned().unwrap_or_default();
+        let old = before.settings.as_deref().cloned().unwrap_or_default();
+        let mut merged = serde_json::to_value(&old).ok()?;
+        merged.as_object_mut()?.extend(patch);
+        let settings: CellSettings = serde_json::from_value(merged).ok()?;
+        if settings.scale.is_some_and(|n| n > 28) {
+            return None;
+        }
+        let kind = settings.data_type.unwrap_or(column.data_type);
+        let mut after = before.clone();
+        let reparse = kind != old.data_type.unwrap_or(column.data_type)
+            || settings.choices != old.choices
+            || settings.scale != old.scale;
+        if value.is_some() || reparse {
+            let text = match value {
+                None => before.value.to_string(),
+                Some(serde_json::Value::Null) => String::new(),
+                Some(serde_json::Value::String(s)) => s,
+                Some(v) if v.is_number() || v.is_boolean() => v.to_string(),
+                _ => return None,
+            };
+            if text != before.value.to_string() && !self.valid_input(row, col, &text) {
+                return None;
+            }
+            after.value = self.parse_with_settings(row, col, &text, Some(&settings))?;
+            after.modified |= before.value != after.value;
+        }
+        self.has_formula_overrides |= settings.data_type == Some(DataType::Formula);
+        after.settings = (settings != CellSettings::default()).then(|| Box::new(settings));
+        let action = crate::EditAction::ConfigureCell {
+            id,
+            col,
+            cells: Box::new((before, after.clone())),
+        };
+        self.set_cell(row, col, after);
+        Some(action)
     }
 }

@@ -2,7 +2,8 @@
 use rust_decimal::Decimal;
 pub fn evaluate(
     text: &str,
-    current_row: Option<usize>,
+    current_row: usize,
+    validate_only: bool,
     lookup: impl Fn(usize, usize) -> Option<Decimal>,
 ) -> Option<Decimal> {
     if text.len() > 2048 {
@@ -12,6 +13,7 @@ pub fn evaluate(
         rest: text.strip_prefix('=')?,
         lookup,
         current_row,
+        validate_only,
     };
     let result = parser.expr(0, 0)?;
     parser.rest.trim().is_empty().then_some(result)
@@ -19,7 +21,8 @@ pub fn evaluate(
 struct Parser<'a, F> {
     rest: &'a str,
     lookup: F,
-    current_row: Option<usize>,
+    current_row: usize,
+    validate_only: bool,
 }
 impl<F: Fn(usize, usize) -> Option<Decimal>> Parser<'_, F> {
     fn expr(&mut self, min: u8, depth: u8) -> Option<Decimal> {
@@ -52,7 +55,7 @@ impl<F: Fn(usize, usize) -> Option<Decimal>> Parser<'_, F> {
                 }
                 let len = self.rest.bytes().take_while(u8::is_ascii_digit).count();
                 let row = if local && len == 0 {
-                    self.current_row.unwrap_or_default()
+                    self.current_row
                 } else if local {
                     return None;
                 } else {
@@ -88,7 +91,7 @@ impl<F: Fn(usize, usize) -> Option<Decimal>> Parser<'_, F> {
             self.rest = &self.rest[1..];
             let rhs = self.expr(prec + 1, depth + 1)?;
             // Validation checks syntax and reference types before the pasted operands exist.
-            if self.current_row.is_none() {
+            if self.validate_only {
                 continue;
             }
             value = match op {

@@ -65,6 +65,15 @@ pub struct ViewState {
 }
 
 pub enum EditAction {
+    ColumnReadonly {
+        col: usize,
+        readonly: bool,
+    },
+    ConfigureCell {
+        id: usize,
+        col: usize,
+        cells: Box<(Cell, Cell)>,
+    },
     Filter(Box<(Filters, Filters)>),
     Sort(Box<(SortState, SortState)>),
     Widths(Vec<(usize, f32, f32)>),
@@ -114,6 +123,9 @@ fn allocated<T>(items: &Vec<T>) -> usize {
     items.capacity() * size_of::<T>()
 }
 
+fn cell_payload(cell: &Cell) -> usize {
+    payload(&cell.value) + cell.settings.as_ref().map_or(0, |s| s.bytes())
+}
 impl EditAction {
     #[cfg(feature = "playground")]
     fn is_layout(&self) -> bool {
@@ -140,6 +152,9 @@ impl EditAction {
                         + allocated(&states.0.keys)
                         + allocated(&states.1.keys)
                 }
+                Self::ConfigureCell { cells, .. } => {
+                    2 * size_of::<Cell>() + cell_payload(&cells.0) + cell_payload(&cells.1)
+                }
                 Self::Widths(widths) => allocated(widths),
                 Self::SetMultipleCells { cells } => {
                     allocated(cells)
@@ -155,10 +170,7 @@ impl EditAction {
                             .map(|r| {
                                 allocated(&r.cells)
                                     + allocated(&r.borders)
-                                    + r.cells
-                                        .iter()
-                                        .map(|(_, c)| payload(&c.value))
-                                        .sum::<usize>()
+                                    + r.cells.iter().map(|(_, c)| cell_payload(c)).sum::<usize>()
                             })
                             .sum::<usize>()
                 }
@@ -183,7 +195,7 @@ impl EditAction {
                             .validation_pattern
                             .as_ref()
                             .map_or(0, String::capacity)
-                        + cells.iter().map(|(_, c)| payload(&c.value)).sum::<usize>()
+                        + cells.iter().map(|(_, c)| cell_payload(c)).sum::<usize>()
                 }
                 _ => 0,
             }
@@ -192,8 +204,14 @@ impl EditAction {
     fn apply(&self, grid: &mut Grid, undo: bool) {
         match self {
             Self::Viewed(entry) => entry.0.apply(grid, undo),
+            Self::ColumnReadonly { col, readonly } => {
+                grid.set_column_editable(*col, *readonly == undo)
+            }
             Self::Filter(pair) => grid.filters = if undo { &pair.0 } else { &pair.1 }.clone(),
             Self::Sort(states) => if undo { &states.0 } else { &states.1 }.restore(grid),
+            Self::ConfigureCell { id, col, cells } => {
+                *grid.cell_by_id(*id, *col) = if undo { &cells.0 } else { &cells.1 }.clone();
+            }
             Self::Widths(widths) => {
                 for &(i, before, after) in widths {
                     grid.set_col_width(i, if undo { before } else { after });

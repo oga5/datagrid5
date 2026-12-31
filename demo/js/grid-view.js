@@ -175,11 +175,25 @@ function draw(scrolling = false) {
       return;
     }
     lineElement.cells.set(i, el);
-    if (i === 4 || i === 5) el.setAttribute("aria-readonly", "true");
     const row = order[r],
       value = model.value(row, i);
 
-    if (config["choices" + i] !== undefined && config.edit) {
+    const settings = model.has_cell_settings(row, i)
+      ? JSON.parse(model.cell_settings(row, i))
+      : null;
+    const custom = settings?.data_type || settings?.format;
+    const writable = model.can_edit(row, i);
+    const editable =
+      config.edit && writable && (settings?.data_type || (i !== 4 && i !== 5));
+    if (!editable) el.setAttribute("aria-readonly", "true");
+    if (config.edit && !writable) el.classList.add("user-locked");
+    if (settings) el.classList.add("custom-cell");
+    if (
+      editable &&
+      (settings?.data_type
+        ? settings.data_type === "enum"
+        : config["choices" + i] !== undefined)
+    ) {
       el.classList.add("enum-cell");
       el.dataset.picker = config["choices" + i] ? "…" : "▾";
       el.setAttribute(
@@ -189,12 +203,12 @@ function draw(scrolling = false) {
     }
     const text = document.createElement("span");
     text.textContent = value;
-    if (i === 103) {
+    if (settings?.data_type ? settings.data_type === "boolean" : i === 103) {
       const box = document.createElement("input");
       box.type = "checkbox";
       box.checked = value === "true";
       box.indeterminate = value === "";
-      box.disabled = !config.edit;
+      box.disabled = !editable;
       box.setAttribute("aria-label", titles[i]);
       box.onmousedown =
         box.onclick =
@@ -209,7 +223,7 @@ function draw(scrolling = false) {
       };
       el.append(box);
       return;
-    } else if (i === 7 || i >= 100) {
+    } else if (custom || i === 7 || i >= 100) {
       text.textContent = model.display_value(row, i);
       if ([100, 101, 102, 108].includes(i)) el.classList.add("right");
     } else if (i === 0) {

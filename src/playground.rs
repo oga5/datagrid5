@@ -17,6 +17,39 @@ impl Playground {
     pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
         self.grid.configure_column(col, json)
     }
+    pub fn column_readonly(&self, col: usize) -> bool {
+        !self.grid.is_column_editable(col)
+    }
+    pub fn set_column_readonly(&mut self, col: usize, readonly: bool) {
+        if col < self.grid.col_count() && self.column_readonly(col) != readonly {
+            self.grid.set_column_editable(col, !readonly);
+            self.record(EditAction::ColumnReadonly { col, readonly });
+        }
+    }
+    pub fn has_cell_settings(&self, row: usize, col: usize) -> bool {
+        self.grid.cell_settings(row, col).is_some()
+    }
+    pub fn configure_cell(&mut self, row: usize, col: usize, json: &str) -> bool {
+        let Some(action) = self.grid.configure_cell(row, col, json) else {
+            return false;
+        };
+        self.record(action);
+        true
+    }
+    pub fn cell_type(&self, row: usize, col: usize) -> String {
+        self.grid
+            .cell_type(row, col)
+            .map_or("", |t| t.name())
+            .into()
+    }
+    pub fn cell_settings(&self, row: usize, col: usize) -> String {
+        self.grid
+            .cell_settings(row, col)
+            .map_or_else(|| "{}".into(), |s| serde_json::to_string(s).unwrap())
+    }
+    pub fn can_edit(&self, row: usize, col: usize) -> bool {
+        self.grid.can_edit(row, col)
+    }
     pub fn display_value(&self, row: usize, col: usize) -> String {
         self.grid.display_text(row, col)
     }
@@ -61,11 +94,7 @@ impl Playground {
             for (c, value) in row.into_iter().enumerate() {
                 let cell = match value {
                     serde_json::Value::Number(n)
-                        if self
-                            .grid
-                            .column_configs
-                            .get(c)
-                            .is_some_and(|cfg| cfg.data_type == DataType::Number) =>
+                        if self.grid.cell_type(start + r, c) == Some(DataType::Number) =>
                     {
                         CellValue::Number(n.as_f64().unwrap())
                     }
@@ -301,11 +330,11 @@ impl Playground {
                 let Some(value) = self.grid.validated_value(row, c, text) else {
                     return error();
                 };
-                if c == 5 || (sales && c == 4) {
+                if self.computed(row, c) {
                     skipped += 1;
                     continue;
                 }
-                if sales && c == 3 {
+                if sales && c == 3 && !self.custom_type(row, c) {
                     if col + count > 8 {
                         continue;
                     }
@@ -391,12 +420,27 @@ impl Playground {
                 .record_with_view(action, self.view.clone(), after);
         }
     }
+    fn custom_type(&self, row: usize, col: usize) -> bool {
+        self.grid
+            .cell_settings(row, col)
+            .is_some_and(|s| s.data_type.is_some())
+    }
+    fn computed(&self, row: usize, col: usize) -> bool {
+        (col == 5 || (self.grid.col_count() >= 20 && col == 4)) && !self.custom_type(row, col)
+    }
     fn update(&mut self, row: usize, col: usize, text: &str, changes: &mut Changes) -> bool {
         let sales = self.grid.col_count() >= 20;
-        if col == 5 || (sales && col == 4) {
+        if self.computed(row, col) {
             return false;
         }
-        let c = if sales && col == 3 { 8 } else { col };
+        if !self.grid.can_edit(row, col) {
+            return false;
+        }
+        let c = if sales && col == 3 && !self.custom_type(row, col) {
+            8
+        } else {
+            col
+        };
         let Some(value) = self.grid.validated_value(row, c, text) else {
             return false;
         };
@@ -420,11 +464,18 @@ impl Playground {
         };
         let sum = (8..20).filter_map(number).sum::<f64>();
         for (col, value) in [(3, current), (4, rate), (5, Some(sum))] {
+            if self.custom_type(row, col) {
+                continue;
+            }
             let text = value
                 .filter(|v| v.is_finite())
                 .map(|v| v.to_string())
                 .unwrap_or_default();
-            if let Some(change) = self.grid.edit(row, col, &text) {
+            // Computed values still refresh when user input is locked.
+            let Some(value) = self.grid.parse_value(row, col, &text) else {
+                continue;
+            };
+            if let Some(change) = self.grid.apply_validated(row, col, value) {
                 changes.push(change);
             }
         }
@@ -591,6 +642,63 @@ mod tests {
 #[cfg(test)]
 mod typed_tests {
     use super::*;
+    #[test]
+    fn cell_overrides_and_readonly() {
+        let mut p = Playground::new(3, 3);
+        assert!(p.configure_column(1, r#"{"data_type":"integer","format":{"grouping":true}}"#));
+        assert!(p.edit(0, 1, "1234"));
+        assert!(p.edit(1, 1, "1000"));
+        assert!(p.configure_cell(2, 0, r#"{"data_type":"text","value":"合計"}"#));
+        assert!(p.configure_cell(
+            2,
+            1,
+            r#"{"data_type":"formula","value":"=B1+B2","readonly":true}"#
+        ));
+        assert_eq!(p.display_value(2, 1), "2,234");
+        assert!(p.configure_cell(2, 1, r#"{"format":{"currency":"¥"}}"#));
+        assert_eq!(p.display_value(2, 1), "¥2234");
+        assert!(!p.edit(2, 1, "=1"));
+        assert_eq!(p.paste_range(&[1, 2], 1, 1, 2, 1, "7"), [0, 0, 1, 1, 1]);
+        assert_eq!(p.value(1, 1), "1000");
+        assert!(p.edit(1, 1, "2000"));
+        assert_eq!(p.display_value(2, 1), "¥3234");
+        assert!(p.undo());
+        assert!(p.undo());
+        assert_eq!(p.display_value(2, 1), "2,234");
+        assert!(p.redo());
+        assert!(p.configure_cell(2, 1, r#"{"format":null}"#));
+        assert!(!p.configure_cell(2, 1, r#"{"data_type":null}"#));
+        assert_eq!(p.cell_type(2, 1), "formula");
+        assert!(p.configure_column(1, r#"{"readonly":true}"#));
+        assert!(!p.edit(0, 1, "33"));
+        assert!(p.configure_cell(0, 1, r#"{"readonly":false}"#));
+        assert!(p.edit(0, 1, "33"));
+        assert!(!p.edit(1, 1, "33"));
+        p.grid.readonly = true;
+        assert!(!p.edit(0, 1, "100"));
+    }
+    #[test]
+    fn cell_settings_follow_rows_and_columns() {
+        let mut p = Playground::new(2, 2);
+        assert!(p.edit(0, 0, "Z"));
+        assert!(p.edit(1, 0, "A"));
+        assert!(p.configure_cell(
+            0,
+            1,
+            r#"{"data_type":"date","format":{"date":"YYYY/MM/DD"},"value":"2028-02-29"}"#
+        ));
+        p.sort(0, true);
+        assert_eq!(p.display_value(1, 1), "2028/02/29");
+        assert_eq!(p.cell_type(0, 1), "text");
+        assert!(!p.edit(1, 1, "2026/02/29"));
+        p.grid.insert_column(0);
+        let rows = p.grid.delete_rows(&[1]);
+        p.grid.restore_rows(&rows);
+        assert_eq!(p.cell_type(1, 2), "date");
+        assert_eq!(p.copy_range(&[1], 2, 1), "2028/02/29");
+        assert!(p.configure_cell(1, 2, r#"{"data_type":null,"format":null}"#));
+        assert!(!p.has_cell_settings(1, 2));
+    }
     #[test]
     fn atomic_paste_and_recalculation() {
         let mut p = Playground::new(2, 12);

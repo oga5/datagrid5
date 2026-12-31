@@ -651,7 +651,7 @@ export class DataGridWrapper {
             return;
         }
 
-        if (this.grid.column_type(col) === 'enum') {
+        if (this.grid.cell_type(row, col) === 'enum') {
             this.startChoiceEdit(row, col);
             return;
         }
@@ -661,7 +661,7 @@ export class DataGridWrapper {
         const [x, y, width, height] = rect;
 
         // Get current value or use initial value if provided
-        const currentValue = initialValue ?? (this.grid.column_type(col) === 'date'
+        const currentValue = initialValue ?? (this.grid.cell_type(row, col) === 'date'
             ? this.grid.display_value(row, col)
             : this.grid.get_cell_value(row, col));
 
@@ -711,7 +711,7 @@ export class DataGridWrapper {
         const oldValue = this.grid.get_cell_value(this.editingRow, this.editingCol);
         let changed = false;
 
-        const original = this.grid.column_type(this.editingCol) === 'date'
+        const original = this.grid.cell_type(this.editingRow, this.editingCol) === 'date'
             ? this.grid.display_value(this.editingRow, this.editingCol)
             : oldValue;
         if (save && this.cellEditor.value !== original) {

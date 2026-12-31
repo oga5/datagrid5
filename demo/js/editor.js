@@ -4,10 +4,15 @@ function beginEdit() {
   const { r, i } = selected,
     row = order[r],
     el = space.querySelector(".selected");
-  if (!el || i === 4 || i === 5) return;
+  if (
+    !el ||
+    el.getAttribute("aria-readonly") === "true" ||
+    !model.can_edit(row, i)
+  )
+    return;
   cancelAnimationFrame(frame);
   $("cellError").hidden = true;
-  const type = model.column_type(i);
+  const type = model.cell_type(row, i);
   let input;
   if (type === "enum") {
     let values;
@@ -34,13 +39,14 @@ function beginEdit() {
   } else input = document.createElement("input");
   // Native date inputs localize separators even when their value is ISO.
   if (type === "date") {
-    input.placeholder = config.dateFormat;
+    input.placeholder = datePattern(row, i);
   } else if (type === "time" || type === "datetime") {
     input.type = type === "datetime" ? "datetime-local" : type;
     input.step = "1";
   }
   editor = input;
-  const original = type === "date" ? model.display_value(row, i) : model.value(row, i);
+  const original =
+    type === "date" ? model.display_value(row, i) : model.value(row, i);
   input.value = original;
   input.setAttribute("aria-label", titles[i]);
   let cancelled = false;
@@ -83,7 +89,10 @@ function addDatePicker(cell, input) {
   picker.oninput = () => {
     const [year, month, day] = picker.value.split("-");
     input.value = picker.value
-      ? config.dateFormat.replace("YYYY", year).replace("MM", month).replace("DD", day)
+      ? input.placeholder
+          .replace("YYYY", year)
+          .replace("MM", month)
+          .replace("DD", day)
       : "";
     input.focus();
   };
@@ -92,7 +101,8 @@ function addDatePicker(cell, input) {
   button.title = "カレンダーを開く (Alt+↓)";
   button.setAttribute("aria-label", "カレンダーを開く");
   button.className = "date-trigger";
-  button.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1v4m6-4v4M2 7h12"/></svg>';
+  button.innerHTML =
+    '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1v4m6-4v4M2 7h12"/></svg>';
   button.tabIndex = -1;
   button.onmousedown = (e) => e.preventDefault();
   button.onclick = () => {

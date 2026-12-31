@@ -276,6 +276,29 @@ interface GridOptions {
 
 ---
 
+#### セル単位の設定と読み取り専用
+
+列を既定として、`configure_cell(row, col, json)` で個別設定を上書きできます。行と列は0始まりで、ソートした後も設定は元のデータに付随します。次の例では数値列の3行目だけを合計式にします。
+
+```js
+grid.configure_column(1, JSON.stringify({ data_type: "number" }));
+grid.set_cell_value(0, 1, "1200");
+grid.set_cell_value(1, 1, "800");
+grid.configure_cell(2, 1, JSON.stringify({
+  data_type: "formula", value: "=B1+B2",
+  format: { currency: "¥", grouping: true, decimals: 0 },
+  readonly: true
+}));
+grid.set_column_readonly(1, true);
+grid.configure_cell(0, 1, '{"readonly":false}');
+grid.configure_cell(0, 1, '{"readonly":null}');
+```
+
+- `data_type`、`format`、`readonly`、`scale`、`choices` は独立して指定します。省略すると現設定を維持し、`null` で列設定に戻ります。`format` はオブジェクト単位で置き換えます。
+- `value` を省略すると現在値を使います。型変更時に変換できない場合は `false` を返し、設定も値も変更しません。数式の参照先は表内の位置です。
+- `readonly` は列定義でも使用できます。セルの明示指定が列より優先され、表全体が読み取り専用なら編集できません。読み取り専用はユーザーの編集を制御します。初期ロード用の `set_cell_value_no_undo` は保護セルにも書き込めます。
+- `cell_settings(row,col)` は上書き設定のJSON、`cell_type(row,col)` は有効な型、`can_edit(row,col)` は編集可否、`column_readonly(col)` は列の保護状態を返します。`configure_cell` と `set_column_readonly` はUndo・Redoに対応します。
+
 ### データ管理
 
 #### `load_data_json(data_json)`

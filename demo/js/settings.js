@@ -46,6 +46,7 @@ $("find").oninput = () => {
 document.onkeydown = (e) => {
   if (
     $("filterMenu").open ||
+    $("cellDialog").open ||
     $("sortDialog").open ||
     dialog.open ||
     e.target.tagName === "INPUT"

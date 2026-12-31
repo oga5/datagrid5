@@ -1083,3 +1083,40 @@ footer > span:not(#stats) {
   border: none;
   background: transparent;
 }
+#cellForm {
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px 0;
+}
+#cellForm h2 { margin: 0 0 6px; font-size: 17px; }
+#cellForm label:not([hidden]) {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  align-items: center;
+  font-size: 13px;
+}
+#cellForm small { color: var(--muted); line-height: 1.6; }
+#cellForm input:read-only { background: #f0f1f6; }
+#cellWarning { color: #b42318; font-size: 13px; }
+#cellWarning:empty { display: none; }
+.cell-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.cell.custom-cell::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  border-top: 7px solid var(--accent);
+  border-left: 7px solid transparent;
+  pointer-events: none;
+}
+.cell.user-locked { background-color: #f3f4f8; color: #606a80; }
+#cellForm label[hidden] { display: none; }
+#cellForm input {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+  color: inherit;
+}
+#cellForm input:focus { outline: 2px solid var(--accent); }

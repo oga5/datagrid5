@@ -153,7 +153,11 @@ impl Sheetflow {
 
                 let data_type = serde_json::from_value::<DataType>(col_config["data_type"].clone())
                     .unwrap_or(DataType::Text);
-                let editable = col_config["editable"].as_bool().unwrap_or(true);
+                let editable = col_config["readonly"]
+                    .as_bool()
+                    .map(|v| !v)
+                    .or_else(|| col_config["editable"].as_bool())
+                    .unwrap_or(true);
                 let visible = col_config["visible"].as_bool().unwrap_or(true);
                 let sortable = col_config["sortable"].as_bool().unwrap_or(true);
                 let filterable = col_config["filterable"].as_bool().unwrap_or(true);
@@ -684,11 +688,12 @@ impl Sheetflow {
     fn record_edits(&mut self, cells: Vec<(usize, usize, CellValue, CellValue)>) -> usize {
         let count = cells.len();
         if count > 0 {
-            self.needs_full_render |= self
-                .grid
-                .column_configs
-                .iter()
-                .any(|c| c.data_type == DataType::Formula);
+            self.needs_full_render |= self.grid.has_formula_overrides
+                || self
+                    .grid
+                    .column_configs
+                    .iter()
+                    .any(|c| c.data_type == DataType::Formula);
             self.undo_redo
                 .record_action(EditAction::SetMultipleCells { cells });
         }
@@ -746,6 +751,21 @@ impl Sheetflow {
                 .as_str()
                 .map(str::to_owned)
                 .unwrap_or_else(|| value.to_string());
+            if self
+                .grid
+                .cell_settings(row, col)
+                .and_then(|s| s.data_type)
+                .is_some()
+            {
+                if let Some(cell) =
+                    self.grid
+                        .validated_value(row, col, if kind == 0 { "" } else { &text })
+                {
+                    self.grid.set_value(row, col, cell);
+                    self.dirty_cells.insert((row, col));
+                }
+                continue;
+            }
             let cell = match kind {
                 0 => CellValue::Empty,
                 1 => CellValue::Text(text),
@@ -794,18 +814,16 @@ impl Sheetflow {
             }
 
             let raw = &cell_data["value"];
+            let untyped = self.grid.column_configs[col].data_type == DataType::Text
+                && self
+                    .grid
+                    .cell_settings(row, col)
+                    .and_then(|s| s.data_type)
+                    .is_none();
             let cell_value = match raw {
                 serde_json::Value::Null => CellValue::Empty,
-                serde_json::Value::Number(n)
-                    if self.grid.column_configs[col].data_type == DataType::Text =>
-                {
-                    CellValue::Number(n.as_f64().unwrap())
-                }
-                serde_json::Value::Bool(b)
-                    if self.grid.column_configs[col].data_type == DataType::Text =>
-                {
-                    CellValue::Boolean(*b)
-                }
+                serde_json::Value::Number(n) if untyped => CellValue::Number(n.as_f64().unwrap()),
+                serde_json::Value::Bool(b) if untyped => CellValue::Boolean(*b),
                 _ => {
                     let text = raw
                         .as_str()
@@ -2157,8 +2175,12 @@ impl Sheetflow {
             let config = &self.grid.column_configs[col];
             let kind =
                 serde_json::from_value(cell_data["type"].clone()).unwrap_or(config.data_type);
-            let Some(cell_value) = CellValue::parse(kind, &text, &config.choices, config.scale)
-            else {
+            let parsed = if self.grid.cell_settings(row, col).is_some() {
+                self.grid.parse_value(row, col, &text)
+            } else {
+                CellValue::parse(kind, &text, &config.choices, config.scale)
+            };
+            let Some(cell_value) = parsed else {
                 continue;
             };
             self.grid.set_value(row, col, cell_value);

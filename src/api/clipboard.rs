@@ -134,7 +134,7 @@ impl Sheetflow {
                         "{}{}: invalid {} value or protected cell",
                         Grid::get_col_name(col),
                         row + 1,
-                        self.column_type(col)
+                        self.cell_type(row, col)
                     ),
                 });
             };

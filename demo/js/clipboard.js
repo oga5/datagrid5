@@ -34,12 +34,23 @@ function showError(message) {
   errorTimer = setTimeout(() => (alert.hidden = true), 7000);
 }
 function reportCellError(r, i, action) {
+  if (!model.can_edit(order[r], i)) {
+    showError(
+      action +
+        "を中止しました。" +
+        (r + 1) +
+        "行目「" +
+        titles[i] +
+        "」は読み取り専用です。",
+    );
+    return;
+  }
   const hint = {
     number: "数値",
     integer: "整数",
     decimal: "小数第2位までの数値",
     boolean: "true / false / 1 / 0",
-    date: "日付 (" + config.dateFormat + ")",
+    date: "日付 (" + datePattern(order[r], i) + ")",
     time: "時刻 (HH:MM:SS)",
     datetime: "日時 (YYYY-MM-DD HH:MM:SS)",
     enum: "候補一覧にある値",
@@ -52,7 +63,7 @@ function reportCellError(r, i, action) {
       "行目「" +
       titles[i] +
       "」には " +
-      (hint[model.column_type(i)] || "有効な値") +
+      (hint[model.cell_type(order[r], i)] || "有効な値") +
       " を入力してください。",
   );
 }

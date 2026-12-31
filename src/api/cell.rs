@@ -8,6 +8,42 @@ impl Sheetflow {
         self.needs_full_render |= ok;
         ok
     }
+    pub fn column_readonly(&self, col: usize) -> bool {
+        !self.grid.is_column_editable(col)
+    }
+    pub fn set_column_readonly(&mut self, col: usize, readonly: bool) {
+        if col < self.grid.col_count() && self.column_readonly(col) != readonly {
+            self.grid.set_column_editable(col, !readonly);
+            self.undo_redo
+                .record_action(EditAction::ColumnReadonly { col, readonly });
+            self.needs_full_render = true;
+        }
+    }
+    pub fn has_cell_settings(&self, row: usize, col: usize) -> bool {
+        self.grid.cell_settings(row, col).is_some()
+    }
+    pub fn configure_cell(&mut self, row: usize, col: usize, json: &str) -> bool {
+        let Some(action) = self.grid.configure_cell(row, col, json) else {
+            return false;
+        };
+        self.undo_redo.record_action(action);
+        self.needs_full_render = true;
+        true
+    }
+    pub fn cell_type(&self, row: usize, col: usize) -> String {
+        self.grid
+            .cell_type(row, col)
+            .map_or("", |t| t.name())
+            .into()
+    }
+    pub fn cell_settings(&self, row: usize, col: usize) -> String {
+        self.grid
+            .cell_settings(row, col)
+            .map_or_else(|| "{}".into(), |s| serde_json::to_string(s).unwrap())
+    }
+    pub fn can_edit(&self, row: usize, col: usize) -> bool {
+        self.grid.can_edit(row, col)
+    }
     pub fn display_value(&self, row: usize, col: usize) -> String {
         self.grid.display_text(row, col)
     }

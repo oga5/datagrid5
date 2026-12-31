@@ -102,7 +102,7 @@ impl Grid {
                         | CellValue::Boolean(_)),
                     ) => write!(text, "{v}").unwrap(),
                     Some(v @ CellValue::Date(_)) => {
-                        text.push_str(&self.column_configs[c].format.render(v))
+                        text.push_str(&self.cell_format(r as usize, c).unwrap().render(v))
                     }
                     Some(v) => write_field(&mut text, &v.text()),
                     None => write_field(&mut text, ""),

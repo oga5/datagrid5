@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sheetflow — Playground</title>
-    <link rel="stylesheet" href="style.css?v=1733928714" />
+    <link rel="stylesheet" href="style.css?v=3513059853" />
   </head>
   <body>
     <header>
@@ -245,7 +245,7 @@
                 でフィルターの適用・解除も戻せます。
               </p>
               <p>
-                列見出しをクリックして並べ替え。Ctrl／⌘＋クリックで条件を追加し、昇順・降順・解除を切り替えます。数字は優先順位です。
+                セルを右クリックしてデータ型・表示書式・編集権限を変更できます。列全体を読み取り専用にするには列見出しを右クリックします。
               </p>
               <p>
                 Ctrl＋Z で編集・並べ替え・列幅変更を取り消し、Ctrl＋Y または
@@ -284,6 +284,8 @@
       </aside>
     </main>
     <div id="columnMenu" role="menu" hidden>
+      <button id="cellOptions" role="menuitem">セルの設定…</button>
+      <button id="columnLock" role="menuitem"></button>
       <button id="hideColumn" role="menuitem">この列を非表示</button>
       <button id="showColumns" role="menuitem" hidden></button>
     </div>
@@ -294,6 +296,39 @@
       </div>
       <pre></pre>
       <button class="primary" id="copy" data-icon="copy">コピー</button>
+    </dialog>
+    <dialog id="cellDialog" aria-labelledby="cellTitle">
+      <form id="cellForm">
+        <h2 id="cellTitle">セルの設定</h2>
+        <label>データ型<select id="cellType">
+          <option value="">列に従う</option>
+          <option value="text">文字列</option><option value="number">数値</option>
+          <option value="integer">整数</option><option value="decimal">小数</option>
+          <option value="formula">数式</option><option value="boolean">真偽値</option>
+          <option value="date">日付</option><option value="time">時刻</option>
+          <option value="datetime">日時</option><option value="enum">選択肢</option>
+        </select></label>
+        <label id="choiceLabel">選択肢<input id="cellChoices" placeholder="カンマ区切り"></label>
+        <label>表示書式<select id="cellFormat">
+          <option value="">列に従う</option>
+          <option value="plain">標準</option>
+          <option value="group">1,234</option>
+          <option value="decimal">1,234.00</option>
+          <option value="yen">¥1,234</option>
+          <option value="percent">12.34%</option>
+          <option>YYYY-MM-DD</option><option>YYYY/MM/DD</option>
+          <option>YYYY.MM.DD</option><option>YYYYMMDD</option>
+        </select></label>
+        <label>編集権限<select id="cellLock">
+          <option value="">列に従う</option><option value="true">読み取り専用</option>
+          <option value="false">編集可能</option>
+        </select></label>
+        <label>値・数式<input id="cellContent" autocomplete="off"></label>
+        <small>数式の例　=I1+I2　／　設定を外すときは「列に従う」を選択します。</small>
+        <div id="cellWarning" role="alert"></div>
+        <div class="cell-actions"><button type="button" id="cancelCell">キャンセル</button>
+          <button class="primary" type="submit">適用</button></div>
+      </form>
     </dialog>
     <dialog id="sortDialog" aria-labelledby="sortTitle">
       <div class="panel">
@@ -368,19 +403,20 @@
         <button title="条件を削除">×</button>
       </div>
     </template>
-    <script src="engine.js?v=2617661182"></script>
+    <script src="engine.js?v=4062870547"></script>
     <script src="js/sample-data.js?v=2206688412"></script>
     <script src="js/state.js?v=1641523771"></script>
-    <script src="js/grid-view.js?v=465715115"></script>
+    <script src="js/grid-view.js?v=515641761"></script>
     <script src="js/selection.js?v=3095828175"></script>
-    <script src="js/clipboard.js?v=1192272903"></script>
+    <script src="js/clipboard.js?v=1723871159"></script>
     <script src="js/choices.js?v=2033944764"></script>
-    <script src="js/editor.js?v=2837406607"></script>
-    <script src="js/column-visibility.js?v=3173099092"></script>
+    <script src="js/editor.js?v=4202512142"></script>
+    <script src="js/cell-settings.js?v=3285186208"></script>
+    <script src="js/column-visibility.js?v=405372988"></script>
     <script src="js/column-resize.js?v=4003310810"></script>
     <script src="js/filters.js?v=525278491"></script>
     <script src="js/input.js?v=1807566358"></script>
-    <script src="js/settings.js?v=1079915720"></script>
+    <script src="js/settings.js?v=51448569"></script>
     <script src="js/sort-dialog.js?v=2572796308"></script>
     <script src="app.js?v=1764079992"></script>
   </body>

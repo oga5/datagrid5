@@ -276,6 +276,29 @@ interface GridOptions {
 
 ---
 
+#### Cell overrides and read-only access
+
+Use `configure_cell(row, col, json)` to override column defaults. Indices are zero-based. Settings follow the record through sorting. This example turns the third cell in a numeric column into a total.
+
+```js
+grid.configure_column(1, JSON.stringify({ data_type: "number" }));
+grid.set_cell_value(0, 1, "1200");
+grid.set_cell_value(1, 1, "800");
+grid.configure_cell(2, 1, JSON.stringify({
+  data_type: "formula", value: "=B1+B2",
+  format: { currency: "¥", grouping: true, decimals: 0 },
+  readonly: true
+}));
+grid.set_column_readonly(1, true);
+grid.configure_cell(0, 1, '{"readonly":false}');
+grid.configure_cell(0, 1, '{"readonly":null}');
+```
+
+- Set `data_type`, `format`, `readonly`, `scale` and `choices` independently. Omitted keys keep their current settings. Use `null` to inherit the column again. A supplied format replaces the entire format object.
+- Omit `value` to keep the current value. If conversion fails, the method returns `false` and leaves both settings and value unchanged. Formula references are positional.
+- Column definitions also accept `readonly`. Explicit cell permissions override the column. Grid-wide read-only mode takes precedence. This controls user edits. Initialization APIs such as `set_cell_value_no_undo` can populate protected cells.
+- Query overrides with `cell_settings(row,col)` (JSON), effective type with `cell_type(row,col)`, editability with `can_edit(row,col)` and column protection with `column_readonly(col)`. Both `configure_cell` and `set_column_readonly` support undo and redo.
+
 ### Data Management
 
 #### `load_data_json(data_json)`
