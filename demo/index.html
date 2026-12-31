@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sheetflow — Playground</title>
-    <link rel="stylesheet" href="style.css?v=760460753" />
+    <link rel="stylesheet" href="style.css?v=3913817062" />
   </head>
   <body>
     <header>
@@ -245,7 +245,7 @@
                 Ctrl＋Shift＋Z でやり直します。
               </p>
               <p>
-                行番号で行全体、Shift＋列見出しで列全体を選択。見出しの境界をダブルクリックすると列幅が内容に合います。
+                行番号で行全体、Shift＋列見出しで列全体を選択。列見出しを右クリックすると非表示・再表示できます。幅0の境界をドラッグしても再表示できます。見出しの境界をダブルクリックすると列幅が内容に合います。
               </p>
               <p>
                 選択範囲の右下の■をドラッグすると値を繰り返します。等間隔の数値を2つ以上選ぶと続きを入力します。
@@ -276,6 +276,10 @@
         </form>
       </aside>
     </main>
+    <div id="columnMenu" role="menu" hidden>
+      <button id="hideColumn" role="menuitem">この列を非表示</button>
+      <button id="showColumns" role="menuitem" hidden></button>
+    </div>
     <dialog>
       <div class="panel">
         <h2 data-icon="code">設定コード</h2>
@@ -365,7 +369,8 @@
     <script src="js/clipboard.js?v=194980788"></script>
     <script src="js/choices.js?v=2033944764"></script>
     <script src="js/editor.js?v=2416606765"></script>
-    <script src="js/column-resize.js?v=3119869674"></script>
+    <script src="js/column-visibility.js?v=3805807433"></script>
+    <script src="js/column-resize.js?v=1820442000"></script>
     <script src="js/filters.js?v=525278491"></script>
     <script src="js/input.js?v=1541733923"></script>
     <script src="js/settings.js?v=31085870"></script>

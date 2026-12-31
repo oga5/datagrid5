@@ -1,6 +1,16 @@
 "use strict";
 // Both sides of a shared edge resize the column on its left.
 function edgeAt(e) {
+  let hiddenEdge = null;
+  const widths = model.column_widths();
+  for (const header of space.querySelectorAll(".head[data-c]")) {
+    if (widths[+header.dataset.c] !== 0) continue;
+    const x = header.getBoundingClientRect().left;
+    const distance = Math.abs(e.clientX - x);
+    if (distance <= 6 && (!hiddenEdge || distance < hiddenEdge.distance))
+      hiddenEdge = { i: +header.dataset.c, distance };
+  }
+  if (hiddenEdge) return hiddenEdge.i;
   const el = e.target.closest(".head, .quarter");
   if (!el || el.classList.contains("num")) return -1;
   const box = el.getBoundingClientRect();
@@ -55,10 +65,11 @@ grid.addEventListener("lostpointercapture", () => {
 function resizeColumn(e) {
   if (e.pointerId !== resizing.id) return;
   const { x, width } = resizing;
-  resizing.next = Math.max(
-    72,
-    Math.min(1200, Math.round(width + e.clientX - x)),
-  );
+  const delta = e.clientX - x;
+  resizing.next =
+    width === 0 && Math.abs(delta) < 3
+      ? 0
+      : Math.max(72, Math.min(1200, Math.round(width + delta)));
   guide.style.transform = "translateX(" + (resizing.next - width) + "px)";
 }
 grid.addEventListener("pointerup", (e) => {
@@ -66,6 +77,10 @@ grid.addEventListener("pointerup", (e) => {
   resizeColumn(e);
   const { i, width, next } = resizing;
   if (next === width) {
+    if (width === 0) {
+      lastEdge = null;
+      return;
+    }
     if (lastEdge?.i === i && e.timeStamp - lastEdge.time < 450) {
       lastEdge = null;
       autoFit(i);

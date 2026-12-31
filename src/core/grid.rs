@@ -275,7 +275,7 @@ impl Grid {
     /// Set column width
     pub fn set_col_width(&mut self, col: usize, width: f32) {
         if col < self.cols {
-            self.col_widths[col] = width.max(20.0); // Minimum width
+            self.col_widths[col] = width.max(0.0); // Zero hides the column
         }
     }
 
