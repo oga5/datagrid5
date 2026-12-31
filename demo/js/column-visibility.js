@@ -40,10 +40,15 @@ function openColumnMenu(e) {
   const isVisible = model.column_widths()[col] > 0;
   $("hideColumn").hidden = !isVisible;
   $("showColumns").hidden = menuColumns.length === 0;
-  $("showColumns").textContent =
-    menuColumns.length === 1
-      ? "非表示の列を再表示"
-      : menuColumns.length + " 列を再表示";
+  if (menuColumns.length)
+    $("showColumns").textContent =
+      menuColumns.length === 1
+        ? "非表示の列を再表示"
+        : menuColumns.length + " 列を再表示";
+  if ($("hideColumn").hidden && $("showColumns").hidden) {
+    closeColumnMenu();
+    return;
+  }
   columnMenu.hidden = false;
   columnMenu.style.left =
     Math.max(8, Math.min(e.clientX, innerWidth - columnMenu.offsetWidth - 8)) +

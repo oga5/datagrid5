@@ -1063,3 +1063,7 @@ footer > span:not(#stats) {
   background: #f1efff;
   color: var(--accent);
 }
+
+#columnMenu button[hidden] {
+  display: none;
+}
