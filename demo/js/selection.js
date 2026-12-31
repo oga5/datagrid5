@@ -211,13 +211,14 @@ function drag() {
   )
     extend(r, i);
 }
+function inHeaderBand(e) {
+  const top = grid.getBoundingClientRect().top + grid.clientTop;
+  return e.clientY >= top && e.clientY < top + header;
+}
 function columnHeaderAt(e) {
   const direct = e.target.closest(".cell.head[data-c]");
   if (direct) return direct;
-  const rect = grid.getBoundingClientRect();
-  const headerBottom = rect.top + grid.clientTop + header;
-  if (e.clientY < rect.top + grid.clientTop || e.clientY > headerBottom)
-    return null;
+  if (!inHeaderBand(e)) return null;
   for (const candidate of headerCells) {
     const box = candidate.getBoundingClientRect();
     if (
@@ -271,7 +272,9 @@ grid.addEventListener("click", (e) => {
 });
 grid.onmousedown = (e) => {
   if (e.button !== 0 || editor) return;
-  if (columnHeaderAt(e)) {
+  // A sticky group header can overlap a virtual row. Never start a cell drag there.
+  headerPressScroll = null;
+  if (e.target.closest(".grid-header") || inHeaderBand(e)) {
     stopDrag();
     headerPressScroll = { top: grid.scrollTop, left: grid.scrollLeft };
     e.preventDefault();
