@@ -2,17 +2,15 @@
 // Both sides of a shared edge resize the column on its left.
 function edgeAt(e) {
   let hiddenEdge = null;
-  const widths = model.column_widths();
-  for (const header of space.querySelectorAll(".head[data-c]")) {
-    if (widths[+header.dataset.c] !== 0) continue;
+  const el = e.target.closest(".head, .quarter");
+  if (!el || el.classList.contains("num")) return -1;
+  for (const header of hiddenHeaders) {
     const x = header.getBoundingClientRect().left;
     const distance = Math.abs(e.clientX - x);
     if (distance <= 6 && (!hiddenEdge || distance < hiddenEdge.distance))
       hiddenEdge = { i: +header.dataset.c, distance };
   }
   if (hiddenEdge) return hiddenEdge.i;
-  const el = e.target.closest(".head, .quarter");
-  if (!el || el.classList.contains("num")) return -1;
   const box = el.getBoundingClientRect();
   if (box.right - e.clientX <= 6) return +(el.dataset.last ?? el.dataset.c);
   if (e.clientX - box.left <= 6) {

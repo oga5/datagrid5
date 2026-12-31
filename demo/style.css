@@ -478,7 +478,7 @@ input[role="switch"]:checked:before {
 .cell.right {
   justify-content: flex-end;
 }
-.cell.hover {
+.grid-row:hover > .cell:where(:not([aria-selected])) {
   background: #f6f6ff;
 }
 [role="gridcell"][aria-selected="true"] {
@@ -1056,4 +1056,10 @@ footer > span:not(#stats) {
 
 #columnMenu button[hidden] {
   display: none;
+}
+#space .cell.collapsed {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  visibility: hidden;
 }

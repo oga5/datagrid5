@@ -28,11 +28,16 @@ function selectRect({ top, left, bottom, right }) {
   selected = { r: top, i: left, endR: bottom, endI: right };
   paintSelection();
 }
-let statsTimer;
+let statsTimer, statsOrder, statsRange;
 function updateStats(rect) {
+  // Filtering and edits replace order. Scrolling only recycles visible cells.
+  const key = rect && [rect.top, rect.bottom, rect.left, rect.right].join(",");
+  if (statsOrder === order && statsRange === key) return;
+  statsOrder = order;
+  statsRange = key;
   clearTimeout(statsTimer);
   const stats = $("stats");
-  stats.textContent = "";
+  stats.textContent = stats.title = "";
   if (!rect || (rect.left === rect.right && rect.top === rect.bottom)) return;
   statsTimer = setTimeout(() => {
     const [count, n, sum, avg] = model.range_stats(
@@ -120,7 +125,7 @@ function paintSelection() {
   }
   for (const el of marked)
     if (!next.has(el)) el.removeAttribute("aria-selected");
-  for (const header of space.querySelectorAll(".head[data-c]")) {
+  for (const header of headerCells) {
     const col = +header.dataset.c;
     header.classList.toggle(
       "selected-axis",
@@ -166,6 +171,15 @@ function extend(r, i) {
 }
 let dragFrame = 0,
   pointer = null;
+function stopDrag() {
+  pointer = null;
+  cancelAnimationFrame(dragFrame);
+  dragFrame = 0;
+  if (filling) {
+    filling = null;
+    paintSelection();
+  }
+}
 function drag() {
   dragFrame = 0;
   if (!pointer || !selected) return;
@@ -204,7 +218,7 @@ function columnHeaderAt(e) {
   const headerBottom = rect.top + grid.clientTop + header;
   if (e.clientY < rect.top + grid.clientTop || e.clientY > headerBottom)
     return null;
-  for (const candidate of space.querySelectorAll(".cell.head[data-c]")) {
+  for (const candidate of headerCells) {
     const box = candidate.getBoundingClientRect();
     if (
       e.clientX >= box.left &&
@@ -220,19 +234,26 @@ grid.addEventListener("click", (e) => {
   const columnHeader = columnHeaderAt(e);
   if (!columnHeader || e.target.closest(".filter-trigger") || edgeAt(e) >= 0)
     return;
+  if (!order.length) return;
   const col = +columnHeader.dataset.c;
+  grid.focus({ preventScroll: true });
+  if (col < 0) {
+    headerAnchorRow = headerAnchorCol = null;
+    selectRect({
+      top: 0,
+      bottom: order.length - 1,
+      left: 0,
+      right: config.cols - 1,
+    });
+    return;
+  }
   e.preventDefault();
   if (!e.shiftKey) headerAnchorCol = col;
   else if (headerAnchorCol === null) headerAnchorCol = selected?.i ?? col;
   headerAnchorRow = null;
-  const left = Math.min(headerAnchorCol, col);
-  const right = Math.max(headerAnchorCol, col);
   const activeRow = Math.max(
     0,
-    Math.min(
-      order.length - 1,
-      Math.floor((grid.scrollTop - header) / config.height),
-    ),
+    Math.min(order.length - 1, Math.ceil(grid.scrollTop / config.height)),
   );
   const scrollTop = headerPressScroll?.top ?? grid.scrollTop;
   const scrollLeft = headerPressScroll?.left ?? grid.scrollLeft;
@@ -241,7 +262,7 @@ grid.addEventListener("click", (e) => {
     r: activeRow,
     i: col,
     endR: activeRow,
-    endI: col === left ? right : left,
+    endI: headerAnchorCol,
     fullColumn: true,
   };
   paintSelection();
@@ -251,9 +272,7 @@ grid.addEventListener("click", (e) => {
 grid.onmousedown = (e) => {
   if (e.button !== 0 || editor) return;
   if (columnHeaderAt(e)) {
-    pointer = null;
-    cancelAnimationFrame(dragFrame);
-    dragFrame = 0;
+    stopDrag();
     headerPressScroll = { top: grid.scrollTop, left: grid.scrollLeft };
     e.preventDefault();
     return;
@@ -262,6 +281,8 @@ grid.onmousedown = (e) => {
   if (numberCell && order.length) {
     const r = +numberCell.dataset.r;
     e.preventDefault();
+    stopDrag();
+    grid.focus({ preventScroll: true });
     if (!e.shiftKey) headerAnchorRow = r;
     else if (headerAnchorRow === null) headerAnchorRow = selected?.r ?? r;
     headerAnchorCol = null;

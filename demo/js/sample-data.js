@@ -7,7 +7,7 @@ const staff = [
   "渡辺 悠",
   "小林 翔太",
 ];
-function staffChoices() {
+const staffOptions = (() => {
   const family = [
     "中村",
     "加藤",
@@ -37,6 +37,9 @@ function staffChoices() {
       ),
     ),
   ];
+})();
+function staffChoices() {
+  return staffOptions;
 }
 const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
   (() => {

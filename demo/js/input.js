@@ -1,45 +1,19 @@
 "use strict";
 grid.onclick = (e) => {
-  if (edgeAt(e) >= 0) return;
-  const el = e.target.closest(".cell");
-  if (!el || editor) return;
-  const r = +el.dataset.r,
-    i = +el.dataset.c;
-  if (
-    r >= 0 &&
-    el.classList.contains("enum-cell") &&
-    e.clientX > el.getBoundingClientRect().right - 25
-  ) {
+  const el = e.target.closest(".enum-cell");
+  if (!editor && el && e.clientX > el.getBoundingClientRect().right - 25) {
     beginEdit();
     return;
   }
-  if (r < 0) return;
-  if (i < 0) return;
 };
 grid.ondblclick = (e) => {
   if (e.target.closest(".selected")) beginEdit();
 };
-let hovered;
 grid.onpointermove = (e) => {
   if (resizing) return resizeColumn(e);
   grid.classList.toggle("at-edge", edgeAt(e) >= 0);
-  const r = e.target.closest(".cell")?.dataset.r;
-  if (r === hovered) return;
-  hovered = r;
-  space
-    .querySelectorAll(".hover")
-    .forEach((el) => el.classList.remove("hover"));
-  if (r >= 0)
-    space
-      .querySelectorAll('[data-r="' + r + '"]')
-      .forEach((el) => el.classList.add("hover"));
 };
-grid.onpointerleave = () => {
-  hovered = null;
-  space
-    .querySelectorAll(".hover")
-    .forEach((el) => el.classList.remove("hover"));
-};
+grid.onpointerleave = () => grid.classList.remove("at-edge");
 grid.onkeydown = (e) => {
   if (e.altKey && e.key === "ArrowDown" && selected && config.filters) {
     e.preventDefault();

@@ -35,7 +35,7 @@ let widthFont;
 function setWidth(i, width) {
   captureView();
   model.set_column_width(i, Math.max(72, Math.min(1200, width)));
-  draw(true);
+  draw();
 }
 function layout() {
   if (widthFont !== config.font) {
@@ -78,24 +78,32 @@ fixedLayer.append(fixedRange);
 scrollLayer.append(scrollRange);
 let lastColumns = "",
   view;
+let headerCells = [],
+  hiddenHeaders = [];
 let headerKey = "",
   windowKey = "";
 function draw(scrolling = false) {
   if (!model) return;
   if (editor && !editor.open) editor.blur();
-  const previous = view;
-  view = layout();
+  // Width and visibility changes always request a full draw.
+  if (!scrolling || !view) view = layout();
   const { columns, gutter, fixed, total } = view;
   const { height: h } = config;
-  grid.setAttribute("aria-rowcount", order.length + (config.quarters ? 2 : 1));
-  space.style.width = total + "px";
-  space.style.height = header + order.length * h + "px";
+  if (!scrolling) {
+    grid.setAttribute(
+      "aria-rowcount",
+      order.length + (config.quarters ? 2 : 1),
+    );
+    space.style.width = total + "px";
+    space.style.height = header + order.length * h + "px";
+  }
+  const viewportWidth = grid.clientWidth;
   const x = grid.scrollLeft,
     y = grid.scrollTop;
   const visible = columns.filter(
     (c) =>
       c.i < fixed ||
-      (c.left + c.width > x - 160 && c.left < x + grid.clientWidth + 160),
+      (c.left + c.width > x - 160 && c.left < x + viewportWidth + 160),
   );
   const first = Math.max(0, Math.floor(y / h) - 5);
   const end = Math.min(
@@ -133,6 +141,7 @@ function draw(scrolling = false) {
         el.style.height = monthHeight + "px";
       }
     }
+    if (!c.width) el.classList.add("collapsed");
     if (locked) el.classList.add("pinned");
     el.dataset.r = r;
     el.dataset.c = i;
@@ -281,24 +290,28 @@ function draw(scrolling = false) {
     }
     return row;
   }
-  const nextHeader = [
-    total,
-    gutter,
-    fixed,
-    header,
-    config.sorting,
-    config.filters,
-    Object.keys(columnFilters).join("/"),
-    sortKeys.join("/"),
-  ].join(",");
-  if (headerKey !== nextHeader) {
-    space.replaceChildren(line(-1), bodyRows, scrollLayer, fixedLayer);
-    headerKey = nextHeader;
+  if (!scrolling) {
+    const nextHeader = [
+      columns.map((c) => c.width).join(","),
+      gutter,
+      fixed,
+      header,
+      config.sorting,
+      config.filters,
+      Object.keys(columnFilters).join("/"),
+      sortKeys.join("/"),
+    ].join(",");
+    if (headerKey !== nextHeader) {
+      space.replaceChildren(line(-1), bodyRows, scrollLayer, fixedLayer);
+      headerCells = Array.from(space.querySelectorAll(".head[data-c]"));
+      hiddenHeaders = headerCells.filter(
+        (el) => columns[+el.dataset.c]?.width === 0,
+      );
+      headerKey = nextHeader;
+    }
   }
   // Keep overlapping rows mounted. Recycle only rows leaving the viewport.
-  const reuse = scrolling && previous?.fixed === fixed;
-  const geometryChanged = previous?.total !== total;
-  if (reuse && (visibleKey !== lastColumns || geometryChanged)) {
+  if (scrolling && visibleKey !== lastColumns) {
     const ids = new Set(visible.map((c) => c.i));
     for (const [r, row] of rendered) {
       if (r < first || r >= end) continue;
@@ -316,9 +329,6 @@ function draw(scrolling = false) {
           cell(row, r, c);
           el = row.cells.get(c.i);
           if (next) row.insertBefore(el, next);
-        } else if (geometryChanged) {
-          el.style.left = c.left + "px";
-          el.style.width = c.width + "px";
         }
         next = el;
       }
@@ -327,7 +337,7 @@ function draw(scrolling = false) {
   lastColumns = visibleKey;
   const pool = [];
   for (const [r, node] of rendered) {
-    if (!reuse || r < first || r >= end) {
+    if (!scrolling || r < first || r >= end) {
       rendered.delete(r);
       node.remove();
       pool.push(node);
@@ -358,5 +368,5 @@ function draw(scrolling = false) {
     !model.can_undo() || (!config.edit && !model.layout_action(false));
   $("redo").disabled =
     !model.can_redo() || (!config.edit && !model.layout_action(true));
-  paintSelection();
+  if (!scrolling || selected || copied) paintSelection();
 }

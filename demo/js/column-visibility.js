@@ -69,7 +69,7 @@ $("hideColumn").onclick = () => {
     hiddenColumnWidths.set(menuColumn, width);
     captureView();
     model.set_column_width(menuColumn, 0);
-    draw(true);
+    draw();
   }
   closeColumnMenu();
 };
@@ -79,6 +79,6 @@ $("showColumns").onclick = () => {
     const width = hiddenColumnWidths.get(col) ?? defaultWidth(col, config.font);
     model.set_column_width(col, width);
   }
-  draw(true);
+  draw();
   closeColumnMenu();
 };
