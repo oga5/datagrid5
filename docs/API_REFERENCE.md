@@ -174,7 +174,7 @@ For advanced use cases, you can use the low-level Sheetflow API directly. **Note
 
 Creates a new Sheetflow instance from a container div.
 
-Dense storage is the default. It allocates all slots up front and indexes them by row ID and column. For mostly empty grids, set `"dense": false` in the JSON options to use sparse storage. Inserting or removing rows or columns or resizing the grid converts dense storage to sparse storage and temporarily increases memory use. Sorting and changing column widths preserve the storage mode.
+Dense storage is the default. It allocates all slots up front and indexes them by row ID and column. For mostly empty grids, set `"dense": false` in the JSON options to use sparse storage. Row edits retain the original dense slots and store added cells in a sparse map. Inserting or removing columns or resizing the grid converts dense storage to sparse storage and temporarily increases memory use. Sorting and changing column widths preserve the storage mode.
 
 Set `format.date` to control date display and editing. Input and paste accept `YYYY-MM-DD` (default), `YYYY/MM/DD`, `YYYY.MM.DD` and `YYYYMMDD`. Stored dates use `YYYY-MM-DD`.
 
@@ -639,6 +639,11 @@ Execute row context menu operation.
 
 #### Row/Column Operations
 
+Right-click a row header to insert or delete rows. Shift-click to select a range and insert that many blank rows above its first row. Set the wrapper or playground option `rowDeletion` to `"pending"` (default) or `"immediate"`. Added rows are always removed immediately. Pending flags follow original row IDs across sorting. Switching modes does not commit pending deletions. To use a custom menu in the wrapper, call `preventDefault()` on the `gridcontextmenu` event.
+
+- `insert_rows(index, count)` inserts blank rows at the specified position.
+- `delete_selected_rows(indices, defer)` accepts a `Uint32Array` of zero-based grid positions. Set `defer` to true to mark original rows or false to remove all targets immediately.
+- `cancel_row_deletion(indices)` clears flags. Query positions with `is_added_row(row)` and `is_row_pending(row)`. Get stable IDs with `pending_row_ids()`.
 - `insert_row(index)` - Insert new row
 - `delete_row(index)` - Delete row
 - `insert_column(index)` - Insert new column

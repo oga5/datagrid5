@@ -203,6 +203,15 @@ function draw(scrolling = false) {
     lineElement.append(el);
     if (num) {
       el.textContent = head ? "#" : fmt.format(r + 1);
+      if (!head) {
+        const status = lineElement.classList.contains("pending-row")
+          ? "削除予約中"
+          : lineElement.classList.contains("added-row")
+            ? "追加行"
+            : "初期行";
+        el.title = status + "・右クリックで行を操作";
+        el.setAttribute("aria-label", el.textContent + " 行目 " + status);
+      }
       return;
     }
     if (head) {
@@ -277,7 +286,7 @@ function draw(scrolling = false) {
     } else if (custom || i === 7 || i >= 100) {
       text.textContent = model.display_value(row, i);
       if ([100, 101, 102, 108].includes(i)) el.classList.add("right");
-    } else if (i === 0) {
+    } else if (i === 0 && value !== "") {
       const k = model.id(row) % 10;
       el.classList.add("company");
       el.innerHTML =
@@ -286,7 +295,7 @@ function draw(scrolling = false) {
         '"><path d="' +
         marks[k] +
         '" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-    } else if (i === 2) {
+    } else if (i === 2 && value !== "") {
       text.className =
         "badge " +
         ({ 契約中: "active", 商談中: "trial", 検討中: "hold" }[value] || "off");
@@ -299,7 +308,7 @@ function draw(scrolling = false) {
     } else if (i === 4 && value !== "") {
       el.classList.add("right", +value >= 0 ? "up" : "down");
       text.textContent = (+value >= 0 ? "↗ +" : "↘ ") + value + "%";
-    } else if (i === 5) {
+    } else if (i === 5 && value !== "") {
       el.innerHTML = chart(row, +model.value(row, 4) >= 0);
       el.title = "年間売上 " + currency(value);
       return;
@@ -313,6 +322,10 @@ function draw(scrolling = false) {
     row.setAttribute("role", "row");
     row.className = r < 0 ? "grid-header" : "grid-row";
     row.style.height = (r < 0 ? header : h) + "px";
+    if (r >= 0 && r < order.length) {
+      if (model.is_row_pending(order[r])) row.classList.add("pending-row");
+      if (model.is_added_row(order[r])) row.classList.add("added-row");
+    }
     if (r === order.length) {
       row.classList.add("total-row");
       row.setAttribute("aria-label", "合計");

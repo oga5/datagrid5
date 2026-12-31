@@ -65,6 +65,16 @@ pub struct ViewState {
 }
 
 pub enum EditAction {
+    Batch(Vec<EditAction>),
+    InsertRows {
+        index: usize,
+        first: usize,
+        count: usize,
+    },
+    RowMarks {
+        ids: Vec<usize>,
+        pending: bool,
+    },
     ColumnReadonly {
         col: usize,
         readonly: bool,
@@ -155,6 +165,8 @@ impl EditAction {
                 Self::ConfigureCell { cells, .. } => {
                     2 * size_of::<Cell>() + cell_payload(&cells.0) + cell_payload(&cells.1)
                 }
+                Self::Batch(actions) => actions.iter().map(Self::bytes).sum(),
+                Self::RowMarks { ids, .. } => allocated(ids),
                 Self::Widths(widths) => allocated(widths),
                 Self::SetMultipleCells { cells } => {
                     allocated(cells)
@@ -234,6 +246,29 @@ impl EditAction {
                 c.fg_color = s.fg_color;
                 c.font_bold = s.font_bold;
                 c.font_italic = s.font_italic;
+            }
+            Self::Batch(actions) => {
+                if undo {
+                    for action in actions.iter().rev() {
+                        action.apply(grid, true);
+                    }
+                } else {
+                    for action in actions {
+                        action.apply(grid, false);
+                    }
+                }
+            }
+            Self::RowMarks { ids, pending } => grid.set_pending(ids, *pending != undo),
+            Self::InsertRows {
+                index,
+                first,
+                count,
+            } => {
+                if undo {
+                    grid.delete_ids((*first..*first + *count).collect());
+                } else {
+                    grid.insert_ids(*index, *first, *count);
+                }
             }
             Self::InsertRow { index, id } => {
                 if undo {

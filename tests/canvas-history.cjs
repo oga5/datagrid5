@@ -204,7 +204,27 @@ const fs = require("node:fs"),
       }
       return [g.get_frozen_bottom_rows(), new Set(positions.map(p => p[0])).size, ...positions.map(p => p[1])];
     }), [2, 1, "[149,0]", "[149,0]", "[149,0]"]);
-    console.log("Canvas history, choices and atomic paste OK");
+    const rowClick = (row, type, shiftKey=false) => p.evaluate(([row, type, shiftKey]) => {
+      g.set_scroll(0,0);
+      const canvas = wrapper.textCanvas;
+      const rect = canvas.getBoundingClientRect();
+      const y = g.get_cell_edit_rect(row,0)[1] + 10;
+      canvas.dispatchEvent(new MouseEvent(type, { bubbles:true, cancelable:true,
+        clientX: rect.left+5, clientY: rect.top+y, shiftKey, button:type === "contextmenu" ? 2 : 0 }));
+    },[row,type,shiftKey]);
+    await rowClick(1,"mousedown");
+    await rowClick(2,"mousedown",true);
+    await rowClick(2,"contextmenu");
+    await p.getByRole("menuitem",{name:"行を挿入"}).click();
+    assert.equal(await p.evaluate(()=>g.row_count()),152);
+    await rowClick(0,"mousedown");
+    await rowClick(2,"mousedown",true);
+    await rowClick(1,"contextmenu");
+    await p.getByRole("menuitem",{name:"行を削除"}).click();
+    assert.deepEqual(await p.evaluate(()=>[g.row_count(),g.is_row_pending(0)]),[150,true]);
+    await p.evaluate(()=>wrapper.undo());
+    assert.deepEqual(await p.evaluate(()=>[g.row_count(),g.is_row_pending(0)]),[152,false]);
+    console.log("Canvas history, choices, atomic paste and row menu OK");
   } finally {
     await b.close();
   }

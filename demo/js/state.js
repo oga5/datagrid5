@@ -72,7 +72,7 @@ function read() {
       x.id,
       x.type === "checkbox"
         ? x.checked
-        : x.id === "dateFormat"
+        : x.id === "dateFormat" || x.id === "rowDeletion"
           ? x.value
           : Number(x.value),
     ]),
@@ -99,6 +99,10 @@ function filter(reset = true) {
   sortKeys = Array.from(model.sort_keys());
   updateSortButton();
   order = model.visible_rows(config.rows, $("find").value.trim());
+  const pending = model.pending_row_ids().length;
+  $("pendingCount").hidden = pending === 0;
+  $("pendingCount").textContent =
+    "削除予約中 " + fmt.format(pending) + " 行（灰色）";
   updateFilterBar();
   if (reset) {
     selected = null;

@@ -92,3 +92,9 @@ See [wrapper options](../www/README.md#choice-columns) for column configuration.
 The 下側の固定行 control counts the total row. Set `fixedBottom` to 0 for an unpinned total at the end of the table, 1 (default) to pin only the total, or 2 to pin the last matching data row above the total. The viewport limits the number of pinned rows so a data row can still scroll.
 
 The read-only total is outside the data model and sort keys. Select individual total cells or click Σ for the entire total row. Copy exports numeric totals without currency or grouping. Column-header selection and Ctrl+A keep their data-only scope. Its count and sums include all matching records after filters and search, including pinned data rows once. It aggregates monthly and annual sales, quantity, unit price and calculated amount. Rates are left blank. Sums are computed on demand for visible columns and reused during scrolling. Edits, undo and redo refresh them.
+
+## Row operations
+
+Right-click a row number to insert above or delete. Shift-click row numbers to select several rows. The Σ header lets you append a row even after deleting the last record. With a filter active, operations use the matching rows only. A newly inserted blank row can be hidden by the current filter.
+
+初期行の削除 defaults to 削除予約 (`rowDeletion: "pending"`). Gray rows remain in the grid, totals and CSV until explicitly removed. Use the row menu to cancel pending deletion. 即時削除 (`"immediate"`) removes the selected rows immediately. Rows added since initialization have a green marker and are always removed immediately. A mixed batch records one history entry, subject to the grid's undo memory budget.

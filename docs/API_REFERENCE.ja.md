@@ -174,7 +174,7 @@ wrapper.destroy();
 
 コンテナdivから新しいDataGridインスタンスを作成します。
 
-既定のDense方式は全セル分のメモリを最初に確保し、行IDと列番号で直接セルを参照します。空欄の多い表ではJSONに `"dense": false` を指定すると疎な保存方式を選べます。行や列の追加・削除、表のサイズ変更時は疎な保存方式に切り替わり、変換中は一時的にメモリ使用量が増えます。並べ替えや列幅変更では切り替わりません。
+既定のDense方式は全セル分のメモリを最初に確保し、行IDと列番号で直接セルを参照します。空欄の多い表ではJSONに `"dense": false` を指定すると疎な保存方式を選べます。行の挿入・削除では既存の領域を維持し、追加行の値のみを疎な形式で保存します。列の追加・削除や表のサイズ変更時は疎な保存方式に切り替わり、変換中は一時的にメモリ使用量が増えます。並べ替えや列幅変更では切り替わりません。
 
 日付列の表示・編集書式は `format.date` で指定します。既定の `YYYY-MM-DD` に加え、`YYYY/MM/DD`、`YYYY.MM.DD`、`YYYYMMDD` を使用できます。入力と貼り付けには4書式すべてを使用できます。内部値は常に `YYYY-MM-DD` です。
 
@@ -639,6 +639,11 @@ grid.set_cell_bg_color(0, 0, 0xADD8E6FF);
 
 #### 行/列操作
 
+行番号を右クリックして挿入・削除します。Shift＋クリックで選択した行の数だけ先頭行の上に挿入します。ラッパーとデモの `rowDeletion` には `"pending"`（既定）または `"immediate"` を指定できます。追加行はどちらでも即時削除します。予約は初期行のIDに紐づき、並べ替え後も維持されます。モード変更だけでは予約を確定しません。ラッパーの独自メニューを使う場合は `gridcontextmenu` イベントで `preventDefault()` を呼びます。
+
+- `insert_rows(index, count)` で指定位置に空行を挿入します。
+- `delete_selected_rows(indices, defer)` は0始まりの行位置の `Uint32Array` を受け取ります。`true` で初期行を削除予約、`false` で全対象を即時削除します。
+- `cancel_row_deletion(indices)` で予約を取り消します。`is_added_row(row)` と `is_row_pending(row)` は行位置で照会し、`pending_row_ids()` は予約中の初期行のID一覧を返します。
 - `insert_row(index)` - 新しい行を挿入
 - `delete_row(index)` - 行を削除
 - `insert_column(index)` - 新しい列を挿入

@@ -105,6 +105,7 @@ impl ColumnConfig {
 pub struct DeletedRow {
     pub index: usize,
     pub id: usize,
+    pub pending: bool,
     pub height: f32,
     pub cells: Vec<(usize, Cell)>,
     pub borders: Vec<(usize, CellBorders)>,
@@ -117,6 +118,8 @@ pub struct Grid {
     // Display positions map to immutable keys in cell storage.
     order: Vec<usize>,
     next_id: usize,
+    pub initial_rows: usize,
+    pub pending_deletions: HashSet<usize>,
     cells: Storage,
 
     // Sparse storage for cell borders (only cells with custom borders)
@@ -200,6 +203,8 @@ impl Grid {
             cols,
             order: (0..rows).collect(),
             next_id: rows,
+            initial_rows: rows,
+            pending_deletions: HashSet::new(),
             cells,
             cell_borders: HashMap::new(),
             column_configs,
@@ -340,6 +345,7 @@ impl Grid {
             self.next_id += 1;
         }
         let kept: HashSet<_> = self.order.iter().copied().collect();
+        self.pending_deletions.retain(|id| kept.contains(id));
         self.column_configs
             .resize_with(cols, || ColumnConfig::new(String::new(), String::new()));
         // Remove cells outside new bounds
@@ -431,13 +437,95 @@ impl Grid {
     }
 
     pub fn insert_row_with_id(&mut self, index: usize, id: usize) {
-        self.cells.sparse_mut();
         self.order.insert(index, id);
         self.row_heights.insert(index, self.default_row_height);
         self.rows += 1;
     }
 
+    pub fn insert_batch(&mut self, index: usize, count: usize) -> Option<crate::EditAction> {
+        if self.readonly || index > self.rows || count == 0 || count > self.rows.max(1) {
+            return None;
+        }
+        let first = self.next_id;
+        self.next_id = first.checked_add(count)?;
+        self.insert_ids(index, first, count);
+        Some(crate::EditAction::InsertRows {
+            index,
+            first,
+            count,
+        })
+    }
+
+    pub fn insert_ids(&mut self, index: usize, first: usize, count: usize) {
+        self.order.splice(index..index, first..first + count);
+        self.row_heights.splice(
+            index..index,
+            std::iter::repeat_n(self.default_row_height, count),
+        );
+        self.rows += count;
+    }
+
+    pub fn pending(&self, row: usize) -> bool {
+        self.row_id(row)
+            .is_some_and(|id| self.pending_deletions.contains(&id))
+    }
+
+    pub fn set_pending(&mut self, ids: &[usize], pending: bool) {
+        for &id in ids {
+            if pending {
+                self.pending_deletions.insert(id);
+            } else {
+                self.pending_deletions.remove(&id);
+            }
+        }
+    }
+
+    pub fn change_rows(
+        &mut self,
+        indices: &[u32],
+        defer: bool,
+        cancel: bool,
+    ) -> Option<crate::EditAction> {
+        if self.readonly {
+            return None;
+        }
+        let mut remove = Vec::new();
+        let mut marks = Vec::new();
+        for &index in indices {
+            let row = index as usize;
+            let id = self.row_id(row)?;
+            if cancel || (defer && id < self.initial_rows) {
+                if self.pending(row) == cancel {
+                    marks.push(id);
+                }
+            } else {
+                remove.push(row);
+            }
+        }
+        let mut actions = Vec::new();
+        if !marks.is_empty() {
+            self.set_pending(&marks, !cancel);
+            actions.push(crate::EditAction::RowMarks {
+                ids: marks,
+                pending: !cancel,
+            });
+        }
+        if !remove.is_empty() {
+            let rows = self.remove_rows(&remove, false);
+            actions.push(crate::EditAction::DeleteRows { rows });
+        }
+        match actions.len() {
+            0 => None,
+            1 => actions.pop(),
+            _ => Some(crate::EditAction::Batch(actions)),
+        }
+    }
+
     pub fn delete_rows(&mut self, indices: &[usize]) -> Vec<DeletedRow> {
+        self.remove_rows(indices, true)
+    }
+
+    fn remove_rows(&mut self, indices: &[usize], keep_one: bool) -> Vec<DeletedRow> {
         let mut remove = vec![false; self.rows];
         for &i in indices {
             if i < self.rows {
@@ -445,7 +533,7 @@ impl Grid {
             }
         }
         // Preserve the first row when every row was selected.
-        if !remove.is_empty() && remove.iter().all(|&x| x) {
+        if keep_one && !remove.is_empty() && remove.iter().all(|&x| x) {
             remove[0] = false;
         }
         let mut deleted = Vec::new();
@@ -456,6 +544,7 @@ impl Grid {
                 deleted.push(DeletedRow {
                     index,
                     id,
+                    pending: self.pending_deletions.remove(&id),
                     height: self.row_heights[index],
                     cells: Vec::new(),
                     borders: Vec::new(),
@@ -465,13 +554,7 @@ impl Grid {
         if deleted.is_empty() {
             return deleted;
         }
-        self.cells.sparse_mut().retain(|&(id, col), cell| {
-            if let Some(&slot) = slots.get(&id) {
-                deleted[slot].cells.push((col, std::mem::take(cell)));
-                return false;
-            }
-            true
-        });
+        self.cells.take_rows(&slots, &mut deleted);
         self.cell_borders.retain(|&(id, col), borders| {
             if let Some(&slot) = slots.get(&id) {
                 deleted[slot].borders.push((col, borders.clone()));
@@ -493,7 +576,7 @@ impl Grid {
             .enumerate()
             .filter_map(|(i, id)| ids.contains(id).then_some(i))
             .collect();
-        self.delete_rows(&indices)
+        self.remove_rows(&indices, false)
     }
 
     pub fn restore_rows(&mut self, rows: &[DeletedRow]) {
@@ -508,6 +591,9 @@ impl Grid {
                 let (id, height) = remaining.next().unwrap();
                 self.order.push(id);
                 self.row_heights.push(height);
+            }
+            if row.pending {
+                self.pending_deletions.insert(row.id);
             }
             self.order.push(row.id);
             self.row_heights.push(row.height);

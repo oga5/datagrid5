@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sheetflow — Playground</title>
-    <link rel="stylesheet" href="style.css?v=237316442" />
+    <link rel="stylesheet" href="style.css?v=2152267503" />
   </head>
   <body>
     <header>
@@ -243,11 +243,19 @@
           </fieldset>
           <fieldset>
             <legend>操作</legend>
+            <label>初期行の削除
+              <select id="rowDeletion">
+                <option value="pending">削除予約</option>
+                <option value="immediate">即時削除</option>
+              </select>
+            </label>
+            <small id="pendingCount" hidden></small>
             <label
               >フィルター<input type="checkbox" role="switch" id="filters"
             /></label>
             <details class="guide">
               <summary>操作ガイド</summary>
+              <p>行番号を右クリックすると、選択行の上に同じ行数を挿入できます。Shift＋クリックで複数行を選択できます。追加行は常に即時削除されます。灰色の削除予約行は同じメニューから予約を取り消せます。</p>
               <p>
                 フィルターをオンにして列見出しの▼から絞り込みます。検索結果をまとめて選択したり、列ごとに条件を組み合わせたりできます。Ctrl＋Z
                 でフィルターの適用・解除も戻せます。
@@ -294,6 +302,11 @@
         </form>
       </aside>
     </main>
+    <div id="rowMenu" role="menu" aria-label="行の操作" hidden>
+      <button id="insertRows" role="menuitem">行を挿入</button>
+      <button id="deleteRows" role="menuitem">行を削除</button>
+      <button id="cancelRowDeletion" role="menuitem">削除予約を取り消す</button>
+    </div>
     <div id="columnMenu" role="menu" hidden>
       <button id="cellOptions" role="menuitem">セルの設定…</button>
       <button id="columnLock" role="menuitem"></button>
@@ -414,16 +427,17 @@
         <button title="条件を削除">×</button>
       </div>
     </template>
-    <script src="engine.js?v=2393292586"></script>
+    <script src="engine.js?v=3294222797"></script>
     <script src="js/sample-data.js?v=2206688412"></script>
-    <script src="js/state.js?v=2978436304"></script>
-    <script src="js/grid-view.js?v=2901613705"></script>
+    <script src="js/state.js?v=398966666"></script>
+    <script src="js/grid-view.js?v=3055340478"></script>
     <script src="js/selection.js?v=189124429"></script>
     <script src="js/clipboard.js?v=1639675898"></script>
     <script src="js/choices.js?v=2033944764"></script>
     <script src="js/editor.js?v=2686110851"></script>
     <script src="js/cell-settings.js?v=3285186208"></script>
-    <script src="js/column-visibility.js?v=1937982301"></script>
+    <script src="js/column-visibility.js?v=25842962"></script>
+    <script src="js/row-menu.js?v=3299310173"></script>
     <script src="js/column-resize.js?v=4003310810"></script>
     <script src="js/filters.js?v=525278491"></script>
     <script src="js/input.js?v=3887748954"></script>

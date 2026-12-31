@@ -368,7 +368,22 @@ impl Sheetflow {
         // Check if clicked on row header (already handled for row selection)
         if let Some(row) = self.viewport.canvas_to_row_header(x, y, &self.grid) {
             // Row header click - select entire row
-            self.select_row(row);
+            if shift
+                && self.grid.col_count() > 0
+                && self
+                    .selection
+                    .selection_anchor
+                    .is_some_and(|(_, col)| col == 0)
+            {
+                self.selection.select_range(
+                    row,
+                    self.grid.col_count() - 1,
+                    self.grid.row_count(),
+                    self.grid.col_count(),
+                );
+            } else {
+                self.select_row(row);
+            }
             return;
         }
 
@@ -428,7 +443,22 @@ impl Sheetflow {
         // Check if clicked on row header (for row selection)
         if let Some(row) = self.viewport.canvas_to_row_header(x, y, &self.grid) {
             log::debug!("Clicked row header: {}", row);
-            self.select_row(row);
+            if shift
+                && self.grid.col_count() > 0
+                && self
+                    .selection
+                    .selection_anchor
+                    .is_some_and(|(_, col)| col == 0)
+            {
+                self.selection.select_range(
+                    row,
+                    self.grid.col_count() - 1,
+                    self.grid.row_count(),
+                    self.grid.col_count(),
+                );
+            } else {
+                self.select_row(row);
+            }
             return;
         }
 
@@ -583,7 +613,7 @@ impl Sheetflow {
             operations.push("move_row_up".to_string());
         }
 
-        if row < self.grid.row_count() - 1 {
+        if row < self.grid.row_count().saturating_sub(1) {
             operations.push("move_row_down".to_string());
         }
 
@@ -643,7 +673,7 @@ impl Sheetflow {
                 Ok(format!("Moved row {} up", row))
             }
             "move_row_down" => {
-                if row >= self.grid.row_count() - 1 {
+                if row >= self.grid.row_count().saturating_sub(1) {
                     return Err(GridError::InvalidOperation {
                         operation: "move_row_down".to_string(),
                         reason: "Cannot move last row down".to_string(),
@@ -881,6 +911,9 @@ impl Sheetflow {
 
     /// Handle keyboard event
     pub fn handle_keyboard(&mut self, event: KeyboardEvent) -> bool {
+        if self.grid.row_count() == 0 {
+            return false;
+        }
         let key = event.key();
 
         // Get navigation command from key
@@ -1025,6 +1058,9 @@ impl Sheetflow {
 
     /// Handle keyboard event with modifier keys
     pub fn handle_keyboard_with_modifiers(&mut self, event: KeyboardEvent, ctrl: bool) -> bool {
+        if self.grid.row_count() == 0 {
+            return false;
+        }
         let key = event.key();
         let shift = event.shift_key();
 
@@ -1154,6 +1190,9 @@ impl Sheetflow {
         ctrl: bool,
         shift: bool,
     ) -> bool {
+        if self.grid.row_count() == 0 {
+            return false;
+        }
         // Get navigation command with modifiers
         if let Some(command) = self
             .keyboard_handler
@@ -2144,6 +2183,9 @@ impl Sheetflow {
     ) -> String {
         let mut data = Vec::new();
 
+        if self.grid.row_count() == 0 || self.grid.col_count() == 0 {
+            return "[]".into();
+        }
         let end_row = end_row.min(self.grid.row_count() - 1);
         let end_col = end_col.min(self.grid.col_count() - 1);
 

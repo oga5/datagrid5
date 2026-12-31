@@ -56,15 +56,15 @@ function openColumnMenu(e) {
     closeColumnMenu();
     return;
   }
-  columnMenu.hidden = false;
-  columnMenu.style.left =
-    Math.max(8, Math.min(e.clientX, innerWidth - columnMenu.offsetWidth - 8)) +
+  showContextMenu(columnMenu, e);
+}
+function showContextMenu(menu, e) {
+  menu.hidden = false;
+  menu.style.left =
+    Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top =
+    Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) +
     "px";
-  columnMenu.style.top =
-    Math.max(
-      8,
-      Math.min(e.clientY, innerHeight - columnMenu.offsetHeight - 8),
-    ) + "px";
 }
 grid.addEventListener("contextmenu", openColumnMenu);
 document.addEventListener("pointerdown", (e) => {

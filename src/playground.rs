@@ -6,6 +6,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen]
 pub struct Playground {
     grid: Grid,
+    natural_order: Vec<usize>,
     history: UndoRedoState,
     viewport: Viewport,
     view: ViewState,
@@ -82,10 +83,56 @@ impl Playground {
         }
         Self {
             grid,
+            natural_order: (0..rows).collect(),
             history: UndoRedoState::new(),
             view: ViewState::default(),
             viewport: Viewport::new(1., 1.),
         }
+    }
+    pub fn is_added_row(&self, row: usize) -> bool {
+        self.grid
+            .row_id(row)
+            .is_some_and(|id| id >= self.grid.initial_rows)
+    }
+    pub fn is_row_pending(&self, row: usize) -> bool {
+        self.grid.pending(row)
+    }
+    pub fn pending_row_ids(&self) -> Vec<u32> {
+        let mut ids: Vec<_> = self
+            .grid
+            .pending_deletions
+            .iter()
+            .map(|&id| id as u32)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+    pub fn delete_selected_rows(&mut self, rows: &[u32], defer: bool) -> bool {
+        let Some(action) = self.grid.change_rows(rows, defer, false) else {
+            return false;
+        };
+        self.record(action);
+        true
+    }
+    pub fn cancel_row_deletion(&mut self, rows: &[u32]) -> bool {
+        let Some(action) = self.grid.change_rows(rows, false, true) else {
+            return false;
+        };
+        self.record(action);
+        true
+    }
+    pub fn insert_rows(&mut self, index: usize, count: usize) -> bool {
+        let anchor = self.grid.row_id(index);
+        let Some(action) = self.grid.insert_batch(index, count) else {
+            return false;
+        };
+        let pos = anchor
+            .and_then(|id| self.natural_order.iter().position(|&x| x == id))
+            .unwrap_or(self.natural_order.len());
+        let first = self.grid.row_id(index).unwrap();
+        self.natural_order.splice(pos..pos, first..first + count);
+        self.record(action);
+        true
     }
     pub fn load(&mut self, start: usize, json: &str) -> Result<(), JsValue> {
         let data: Vec<Vec<serde_json::Value>> =
@@ -117,6 +164,10 @@ impl Playground {
     pub fn value(&self, row: usize, col: usize) -> String {
         self.grid.get_value_string(row, col)
     }
+    pub fn row_count(&self) -> usize {
+        self.grid.row_count()
+    }
+
     pub fn id(&self, row: usize) -> Option<usize> {
         self.grid.row_id(row)
     }
@@ -172,6 +223,7 @@ impl Playground {
             seen[index - 1] = true;
             columns.push((index - 1, key > 0));
         }
+        let positions = columns.is_empty().then(|| self.original_positions());
         self.change_sort(|grid| {
             if let Some(&(col, asc)) = columns.first() {
                 grid.sort_column = Some(col);
@@ -179,7 +231,8 @@ impl Playground {
                 grid.sort_columns = columns;
                 grid.sort_by_multiple_columns();
             } else {
-                Self::original_order(grid);
+                grid.reorder(positions.as_ref().unwrap());
+                grid.clear_multi_column_sort();
             }
         });
         true
@@ -191,7 +244,8 @@ impl Playground {
         self.grid.set_col_width(col, width);
     }
     pub fn reset_order(&mut self) {
-        Self::original_order(&mut self.grid);
+        self.grid.reorder(&self.original_positions());
+        self.grid.clear_multi_column_sort();
         self.grid.filters = Default::default();
         self.history.reset_layout();
     }
@@ -366,7 +420,13 @@ impl Playground {
         vec![height as u32, width as u32, skipped]
     }
     pub fn undo(&mut self) -> bool {
-        self.history.undo(&mut self.grid, &mut self.viewport)
+        let count = self.grid.row_count();
+        let changed = self.history.undo(&mut self.grid, &mut self.viewport);
+        // A layout reset drops prior sorts. Restore deleted records in natural order.
+        if self.grid.row_count() > count && self.grid.sort_column.is_none() {
+            self.grid.reorder(&self.original_positions());
+        }
+        changed
     }
     pub fn redo(&mut self) -> bool {
         self.history.redo(&mut self.grid, &mut self.viewport)
@@ -385,7 +445,9 @@ impl Playground {
         let query = query.to_lowercase();
         (0..self.grid.row_count())
             .filter(|&r| {
-                self.grid.row_id(r).is_some_and(|id| id < limit)
+                self.grid
+                    .row_id(r)
+                    .is_some_and(|id| id < limit || id >= self.grid.initial_rows)
                     && self.grid.filters.matches(&self.grid, r, except)
                     && (query.is_empty()
                         || self
@@ -396,13 +458,16 @@ impl Playground {
             .map(|r| r as u32)
             .collect()
     }
-    fn original_order(grid: &mut Grid) {
-        let mut positions = vec![0; grid.row_count()];
-        for row in 0..positions.len() {
-            positions[grid.row_id(row).unwrap()] = row;
+    fn original_positions(&self) -> Vec<usize> {
+        // Deleted IDs can return via undo. Keep their slot in the unsorted order.
+        let mut positions = vec![None; self.natural_order.len()];
+        for r in 0..self.grid.row_count() {
+            positions[self.grid.row_id(r).unwrap()] = Some(r);
         }
-        grid.reorder(&positions);
-        grid.clear_multi_column_sort();
+        self.natural_order
+            .iter()
+            .filter_map(|&id| positions[id])
+            .collect()
     }
     fn record(&mut self, action: EditAction) {
         self.history
@@ -485,6 +550,56 @@ impl Playground {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn row_batches_preserve_identity_and_history() {
+        let mut p = Playground::new(4, 2);
+        p.load(0, r#"[["D"],["C"],["A"],["B"]]"#).unwrap();
+        assert!(p.insert_rows(1, 2));
+        assert_eq!(p.visible_rows(2, ""), [0, 1, 2, 3]);
+        assert!(p.edit(1, 0, "Z"));
+        assert!(p.configure_cell(1, 1, r#"{"readonly":true}"#));
+        assert!(p.delete_selected_rows(&[0, 1, 2, 3], true));
+        assert_eq!(p.row_count(), 4);
+        assert_eq!(p.pending_row_ids(), [0, 1]);
+        assert!(p.undo());
+        assert_eq!(p.row_count(), 6);
+        assert_eq!(p.value(1, 0), "Z");
+        assert!(!p.can_edit(1, 1));
+        assert!(p.pending_row_ids().is_empty());
+        assert!(p.redo());
+        p.sort(0, true);
+        assert!(p.is_row_pending(3));
+        assert!(p.cancel_row_deletion(&[3]));
+        assert_eq!(p.pending_row_ids(), [1]);
+        assert!(p.delete_selected_rows(&[2], false));
+        assert!(p.pending_row_ids().is_empty());
+        p.reset_order();
+        assert!(p.undo());
+        assert_eq!(p.id(1), Some(1));
+        assert!(p.is_row_pending(1));
+        assert!(p.redo());
+        assert!(p.set_sort_keys(&[]));
+        assert_eq!(p.value(1, 0), "A");
+    }
+    #[test]
+    fn row_insert_undo_and_empty_table() {
+        let mut p = Playground::new(2, 2);
+        assert!(p.insert_rows(0, 2));
+        assert!(p.undo());
+        assert_eq!(p.row_count(), 2);
+        assert!(p.redo());
+        assert!(p.is_added_row(1));
+        assert!(!p.delete_selected_rows(&[0, 99], true));
+        assert_eq!(p.row_count(), 4);
+        assert!(p.delete_selected_rows(&[0, 1, 2, 3], false));
+        assert_eq!(p.row_count(), 0);
+        assert!(p.insert_rows(0, 1));
+        assert!(p.delete_selected_rows(&[0], true));
+        assert_eq!(p.row_count(), 0);
+        assert!(p.undo() && p.undo() && p.undo());
+        assert_eq!(p.row_count(), 4);
+        assert_eq!(p.id(0), Some(2));
+    }
     #[test]
     fn paste_uses_view_order_and_one_undo_per_operation() {
         let mut data = Playground::new(3, 6);

@@ -270,6 +270,7 @@ export class DataGridWrapper {
     }
 
     _onTextCanvasMouseDown(e) {
+        if (e.button !== 0) return;
         this._log('mousedown event fired', e.clientX, e.clientY);
         const rect = this.textCanvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
@@ -438,14 +439,63 @@ export class DataGridWrapper {
 
     _onTextCanvasContextMenu(e) {
         e.preventDefault();
+        this.closeRowMenu?.();
         const contextInfo = this.grid.handle_context_menu(e);
-        if (contextInfo) {
-            const info = JSON.parse(contextInfo);
-            // Emit custom event for application to handle
-            this.container.dispatchEvent(new CustomEvent('gridcontextmenu', {
-                detail: info
-            }));
+        const info = this.grid.row_count() === 0 ? { type: 'row', row: 0, col: null }
+            : contextInfo && JSON.parse(contextInfo);
+        if (!info) return;
+        const useDefault = this.container.dispatchEvent(new CustomEvent('gridcontextmenu', {
+            detail: info, cancelable: true
+        }));
+        if (!useDefault || info.type !== 'row' || !this.options.enableEditing) return;
+        if (this.editingRow !== null) this.endCellEdit(true);
+        let rows = Uint32Array.from(JSON.parse(this.grid.get_selected_row_indices()));
+        if (!rows.includes(info.row) || this.grid.get_selection_count() !== rows.length * this.grid.col_count()) {
+            this.grid.select_row(info.row);
+            rows = Uint32Array.from(JSON.parse(this.grid.get_selected_row_indices()));
+            this.requestRender();
         }
+        const menu = document.createElement('div');
+        menu.setAttribute('role', 'menu');
+        menu.style.cssText = 'position:fixed;z-index:9999;padding:5px;border:1px solid #d8dce5;background:white;border-radius:8px;box-shadow:0 6px 18px #18244622';
+        const listeners = new AbortController();
+        const close = () => {
+            menu.remove();
+            listeners.abort();
+            this.closeRowMenu = null;
+        };
+        this.closeRowMenu = close;
+        const item = (title, apply) => {
+            const button = document.createElement('button');
+            button.setAttribute('role', 'menuitem');
+            button.type = 'button';
+            button.textContent = title;
+            button.style.cssText = 'display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:white;color:#263249;cursor:pointer';
+            button.onclick = () => {
+                close();
+                apply();
+                this.updateVirtualScrollSize();
+                this.syncScrollPosition();
+                this.requestRender();
+                this.textCanvas.focus({ preventScroll: true });
+            };
+            menu.append(button);
+        };
+        item('行を挿入', () => this.grid.insert_rows(rows[0] ?? 0, rows.length || 1));
+        const defer = this.options.rowDeletion !== 'immediate';
+        if (rows.some(row => !defer || !this.grid.is_row_pending(row)))
+            item('行を削除', () => this.grid.delete_selected_rows(rows, defer));
+        if (rows.some(row => this.grid.is_row_pending(row)))
+            item('削除予約を取り消す', () => this.grid.cancel_row_deletion(rows));
+        document.body.append(menu);
+        menu.style.left = Math.max(0, Math.min(e.clientX, innerWidth - menu.offsetWidth)) + 'px';
+        menu.style.top = Math.max(0, Math.min(e.clientY, innerHeight - menu.offsetHeight)) + 'px';
+        document.addEventListener('pointerdown', event => {
+            if (!menu.contains(event.target)) close();
+        }, { signal: listeners.signal });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') close();
+        }, { signal: listeners.signal });
     }
 
     _historyShortcut(e) {
@@ -921,6 +971,7 @@ export class DataGridWrapper {
     }
 
     destroy() {
+        this.closeRowMenu?.();
         if (this.choiceControl) this.endCellEdit(false);
         this._log('Destroying DataGridWrapper');
 

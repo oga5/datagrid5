@@ -2,6 +2,55 @@ use crate::*;
 
 #[wasm_bindgen]
 impl Sheetflow {
+    pub fn is_added_row(&self, row: usize) -> bool {
+        self.grid
+            .row_id(row)
+            .is_some_and(|id| id >= self.grid.initial_rows)
+    }
+    pub fn is_row_pending(&self, row: usize) -> bool {
+        self.grid.pending(row)
+    }
+    pub fn pending_row_ids(&self) -> Vec<u32> {
+        let mut ids: Vec<_> = self
+            .grid
+            .pending_deletions
+            .iter()
+            .map(|&id| id as u32)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+    pub fn delete_selected_rows(&mut self, rows: &[u32], defer: bool) -> bool {
+        let Some(action) = self.grid.change_rows(rows, defer, false) else {
+            return false;
+        };
+        self.record_rows(action);
+        true
+    }
+    pub fn cancel_row_deletion(&mut self, rows: &[u32]) -> bool {
+        let Some(action) = self.grid.change_rows(rows, false, true) else {
+            return false;
+        };
+        self.record_rows(action);
+        true
+    }
+    fn record_rows(&mut self, action: EditAction) {
+        let before = self.capture_view();
+        self.invalidate_positions();
+        self.viewport
+            .set_scroll(self.viewport.scroll_x, self.viewport.scroll_y, &self.grid);
+        self.undo_redo
+            .record_with_view(action, before, self.capture_view());
+        self.viewport.update_visible_range(&self.grid);
+        self.needs_full_render = true;
+    }
+    pub fn insert_rows(&mut self, index: usize, count: usize) -> bool {
+        let Some(action) = self.grid.insert_batch(index, count) else {
+            return false;
+        };
+        self.record_rows(action);
+        true
+    }
     /// Insert a row at the specified position
     pub fn insert_row(&mut self, at_index: usize) {
         if at_index > self.grid.row_count() {

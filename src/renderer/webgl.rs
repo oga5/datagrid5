@@ -324,6 +324,7 @@ impl WebGLRenderer {
                 continue;
             }
 
+            let pending = grid.pending(row);
             for col in col_start..col_end.min(grid.col_count()) {
                 let x = grid.col_x_position(col);
                 let y = grid.row_y_position(row);
@@ -333,7 +334,9 @@ impl WebGLRenderer {
                 // Get cell and check for background color or selection
                 let cell = grid.get_cell(row, col);
 
-                let bg_color = if let Some(cell) = cell {
+                let bg_color = if pending {
+                    [0.83, 0.84, 0.86, 1.]
+                } else if let Some(cell) = cell {
                     if let Some(cell_color) = cell.bg_color {
                         // Convert u32 RGBA to float array
                         let r = ((cell_color >> 24) & 0xFF) as f32 / 255.0;

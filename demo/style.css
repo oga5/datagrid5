@@ -1027,7 +1027,7 @@ footer > span:not(#stats) {
   color: #1649ae;
   box-shadow: inset 0 0 0 1px #87a9f4;
 }
-#columnMenu:not([hidden]) {
+:is(#columnMenu, #rowMenu):not([hidden]) {
   position: fixed;
   z-index: 120;
   display: grid;
@@ -1039,7 +1039,7 @@ footer > span:not(#stats) {
   background: white;
   box-shadow: 0 8px 28px #17244a24;
 }
-#columnMenu button {
+:is(#columnMenu, #rowMenu) button {
   padding: 8px 11px;
   border: 0;
   border-radius: 5px;
@@ -1049,12 +1049,12 @@ footer > span:not(#stats) {
   background: white;
   font-size: 13px;
 }
-#columnMenu button:hover {
+:is(#columnMenu, #rowMenu) button:hover {
   background: #f1efff;
   color: var(--accent);
 }
 
-#columnMenu button[hidden] {
+:is(#columnMenu, #rowMenu) button[hidden] {
   display: none;
 }
 #space .cell.collapsed {
@@ -1143,3 +1143,11 @@ footer > span:not(#stats) {
 .bottom-rows .total-row > .cell[aria-selected="true"] {
   background: #dcd8ff;
 }
+#pendingCount { color: #555e73; font-size: 12px; }
+#space .grid-row.pending-row > .cell {
+  background: #d8dce2;
+  color: #505969;
+}
+#space .pending-row > .num { box-shadow: inset 3px 0 #777f8e; }
+#space .added-row > .num { box-shadow: inset 3px 0 #159665; }
+#space .grid-row.pending-row > .cell[aria-selected="true"] { background: #c5c9d4; }
