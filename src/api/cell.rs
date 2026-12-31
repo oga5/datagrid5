@@ -8,6 +8,9 @@ impl Sheetflow {
         self.needs_full_render |= ok;
         ok
     }
+    pub fn column_default(&self, col: usize) -> String {
+        self.grid.column_default(col)
+    }
     pub fn column_readonly(&self, col: usize) -> bool {
         !self.grid.is_column_editable(col)
     }

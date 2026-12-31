@@ -53,16 +53,7 @@ impl Sheetflow {
     }
     /// Insert a row at the specified position
     pub fn insert_row(&mut self, at_index: usize) {
-        if at_index > self.grid.row_count() {
-            return;
-        }
-        let id = self.grid.insert_row(at_index);
-        self.undo_redo.record_action(EditAction::InsertRow {
-            index: at_index,
-            id,
-        });
-        self.invalidate_positions();
-        self.viewport.update_visible_range(&self.grid);
+        self.insert_rows(at_index, 1);
     }
 
     /// Delete a row at the specified position

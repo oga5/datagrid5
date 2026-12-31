@@ -38,10 +38,11 @@ const fs = require("node:fs"),
         cols: 20,
         columns: [
           null,
-          { choices: ["A", "B"], choiceEditor: "combo" },
+          { choices: ["A", "B"], choiceEditor: "combo", default_value: "A" },
           {
             choices: ({ row }) => ["shared", window.extra || "option-" + row],
             choiceEditor: "dialog",
+            default_value: "shared",
           },
         ],
       });
@@ -204,6 +205,8 @@ const fs = require("node:fs"),
       }
       return [g.get_frozen_bottom_rows(), new Set(positions.map(p => p[0])).size, ...positions.map(p => p[1])];
     }), [2, 1, "[149,0]", "[149,0]", "[149,0]"]);
+    // Restore choices after the provider-failure test above.
+    await p.evaluate(() => g.set_choice_provider(2, () => ["shared"]));
     const rowClick = (row, type, shiftKey=false) => p.evaluate(([row, type, shiftKey]) => {
       g.set_scroll(0,0);
       const canvas = wrapper.textCanvas;
@@ -241,6 +244,15 @@ const fs = require("node:fs"),
     );
     await p.evaluate(() => wrapper.undo());
     assert.equal(await p.evaluate(() => g.get_cell_edit_rect(0, 3)[3]), 25);
+    assert.deepEqual(await p.evaluate(() => {
+      g.insert_row(0);
+      const initial = [g.get_cell_value(0, 1), g.get_cell_value(0, 2), g.is_cell_modified(0, 2)];
+      g.undo();
+      const before = g.row_count();
+      g.set_choice_provider(2, (row) => row === 0 ? ["shared"] : ["other"]);
+      const ok = g.insert_rows(0, 2);
+      return [...initial, ok, g.row_count() - before];
+    }), ["A", "shared", false, false, 0]);
     console.log("Canvas history, choices, atomic paste, row menu and multiline OK");
   } finally {
     await b.close();

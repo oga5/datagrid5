@@ -179,6 +179,21 @@ impl Sheetflow {
             }
         }
 
+        // Formula defaults may refer to later columns.
+        if let Some(columns) = options["columns"].as_array() {
+            for (i, cfg) in columns.iter().take(cols).enumerate() {
+                if let Some(value) = cfg.get("default_value") {
+                    if !grid.configure_column(
+                        i,
+                        &serde_json::json!({"default_value":value}).to_string(),
+                    ) {
+                        return Err(JsValue::from_str(&format!(
+                            "Invalid default for column {i}"
+                        )));
+                    }
+                }
+            }
+        }
         // Apply grid-wide options
         grid.frozen_bottom_rows = options["frozen_bottom_rows"].as_u64().unwrap_or(0) as usize;
         grid.frozen_rows = options["frozen_rows"].as_u64().unwrap_or(0) as usize;
@@ -627,13 +642,12 @@ impl Sheetflow {
         row: usize,
     ) -> Result<String, JsValue> {
         match operation {
-            "insert_row_above" => {
-                self.insert_row(row);
-                Ok(format!("Inserted row at {}", row))
-            }
-            "insert_row_below" => {
-                self.insert_row(row + 1);
-                Ok(format!("Inserted row at {}", row + 1))
+            "insert_row_above" | "insert_row_below" => {
+                let index = row + usize::from(operation == "insert_row_below");
+                if !self.insert_rows(index, 1) {
+                    return Err(JsValue::from_str("Could not insert row"));
+                }
+                Ok(format!("Inserted row at {index}"))
             }
             "delete_row" => {
                 if self.grid.row_count() <= 1 {

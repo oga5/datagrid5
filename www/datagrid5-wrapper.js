@@ -250,7 +250,15 @@ export class DataGridWrapper {
             this.grid.set_frozen_bottom_rows(this.options.frozenBottomRows);
         }
         this.options.columns?.forEach((column, index) => {
-            if (column) configureGridColumn(this.grid, index, column);
+            if (!column) return;
+            const { default_value, ...schema } = column;
+            configureGridColumn(this.grid, index, schema);
+        });
+        // Resolve formula references and dynamic choices after all columns are configured.
+        this.options.columns?.forEach((column, index) => {
+            if (column?.default_value !== undefined) {
+                configureGridColumn(this.grid, index, { default_value: column.default_value });
+            }
         });
     }
 
@@ -484,7 +492,13 @@ export class DataGridWrapper {
             };
             menu.append(button);
         };
-        item('行を挿入', () => this.grid.insert_rows(rows[0] ?? 0, rows.length || 1));
+        item('行を挿入', () => {
+            const index = rows[0] ?? 0;
+            const count = rows.length || 1;
+            if (!this.grid.insert_rows(index, count)) {
+                this.container.dispatchEvent(new CustomEvent('rowinserterror', { detail: { index, count } }));
+            }
+        });
         const defer = this.options.rowDeletion !== 'immediate';
         if (rows.some(row => !defer || !this.grid.is_row_pending(row)))
             item('行を削除', () => this.grid.delete_selected_rows(rows, defer));

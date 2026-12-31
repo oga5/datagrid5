@@ -684,3 +684,18 @@ Sheetflow の一括ロード、`set_cells_batch`、`set_cell_value_no_undo` は�
 
 - デモでは「設定」→「レイアウト」→「最大行高」または `applySettings({maxHeight:120})` で設定します。通常の行高以上、480px 以下で指定できます。「メモ」列が複数行対応です。
 - Canvas 版ではラッパーの `maxRowHeight` または `grid.set_max_row_height(120)` で自動拡張の上限を指定します。元の行高が優先されます。
+
+## 行を挿入するときの初期値
+
+列設定の `default_value` は新しく挿入する全行に適用されます。既存の値、初期ロード、読み取り専用の設定は変わりません。挿入直後の値が変更判定の基準で、Redo でも挿入当時の値が復元されます。
+
+```js
+grid.configure_column(1, JSON.stringify({ default_value: "新規" }));
+grid.configure_column(2, JSON.stringify({ default_value: 0 }));
+grid.insert_rows(0, 2);
+grid.configure_column(1, JSON.stringify({ default_value: null }));
+```
+
+列番号は 0 始まりです。`column_default(col)` は設定値を文字列で返します。空文字または null で解除し、省略すると現在の設定を維持します。型や固定の選択肢に合わない場合は `configure_column` が false を返します。動的な選択肢は行挿入時に全件検証し、失敗すると `insert_rows` は行を追加せず false を返します。
+
+デモでは列ヘッダを右クリックして「新規行の初期値…」を選びます。`applySettings({columnDefaults: {1: "新規", 2: "検討中", 3: 0}})` でも指定できます。月間売上は最新月と共通で、前月比と売上推移は自動計算です。

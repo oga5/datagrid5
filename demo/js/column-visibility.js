@@ -5,6 +5,75 @@ const columnMenu = $("columnMenu");
 function closeColumnMenu() {
   columnMenu.hidden = true;
 }
+function openColumnDefault(col) {
+  const panel = $("defaultDialog");
+  const i = col === 3 ? firstMonth : col;
+  const kind = model.column_type(i);
+  const current = model.column_default(i);
+  let input;
+  if (kind === "enum" || kind === "boolean") {
+    const choices =
+      kind === "boolean"
+        ? ["true", "false"]
+        : i === 6
+          ? staffChoices()
+          : JSON.parse(model.column_choices(i));
+    input = choiceCombo(choices, current, titles[col]);
+    input.options[0].textContent = "未設定";
+    if (kind === "boolean") {
+      input.options[1].textContent = "オン";
+      input.options[2].textContent = "オフ";
+    }
+  } else {
+    input = document.createElement(kind === "multiline" ? "textarea" : "input");
+    input.autocomplete = "off";
+    if (kind === "multiline") {
+      input.rows = 4;
+      input.onkeydown = (e) => {
+        if (!e.isComposing && e.altKey && e.key === "Enter") {
+          e.preventDefault();
+          insertNewline(input);
+        }
+      };
+    }
+    input.placeholder =
+      {
+        date: "YYYY-MM-DD",
+        time: "HH:mm",
+        datetime: "YYYY-MM-DDTHH:mm",
+        formula: "=@CW*@CX",
+        integer: "例 1",
+        decimal: "例 1250.50",
+        number: "例 100",
+      }[kind] || "";
+    input.value = current;
+  }
+  input.id = "defaultValue";
+  $("defaultTitle").textContent = titles[col] + " の新規行の初期値";
+  $("defaultField").replaceChildren("初期値", input);
+  $("defaultNote").textContent =
+    i === firstMonth ? "月間売上と最新月で同じ値を使用します。" : "";
+  $("defaultWarning").textContent = "";
+  $("cancelDefault").onclick = () => panel.close();
+  $("defaultForm").onsubmit = (e) => {
+    e.preventDefault();
+    if (
+      !model.configure_column(
+        i,
+        JSON.stringify({ default_value: input.value || null }),
+      )
+    ) {
+      $("defaultWarning").textContent =
+        "この列のデータ型に合う値を入力してください。";
+      input.focus();
+      return;
+    }
+    panel.close();
+  };
+  panel.onclose = () => grid.focus({ preventScroll: true });
+  panel.showModal();
+  input.focus();
+}
 function openColumnMenu(e) {
   const header = e.target.closest(".cell.head[data-c]");
   const cell = e.target.closest(".cell[data-r][data-c]");
@@ -26,6 +95,11 @@ function openColumnMenu(e) {
   $("cellOptions").onclick = () => {
     closeColumnMenu();
     openCellSettings(+cell.dataset.r, col);
+  };
+  $("columnDefault").hidden = !header || !config.edit || col === 4 || col === 5;
+  $("columnDefault").onclick = () => {
+    closeColumnMenu();
+    openColumnDefault(col);
   };
   $("columnLock").hidden = !header || !config.edit;
   const locked = model.column_readonly(col);

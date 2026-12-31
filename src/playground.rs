@@ -18,6 +18,9 @@ impl Playground {
     pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
         self.grid.configure_column(col, json)
     }
+    pub fn column_default(&self, col: usize) -> String {
+        self.grid.column_default(col)
+    }
     pub fn column_readonly(&self, col: usize) -> bool {
         !self.grid.is_column_editable(col)
     }
@@ -128,7 +131,25 @@ impl Playground {
     }
     pub fn insert_rows(&mut self, index: usize, count: usize) -> bool {
         let anchor = self.grid.row_id(index);
-        let Some(action) = self.grid.insert_batch(index, count) else {
+        let mut defaults = self.grid.row_defaults();
+        // The playground's monthly sales and chart are projections of the month columns.
+        if self.grid.col_count() >= 20
+            && defaults.iter().any(|(c, _)| *c == 3 || (8..20).contains(c))
+        {
+            if !defaults.iter().any(|(c, _)| *c == 8) {
+                if let Some((_, value)) = defaults.iter().find(|(c, _)| *c == 3) {
+                    defaults.push((8, value.clone()));
+                }
+            }
+            defaults.retain(|(col, _)| !(3..=5).contains(col));
+            let summary =
+                Self::sales_summary(|col| defaults.iter().find(|(c, _)| *c == col)?.1.number());
+            defaults.extend(summary.into_iter().filter_map(|(col, n)| {
+                n.filter(|v| v.is_finite())
+                    .map(|value| (col, CellValue::Number(value)))
+            }));
+        }
+        let Some(action) = self.grid.insert_with_defaults(index, count, defaults) else {
             return false;
         };
         let pos = anchor
@@ -540,21 +561,24 @@ impl Playground {
         }
         true
     }
-    fn summarize(&mut self, row: usize, changes: &mut Changes) {
-        if self.grid.col_count() < 20 {
-            return;
-        }
-        let number = |col| match self.grid.get_value(row, col) {
-            CellValue::Number(v) => Some(v),
-            _ => None,
-        };
+    fn sales_summary(number: impl Fn(usize) -> Option<f64>) -> [(usize, Option<f64>); 3] {
         let current = number(8);
         let rate = match (current, number(9)) {
             (Some(a), Some(b)) if b != 0.0 => Some(((a / b - 1.) * 1000.).round() / 10.),
             _ => None,
         };
         let sum = (8..20).filter_map(number).sum::<f64>();
-        for (col, value) in [(3, current), (4, rate), (5, Some(sum))] {
+        [(3, current), (4, rate), (5, Some(sum))]
+    }
+    fn summarize(&mut self, row: usize, changes: &mut Changes) {
+        if self.grid.col_count() < 20 {
+            return;
+        }
+        let summary = Self::sales_summary(|col| match self.grid.get_value(row, col) {
+            CellValue::Number(v) => Some(v),
+            _ => None,
+        });
+        for (col, value) in summary {
             if self.custom_type(row, col) {
                 continue;
             }
@@ -762,6 +786,57 @@ mod tests {
         assert!(data.undo());
         data.sort(1, false);
         assert!(!data.can_redo());
+    }
+    #[test]
+    fn new_rows_use_typed_defaults_as_baseline() {
+        let mut p = Playground::new(3, 8);
+        p.load(0, r#"[["existing"]]"#).unwrap();
+        assert!(p.configure_column(0, r#"{"default_value":"new"}"#));
+        assert!(p.configure_column(
+            1,
+            r#"{"data_type":"boolean","default_value":false,"readonly":true}"#
+        ));
+        assert!(p.configure_column(
+            2,
+            r#"{"data_type":"enum","choices":["A","B"],"default_value":"B"}"#
+        ));
+        assert!(!p.configure_column(2, r#"{"default_value":"C"}"#));
+        assert!(p.configure_column(3, r#"{"default_value":0}"#));
+        assert!(!p.configure_column(3, r#"{"default_value":"bad"}"#));
+        assert!(p.configure_column(6, r#"{"data_type":"date","default_value":"2028/02/29"}"#));
+        assert!(p.configure_column(7, r#"{"data_type":"multiline","default_value":"a\nb"}"#));
+        assert!(p.insert_rows(0, 2));
+        assert_eq!(p.get_modified_cell_count(), 0);
+        for row in 0..2 {
+            assert_eq!(p.value(row, 0), "new");
+            assert_eq!(p.value(row, 1), "false");
+            assert!(!p.can_edit(row, 1));
+            assert_eq!(p.value(row, 2), "B");
+            assert_eq!(p.value(row, 3), "0");
+            assert_eq!(p.value(row, 6), "2028-02-29");
+            assert_eq!(p.value(row, 7), "a\nb");
+        }
+        assert_eq!(p.value(2, 0), "existing");
+        assert!(p.edit(1, 0, "other"));
+        assert_eq!(p.get_original_cell_value(1, 0), "new");
+        assert!(p.undo());
+        assert!(p.undo());
+        assert!(p.configure_column(0, r#"{"default_value":null}"#));
+        assert!(p.redo());
+        assert_eq!(p.value(1, 0), "new");
+        assert!(p.insert_rows(0, 1));
+        assert_eq!(p.value(0, 0), "");
+    }
+    #[test]
+    fn new_row_sales() {
+        let mut p = Playground::new(1, 20);
+        assert!(p.configure_column(8, r#"{"default_value":120}"#));
+        assert!(p.configure_column(9, r#"{"default_value":100}"#));
+        assert!(p.insert_rows(1, 1));
+        assert_eq!(p.value(1, 3), "120");
+        assert_eq!(p.value(1, 4), "20");
+        assert_eq!(p.value(1, 5), "220");
+        assert_eq!(p.get_modified_cell_count(), 0);
     }
     #[test]
     fn multiline_height_and_clipboard() {

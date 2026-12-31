@@ -103,6 +103,8 @@ impl Grid {
 #[derive(serde::Deserialize)]
 struct ColumnOptions {
     readonly: Option<bool>,
+    #[serde(default, deserialize_with = "read_default")]
+    default_value: Option<serde_json::Value>,
     editable: Option<bool>,
     data_type: Option<super::DataType>,
     choices: Option<Vec<String>>,
@@ -110,7 +112,48 @@ struct ColumnOptions {
     format: Option<DisplayFormat>,
 }
 
+// Missing leaves the current default intact. An explicit null clears it.
+fn read_default<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<serde_json::Value>, D::Error> {
+    serde::Deserialize::deserialize(d).map(Some)
+}
+
 impl Grid {
+    fn parse_default(
+        &self,
+        cfg: &super::ColumnConfig,
+        raw: &serde_json::Value,
+    ) -> Option<CellValue> {
+        let text = match raw {
+            serde_json::Value::Null => return Some(CellValue::Empty),
+            serde_json::Value::String(s) => s.to_owned(),
+            v if v.is_boolean() || v.is_number() => v.to_string(),
+            _ => return None,
+        };
+        if text.is_empty() {
+            return Some(CellValue::Empty);
+        }
+        if !cfg.accepts_pattern(&text) {
+            return None;
+        }
+        if cfg.data_type == DataType::Enum && cfg.choice_provider.is_some() {
+            return Some(CellValue::Enum(text));
+        }
+        let value = CellValue::parse(cfg.data_type, &text, &cfg.choices, cfg.scale)?;
+        if let CellValue::Formula(source) = &value {
+            super::formula::evaluate(source, 0, true, |r, c| {
+                let kind = self.column_configs.get(c)?.data_type;
+                (r <= self.row_count()
+                    && matches!(
+                        kind,
+                        DataType::Number | DataType::Integer | DataType::Decimal
+                    ))
+                .then_some(Decimal::ONE)
+            })?;
+        }
+        Some(value)
+    }
     pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
         let Ok(options) = serde_json::from_str::<ColumnOptions>(json) else {
             return false;
@@ -128,16 +171,12 @@ impl Grid {
         {
             return false;
         }
-        self.row_offsets.take();
-        let config = &mut self.column_configs[col];
+        let mut config = config.clone();
         if kind != config.data_type || options.choices.is_some() {
             config.choice_provider = None;
         }
         if let Some(editable) = options.readonly.map(|v| !v).or(options.editable) {
             config.editable = editable;
-        }
-        if kind == DataType::Multiline {
-            self.multiline_cols.insert(col);
         }
         config.data_type = kind;
         if let Some(choices) = options.choices {
@@ -149,6 +188,18 @@ impl Grid {
         if let Some(format) = options.format {
             config.format = format;
         }
+        let raw = options
+            .default_value
+            .unwrap_or_else(|| config.default_value.to_string().into());
+        let Some(default) = self.parse_default(&config, &raw) else {
+            return false;
+        };
+        config.default_value = default;
+        if kind == DataType::Multiline {
+            self.multiline_cols.insert(col);
+        }
+        self.row_offsets.take();
+        self.column_configs[col] = config;
         true
     }
 }

@@ -40,6 +40,7 @@ pub struct ColumnConfig {
     pub internal_name: String, // Internal unique identifier
     pub width: f32,           // Column width in pixels
     pub data_type: DataType,
+    pub default_value: CellValue,
     pub choices: Vec<String>,
     pub choice_provider: Option<js_sys::Function>,
     pub scale: u32,
@@ -54,12 +55,21 @@ pub struct ColumnConfig {
 }
 
 impl ColumnConfig {
+    pub(super) fn accepts_pattern(&self, text: &str) -> bool {
+        self.validation_pattern.is_none()
+            || self
+                .validation_regex
+                .as_ref()
+                .is_some_and(|re| re.is_match(text))
+    }
+
     pub fn new(display_name: String, internal_name: String) -> Self {
         Self {
             display_name,
             internal_name,
             width: 100.0,
             data_type: DataType::Text,
+            default_value: CellValue::Empty,
             choices: Vec::new(),
             choice_provider: None,
             scale: 2,
@@ -515,35 +525,72 @@ impl Grid {
         self.cells.entry(id, col)
     }
 
-    pub fn insert_row(&mut self, index: usize) -> usize {
-        let id = self.next_id;
-        self.next_id += 1;
-        self.insert_row_with_id(index, id);
-        id
+    pub fn column_default(&self, col: usize) -> String {
+        self.column_configs
+            .get(col)
+            .map(|c| c.default_value.to_string())
+            .unwrap_or_default()
     }
 
-    pub fn insert_row_with_id(&mut self, index: usize, id: usize) {
-        self.row_offsets.take();
-        self.order.insert(index, id);
-        self.row_heights.insert(index, self.default_row_height);
-        self.rows += 1;
+    pub fn row_defaults(&self) -> Vec<(usize, CellValue)> {
+        self.column_configs
+            .iter()
+            .enumerate()
+            .filter(|(_, cfg)| !cfg.default_value.is_empty())
+            .map(|(col, cfg)| (col, cfg.default_value.clone()))
+            .collect()
     }
 
     pub fn insert_batch(&mut self, index: usize, count: usize) -> Option<crate::EditAction> {
+        self.insert_with_defaults(index, count, self.row_defaults())
+    }
+
+    pub(crate) fn insert_with_defaults(
+        &mut self,
+        index: usize,
+        count: usize,
+        defaults: Vec<(usize, CellValue)>,
+    ) -> Option<crate::EditAction> {
         if self.readonly || index > self.rows || count == 0 || count > self.rows.max(1) {
             return None;
         }
         let first = self.next_id;
-        self.next_id = first.checked_add(count)?;
-        self.insert_ids(index, first, count);
+        let next = first.checked_add(count)?;
+        // Check every row-dependent choice before allocating IDs or changing the grid.
+        for (col, value) in &defaults {
+            let cfg = &self.column_configs[*col];
+            if !cfg.accepts_pattern(&value.to_string()) {
+                return None;
+            }
+            if cfg.choice_provider.is_some() {
+                let text = wasm_bindgen::JsValue::from_str(&value.to_string());
+                for n in 0..count {
+                    if !self
+                        .choices_for_id(index + n, *col, first + n)?
+                        .includes(&text, 0)
+                    {
+                        return None;
+                    }
+                }
+            }
+        }
+        self.next_id = next;
+        self.insert_ids(index, first, count, &defaults);
         Some(crate::EditAction::InsertRows {
             index,
             first,
             count,
+            defaults,
         })
     }
 
-    pub fn insert_ids(&mut self, index: usize, first: usize, count: usize) {
+    pub fn insert_ids(
+        &mut self,
+        index: usize,
+        first: usize,
+        count: usize,
+        defaults: &[(usize, CellValue)],
+    ) {
         self.row_offsets.take();
         self.order.splice(index..index, first..first + count);
         self.row_heights.splice(
@@ -551,6 +598,11 @@ impl Grid {
             std::iter::repeat_n(self.default_row_height, count),
         );
         self.rows += count;
+        for row in index..index + count {
+            for (col, value) in defaults {
+                self.set_value(row, *col, value.clone());
+            }
+        }
     }
 
     pub fn pending(&self, row: usize) -> bool {
@@ -1020,13 +1072,16 @@ impl Grid {
             .collect())
     }
     fn dynamic_choices(&self, row: usize, col: usize) -> Option<js_sys::Array> {
+        self.choices_for_id(row, col, self.row_id(row)?)
+    }
+    fn choices_for_id(&self, row: usize, col: usize, id: usize) -> Option<js_sys::Array> {
         let provider = self.column_configs.get(col)?.choice_provider.as_ref()?;
         let result = provider
             .call3(
                 &wasm_bindgen::JsValue::UNDEFINED,
                 &row.into(),
                 &col.into(),
-                &self.row_id(row)?.into(),
+                &id.into(),
             )
             .ok()?;
         use wasm_bindgen::JsCast;
@@ -1094,12 +1149,7 @@ impl Grid {
         if !self.can_edit(row, col) {
             return false;
         }
-        let config = &self.column_configs[col];
-        config.validation_pattern.is_none()
-            || config
-                .validation_regex
-                .as_ref()
-                .is_some_and(|re| re.is_match(text))
+        self.column_configs[col].accepts_pattern(text)
     }
 
     pub fn edit(

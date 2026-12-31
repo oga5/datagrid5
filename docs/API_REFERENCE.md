@@ -681,3 +681,9 @@ Sheetflow bulk loads, `set_cells_batch` and `set_cell_value_no_undo` establish i
 Use `{"data_type":"multiline"}` on a column or cell. During editing, Alt+Enter inserts a line break, Enter commits and Escape cancels. Line endings normalize to LF. Row height follows the largest explicit line count in visible columns. The default maximum is 160px. Only complete lines from the top are displayed when capped. The full text remains available for editing and copying.
 
 The demo uses multiline text for the memo column. Set `applySettings({maxHeight:120})` between the base height and 480px. Canvas supports the wrapper option `maxRowHeight` or `grid.set_max_row_height(120)`. The base row height is a lower bound.
+
+## Defaults for inserted rows
+
+Set `default_value` on a column or call `grid.configure_column(1, JSON.stringify({default_value:"New"}))`. Column indexes start at zero. Use `grid.column_default(1)` to retrieve the string value. Null or an empty string clears the default. Omitting the property preserves the setting.
+
+Defaults apply to all newly inserted rows, including read-only columns. Existing rows and initial data loads are unaffected. The inserted values establish the baseline for edit tracking. Redo restores the original insertion values. Invalid types and static choices cause configuration to return false. Dynamic choices are checked for each new row before insertion. A single failure makes `insert_rows` return false without adding rows.

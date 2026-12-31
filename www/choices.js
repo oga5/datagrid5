@@ -18,6 +18,8 @@ function configureGridColumn(grid, col, options) {
     if (schema.data_type !== "enum")
       throw new TypeError("choices requires an enum column");
     schema.choices = dynamic ? [] : validate(choices);
+    // Install the provider before assigning its default.
+    if (dynamic) delete schema.default_value;
   }
   if (!grid.configure_column(col, JSON.stringify(schema)))
     throw new TypeError("Invalid column " + col);
@@ -28,6 +30,12 @@ function configureGridColumn(grid, col, options) {
     )
   )
     throw new TypeError("Invalid choice provider");
+  if (
+    dynamic &&
+    options.default_value !== undefined &&
+    !grid.configure_column(col, JSON.stringify({ default_value: options.default_value }))
+  )
+    throw new TypeError("Invalid default for column " + col);
 }
 
 function choiceCombo(values, current, title) {

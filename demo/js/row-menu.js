@@ -60,7 +60,13 @@ grid.addEventListener("contextmenu", (event) => {
       : action === "cancelRowDeletion"
         ? model.cancel_row_deletion(marked)
         : model.delete_selected_rows(rows, defer);
-    if (!changed) return;
+    if (!changed) {
+      if (inserting)
+        showError(
+          "行を挿入できませんでした。列の初期値と選択肢を確認してください。",
+        );
+      return;
+    }
     selected = headerAnchorCol = headerAnchorRow = null;
     filter(false);
     const start = inserting
@@ -80,7 +86,9 @@ grid.addEventListener("contextmenu", (event) => {
         right: config.cols - 1,
       });
     } else if (inserting) {
-      showError("行を挿入しました。絞り込みを解除すると空行を表示できます。");
+      showError(
+        "行を挿入しました。絞り込みを解除すると追加した行を表示できます。",
+      );
     }
     if (inserting && start >= 0 && !count && start < view.bottomStart)
       grid.scrollTop = Math.max(

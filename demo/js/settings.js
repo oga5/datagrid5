@@ -47,6 +47,7 @@ document.onkeydown = (e) => {
   if (
     $("filterMenu").open ||
     $("cellDialog").open ||
+    $("defaultDialog").open ||
     $("sortDialog").open ||
     dialog.open ||
     e.target.tagName === "INPUT"
@@ -82,6 +83,9 @@ $("reset").onclick = () => {
   widthFont = undefined;
   form.reset();
   model?.reset_order();
+  if (model)
+    for (const col of Object.keys(columnDefaults()))
+      model.configure_column(+col, '{"default_value":null}');
   read();
   $("find").value = "";
   grid.scrollLeft = 0;
@@ -95,7 +99,32 @@ $("zoom").onclick = () => {
 };
 $("mobile").onclick = () => document.body.classList.add("open");
 $("close").onclick = () => document.body.classList.remove("open");
+function columnDefaults() {
+  const result = {};
+  if (model)
+    for (let i = 0; i < COLS; i++) {
+      const value = model.column_default(i);
+      if (value !== "") result[i] = value;
+    }
+  return result;
+}
 function applySettings(options) {
+  for (const [col, value] of Object.entries(options.columnDefaults ?? {})) {
+    const i = Number(col);
+    if (
+      !model ||
+      !Number.isInteger(i) ||
+      i < 0 ||
+      i >= COLS ||
+      i === 4 ||
+      i === 5 ||
+      !model.configure_column(
+        i === 3 ? firstMonth : i,
+        JSON.stringify({ default_value: value }),
+      )
+    )
+      throw new TypeError("初期値を設定できません " + col);
+  }
   for (const field of fields) {
     if (!Object.hasOwn(options, field.id)) continue;
     if (field.id === "maxHeight") field.min = $("height").value;
@@ -115,7 +144,9 @@ function applySettings(options) {
 }
 $("code").onclick = () => {
   dialog.querySelector("pre").textContent =
-    "applySettings(" + JSON.stringify(config, null, 2) + ");";
+    "applySettings(" +
+    JSON.stringify({ ...config, columnDefaults: columnDefaults() }, null, 2) +
+    ");";
   $("copy").textContent = "コピー";
   dialog.showModal();
 };

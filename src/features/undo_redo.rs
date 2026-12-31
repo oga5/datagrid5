@@ -70,6 +70,7 @@ pub enum EditAction {
         index: usize,
         first: usize,
         count: usize,
+        defaults: Vec<(usize, CellValue)>,
     },
     RowMarks {
         ids: Vec<usize>,
@@ -90,10 +91,6 @@ pub enum EditAction {
     Viewed(Box<(EditAction, ViewState, ViewState)>),
     SetMultipleCells {
         cells: Vec<Change>,
-    },
-    InsertRow {
-        index: usize,
-        id: usize,
     },
     DeleteRows {
         rows: Vec<DeletedRow>,
@@ -171,6 +168,9 @@ impl EditAction {
                     2 * size_of::<Cell>() + cell_payload(&cells.0) + cell_payload(&cells.1)
                 }
                 Self::Batch(actions) => actions.iter().map(Self::bytes).sum(),
+                Self::InsertRows { defaults, .. } => {
+                    allocated(defaults) + defaults.iter().map(|(_, v)| payload(v)).sum::<usize>()
+                }
                 Self::RowMarks { ids, .. } => allocated(ids),
                 Self::Widths(widths) => allocated(widths),
                 Self::SetMultipleCells { cells } => {
@@ -204,6 +204,7 @@ impl EditAction {
                         + std::mem::size_of::<ColumnConfig>()
                         + config.choices.capacity() * std::mem::size_of::<String>()
                         + config.choices.iter().map(String::capacity).sum::<usize>()
+                        + payload(&config.default_value)
                         + config.format.currency.capacity()
                         + config.display_name.capacity()
                         + config.internal_name.capacity()
@@ -272,18 +273,12 @@ impl EditAction {
                 index,
                 first,
                 count,
+                defaults,
             } => {
                 if undo {
                     grid.delete_ids((*first..*first + *count).collect());
                 } else {
-                    grid.insert_ids(*index, *first, *count);
-                }
-            }
-            Self::InsertRow { index, id } => {
-                if undo {
-                    grid.delete_ids([*id].into());
-                } else {
-                    grid.insert_row_with_id(*index, *id);
+                    grid.insert_ids(*index, *first, *count, defaults);
                 }
             }
             Self::DeleteRows { rows } => {
@@ -511,8 +506,7 @@ mod tests {
     #[test]
     fn insert_sort_undo_redo() {
         let (mut g, mut h, mut v) = sample();
-        let id = g.insert_row(1);
-        h.record_action(EditAction::InsertRow { index: 1, id });
+        h.record_action(g.insert_batch(1, 1).unwrap());
         h.record_action(EditAction::SetMultipleCells {
             cells: vec![g.edit(1, 0, "Z").unwrap()],
         });
