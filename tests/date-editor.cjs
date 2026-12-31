@@ -36,6 +36,31 @@ const { pathToFileURL } = require("node:url");
     await page.locator("#cellError").waitFor();
     await input.waitFor({ state: "detached" });
     assert.equal(await cell.innerText(), "2026-10-12");
+    for (const sep of ["/", ".", "", "-"]) {
+      const format = ["YYYY", "MM", "DD"].join(sep);
+      const expected = ["2026", "10", "12"].join(sep);
+      await page.selectOption("#dateFormat", format);
+      await page.waitForFunction((text) =>
+        document.querySelector('.cell[data-r="0"][data-c="7"]').textContent === text, expected);
+      await cell.dblclick();
+      assert.equal(await input.inputValue(), expected);
+      await cell.locator(".date-trigger").click();
+      assert.equal(await cell.locator(".date-picker").inputValue(), "2026-10-12");
+      await page.keyboard.press("Escape");
+      await cell.locator(".date-picker").evaluate((picker) => {
+        picker.value = "2028-02-29";
+        picker.dispatchEvent(new Event("input"));
+      });
+      assert.equal(await input.inputValue(), ["2028", "02", "29"].join(sep));
+      await input.press("Enter");
+      await input.waitFor({ state: "detached" });
+      assert.equal(await cell.innerText(), ["2028", "02", "29"].join(sep));
+      await cell.dblclick();
+      await input.fill(expected);
+      await input.press("Enter");
+      await input.waitFor({ state: "detached" });
+      assert.equal(await cell.innerText(), expected);
+    }
     console.log("Date editor OK");
   } finally {
     await browser.close();

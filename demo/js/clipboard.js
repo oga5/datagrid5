@@ -39,7 +39,7 @@ function reportCellError(r, i, action) {
     integer: "整数",
     decimal: "小数第2位までの数値",
     boolean: "true / false / 1 / 0",
-    date: "日付 (YYYY-MM-DD)",
+    date: "日付 (" + config.dateFormat + ")",
     time: "時刻 (HH:MM:SS)",
     datetime: "日時 (YYYY-MM-DD HH:MM:SS)",
     enum: "候補一覧にある値",

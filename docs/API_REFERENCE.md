@@ -176,6 +176,12 @@ Creates a new Sheetflow instance from a container div.
 
 Dense storage is the default. It allocates all slots up front and indexes them by row ID and column. For mostly empty grids, set `"dense": false` in the JSON options to use sparse storage. Inserting or removing rows or columns or resizing the grid converts dense storage to sparse storage and temporarily increases memory use. Sorting and changing column widths preserve the storage mode.
 
+Set `format.date` to control date display and editing. Input and paste accept `YYYY-MM-DD` (default), `YYYY/MM/DD`, `YYYY.MM.DD` and `YYYYMMDD`. Stored dates use `YYYY-MM-DD`.
+
+```js
+grid.configure_column(7, JSON.stringify({ data_type: "date", format: { date: "YYYY/MM/DD" } }));
+```
+
 **Parameters:**
 - `container_id: string` - ID of the container div element
 - `options_json: string` - JSON string containing grid configuration

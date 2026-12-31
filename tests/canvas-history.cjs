@@ -167,6 +167,15 @@ const fs = require("node:fs"),
       }),
       [[0, 1], 0, "B", "updated"],
     );
+    assert.deepEqual(await p.evaluate(() => {
+      g.configure_column(11, '{"format":{"date":"YYYY/MM/DD"}}');
+      g.set_cell_value(0, 11, "2026-10-12");
+      wrapper.startCellEdit(0, 11);
+      const initial = wrapper.cellEditor.value;
+      wrapper.cellEditor.value = "2028/02/29";
+      wrapper.endCellEdit(true);
+      return [initial, g.display_value(0, 11), g.get_cell_value(0, 11)];
+    }), ["2026/10/12", "2028/02/29", "2028-02-29"]);
     console.log("Canvas history, choices and atomic paste OK");
   } finally {
     await b.close();

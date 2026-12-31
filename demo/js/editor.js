@@ -34,13 +34,14 @@ function beginEdit() {
   } else input = document.createElement("input");
   // Native date inputs localize separators even when their value is ISO.
   if (type === "date") {
-    input.placeholder = "YYYY-MM-DD";
+    input.placeholder = config.dateFormat;
   } else if (type === "time" || type === "datetime") {
     input.type = type === "datetime" ? "datetime-local" : type;
     input.step = "1";
   }
   editor = input;
-  input.value = model.value(row, i);
+  const original = type === "date" ? model.display_value(row, i) : model.value(row, i);
+  input.value = original;
   input.setAttribute("aria-label", titles[i]);
   let cancelled = false;
   input.onkeydown = (e) => {
@@ -53,7 +54,7 @@ function beginEdit() {
   };
   input.onblur = () => {
     editor = null;
-    if (!cancelled && input.value !== model.value(row, i)) {
+    if (!cancelled && input.value !== original) {
       captureView();
       if (!input.validity.valid || !model.edit(row, i, input.value)) {
         selected = { r, i };
@@ -80,7 +81,10 @@ function addDatePicker(cell, input) {
   picker.setAttribute("aria-hidden", "true");
   picker.className = "date-picker";
   picker.oninput = () => {
-    input.value = picker.value;
+    const [year, month, day] = picker.value.split("-");
+    input.value = picker.value
+      ? config.dateFormat.replace("YYYY", year).replace("MM", month).replace("DD", day)
+      : "";
     input.focus();
   };
   const button = document.createElement("button");
@@ -92,7 +96,10 @@ function addDatePicker(cell, input) {
   button.tabIndex = -1;
   button.onmousedown = (e) => e.preventDefault();
   button.onclick = () => {
-    picker.value = input.value;
+    picker.value = input.value.replace(
+      /^(\d{4})([-/.]?)(\d{2})\2(\d{2})$/,
+      "$1-$3-$4",
+    );
     picker.showPicker();
   };
   input.addEventListener("keydown", (e) => {

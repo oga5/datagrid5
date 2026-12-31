@@ -45,13 +45,19 @@ const firstMonth = 8,
   quarterHeight = 30;
 let header = monthHeight;
 const fields = [...form.querySelectorAll("input,select")];
+function applyDateFormat() {
+  const options = JSON.stringify({ format: { date: config.dateFormat } });
+  for (const col of [7, 105]) model.configure_column(col, options);
+}
 function read() {
+  const previousDateFormat = config?.dateFormat;
   config = Object.fromEntries(
     fields.map((x) => [
       x.id,
-      x.type === "checkbox" ? x.checked : Number(x.value),
+      x.type === "checkbox" ? x.checked : x.id === "dateFormat" ? x.value : Number(x.value),
     ]),
   );
+  if (model && previousDateFormat !== config.dateFormat) applyDateFormat();
   $("multiSort").disabled = !model || !config.sorting;
   header = monthHeight + (config.quarters ? quarterHeight : 0);
   for (const x of form.querySelectorAll("[type=range]")) {

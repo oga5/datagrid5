@@ -209,7 +209,7 @@ function draw(scrolling = false) {
       };
       el.append(box);
       return;
-    } else if (i >= 100) {
+    } else if (i === 7 || i >= 100) {
       text.textContent = model.display_value(row, i);
       if ([100, 101, 102, 108].includes(i)) el.classList.add("right");
     } else if (i === 0) {

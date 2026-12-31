@@ -99,7 +99,7 @@ function applySettings(options) {
     const value = options[field.id];
     if (field.type === "checkbox") field.checked = Boolean(value);
     else if (field.tagName === "SELECT") {
-      if ([...field.options].some((o) => +o.value === value))
+      if ([...field.options].some((o) => o.value === String(value)))
         field.value = value;
     } else if (Number.isInteger(value))
       field.value = Math.min(+field.max, Math.max(+field.min, value));

@@ -32,6 +32,7 @@ async function start() {
     if (i % 1000 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
   }
   model = data;
+  applyDateFormat();
   filter();
   $("loading").remove();
   $("download").disabled = false;

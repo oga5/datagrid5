@@ -94,7 +94,19 @@ impl CellValue {
                 "false" | "0" => Self::Boolean(false),
                 _ => return None,
             },
-            DataType::Date => Self::Date(date(s)?),
+            DataType::Date => {
+                // Keep ISO storage for chronological sorting and cross-column paste.
+                let iso = match s.as_bytes() {
+                    [_, _, _, _, sep @ (b'/' | b'.'), _, _, end, _, _] if sep == end => {
+                        date(&s.replace(*sep as char, "-"))?
+                    }
+                    bytes if bytes.len() == 8 && bytes.iter().all(u8::is_ascii_digit) => {
+                        date(&format!("{}-{}-{}", &s[..4], &s[4..6], &s[6..]))?
+                    }
+                    _ => date(s)?,
+                };
+                Self::Date(iso)
+            }
             DataType::Time => Self::Time(time(s)?),
             DataType::DateTime => {
                 let (d, t) = s.split_once(['T', ' '])?;

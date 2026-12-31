@@ -661,7 +661,9 @@ export class DataGridWrapper {
         const [x, y, width, height] = rect;
 
         // Get current value or use initial value if provided
-        const currentValue = initialValue !== null ? initialValue : this.grid.get_cell_value(row, col);
+        const currentValue = initialValue ?? (this.grid.column_type(col) === 'date'
+            ? this.grid.display_value(row, col)
+            : this.grid.get_cell_value(row, col));
 
         // Calculate position
         // get_cell_edit_rect returns canvas coordinates (already accounts for viewport scroll)
@@ -709,7 +711,10 @@ export class DataGridWrapper {
         const oldValue = this.grid.get_cell_value(this.editingRow, this.editingCol);
         let changed = false;
 
-        if (save && this.cellEditor.value !== oldValue) {
+        const original = this.grid.column_type(this.editingCol) === 'date'
+            ? this.grid.display_value(this.editingRow, this.editingCol)
+            : oldValue;
+        if (save && this.cellEditor.value !== original) {
             this.grid.update_cell_value(this.editingRow, this.editingCol, this.cellEditor.value);
             changed = this.grid.get_cell_value(this.editingRow, this.editingCol) !== oldValue;
             if (!changed && this.choiceControl) {

@@ -635,6 +635,29 @@ mod typed_tests {
         assert!(!p.can_undo());
     }
     #[test]
+    fn date_formats_round_trip() {
+        let mut p = Playground::new(2, 1);
+        assert!(p.configure_column(0, r#"{"data_type":"date"}"#));
+        assert!(p.edit(0, 0, "2024-02-29"));
+        for (pattern, text) in [
+            ("YYYY/MM/DD", "2024/02/29"),
+            ("YYYY.MM.DD", "2024.02.29"),
+            ("YYYYMMDD", "20240229"),
+            ("YYYY-MM-DD", "2024-02-29"),
+        ] {
+            assert!(p.configure_column(0, &format!(r#"{{"format":{{"date":"{pattern}"}}}}"#)));
+            assert_eq!(p.display_value(0, 0), text);
+            assert_eq!(p.copy_range(&[0], 0, 1), text);
+            assert!(p.edit(1, 0, ""));
+            p.paste_range(&[1], 0, 1, 1, 1, text);
+            assert_eq!(p.value(1, 0), "2024-02-29");
+        }
+        for invalid in ["2025/02/29", "2026/10.12", "20261301", "2026.02.30"] {
+            assert!(!p.edit(0, 0, invalid));
+        }
+        assert!(!p.configure_column(0, r#"{"format":{"date":"bad"}}"#));
+    }
+    #[test]
     fn strict_types() {
         let mut p = Playground::new(1, 1);
         for (kind, good, bad) in [

@@ -176,6 +176,12 @@ wrapper.destroy();
 
 既定のDense方式は全セル分のメモリを最初に確保し、行IDと列番号で直接セルを参照します。空欄の多い表ではJSONに `"dense": false` を指定すると疎な保存方式を選べます。行や列の追加・削除、表のサイズ変更時は疎な保存方式に切り替わり、変換中は一時的にメモリ使用量が増えます。並べ替えや列幅変更では切り替わりません。
 
+日付列の表示・編集書式は `format.date` で指定します。既定の `YYYY-MM-DD` に加え、`YYYY/MM/DD`、`YYYY.MM.DD`、`YYYYMMDD` を使用できます。入力と貼り付けには4書式すべてを使用できます。内部値は常に `YYYY-MM-DD` です。
+
+```js
+grid.configure_column(7, JSON.stringify({ data_type: "date", format: { date: "YYYY/MM/DD" } }));
+```
+
 **パラメータ:**
 - `container_id: string` - コンテナdiv要素のID
 - `options_json: string` - グリッド設定を含むJSON文字列

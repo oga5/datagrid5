@@ -5,13 +5,35 @@ use std::borrow::Cow;
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub struct DisplayFormat {
+    pub date: DateFormat,
     pub currency: String,
     pub grouping: bool,
     pub decimals: Option<u8>,
     pub percent: bool,
 }
+#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+pub enum DateFormat {
+    #[default]
+    #[serde(rename = "YYYY-MM-DD")]
+    Iso,
+    #[serde(rename = "YYYY/MM/DD")]
+    Slash,
+    #[serde(rename = "YYYY.MM.DD")]
+    Dot,
+    #[serde(rename = "YYYYMMDD")]
+    Compact,
+}
+
 impl DisplayFormat {
     pub fn render(&self, value: &CellValue) -> String {
+        if let CellValue::Date(iso) = value {
+            return match self.date {
+                DateFormat::Iso => iso.clone(),
+                DateFormat::Slash => iso.replace('-', "/"),
+                DateFormat::Dot => iso.replace('-', "."),
+                DateFormat::Compact => iso.replace('-', ""),
+            };
+        }
         if value.number().is_none() {
             return value.to_string();
         }
