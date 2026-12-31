@@ -214,6 +214,8 @@ grid.addEventListener("click", (e) => {
       Math.floor((grid.scrollTop - header) / config.height),
     ),
   );
+  const scrollTop = grid.scrollTop;
+  const scrollLeft = grid.scrollLeft;
   selected = {
     r: activeRow,
     i: col,
@@ -222,9 +224,15 @@ grid.addEventListener("click", (e) => {
     fullColumn: true,
   };
   paintSelection();
+  if (grid.scrollTop !== scrollTop) grid.scrollTop = scrollTop;
+  if (grid.scrollLeft !== scrollLeft) grid.scrollLeft = scrollLeft;
 });
 grid.onmousedown = (e) => {
   if (e.button !== 0 || editor) return;
+  if (e.target.closest(".cell.head[data-c]")) {
+    e.preventDefault();
+    return;
+  }
   const numberCell = e.target.closest(".num[data-r]");
   if (numberCell && order.length) {
     const r = +numberCell.dataset.r;
