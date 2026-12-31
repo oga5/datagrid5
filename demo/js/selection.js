@@ -197,8 +197,27 @@ function drag() {
   )
     extend(r, i);
 }
+function columnHeaderAt(e) {
+  const direct = e.target.closest(".cell.head[data-c]");
+  if (direct) return direct;
+  const rect = grid.getBoundingClientRect();
+  const headerBottom = rect.top + grid.clientTop + header;
+  if (e.clientY < rect.top + grid.clientTop || e.clientY > headerBottom)
+    return null;
+  for (const candidate of space.querySelectorAll(".cell.head[data-c]")) {
+    const box = candidate.getBoundingClientRect();
+    if (
+      e.clientX >= box.left &&
+      e.clientX < box.right &&
+      e.clientY >= box.top &&
+      e.clientY < box.bottom
+    )
+      return candidate;
+  }
+  return null;
+}
 grid.addEventListener("click", (e) => {
-  const columnHeader = e.target.closest(".cell.head[data-c]");
+  const columnHeader = columnHeaderAt(e);
   if (!columnHeader || e.target.closest(".filter-trigger") || edgeAt(e) >= 0)
     return;
   const col = +columnHeader.dataset.c;
@@ -231,7 +250,10 @@ grid.addEventListener("click", (e) => {
 });
 grid.onmousedown = (e) => {
   if (e.button !== 0 || editor) return;
-  if (e.target.closest(".cell.head[data-c]")) {
+  if (columnHeaderAt(e)) {
+    pointer = null;
+    cancelAnimationFrame(dragFrame);
+    dragFrame = 0;
     headerPressScroll = { top: grid.scrollTop, left: grid.scrollLeft };
     e.preventDefault();
     return;
