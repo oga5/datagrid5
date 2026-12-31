@@ -1063,3 +1063,23 @@ footer > span:not(#stats) {
   border: 0;
   visibility: hidden;
 }
+.cell input:has(+ .date-picker) {
+  padding-right: 26px;
+}
+.cell .date-picker {
+  opacity: 0;
+  pointer-events: none;
+}
+.cell .date-trigger {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}

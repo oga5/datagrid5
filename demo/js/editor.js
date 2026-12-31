@@ -32,7 +32,10 @@ function beginEdit() {
     }
     input = choiceCombo(values, current, titles[i]);
   } else input = document.createElement("input");
-  if (["time", "date", "datetime"].includes(type)) {
+  // Native date inputs localize separators even when their value is ISO.
+  if (type === "date") {
+    input.placeholder = "YYYY-MM-DD";
+  } else if (type === "time" || type === "datetime") {
     input.type = type === "datetime" ? "datetime-local" : type;
     input.step = "1";
   }
@@ -64,6 +67,39 @@ function beginEdit() {
     queue();
   };
   el.replaceChildren(input);
+  if (type === "date") addDatePicker(el, input);
   input.focus();
   if (input.type === "text") input.select();
+}
+
+function addDatePicker(cell, input) {
+  const picker = document.createElement("input");
+  picker.type = "date";
+  if (!picker.showPicker || picker.type !== "date") return;
+  picker.tabIndex = -1;
+  picker.setAttribute("aria-hidden", "true");
+  picker.className = "date-picker";
+  picker.oninput = () => {
+    input.value = picker.value;
+    input.focus();
+  };
+  const button = document.createElement("button");
+  button.type = "button";
+  button.title = "カレンダーを開く (Alt+↓)";
+  button.setAttribute("aria-label", "カレンダーを開く");
+  button.className = "date-trigger";
+  button.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1v4m6-4v4M2 7h12"/></svg>';
+  button.tabIndex = -1;
+  button.onmousedown = (e) => e.preventDefault();
+  button.onclick = () => {
+    picker.value = input.value;
+    picker.showPicker();
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.altKey && e.key === "ArrowDown") {
+      e.preventDefault();
+      button.click();
+    }
+  });
+  cell.append(picker, button);
 }
