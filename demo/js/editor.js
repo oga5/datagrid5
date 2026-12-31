@@ -1,6 +1,6 @@
 "use strict";
 function beginEdit() {
-  if (!selected || !config.edit || editor) return;
+  if (!selected || selected.r >= order.length || !config.edit || editor) return;
   const { r, i } = selected,
     row = order[r],
     el = space.querySelector(".selected");

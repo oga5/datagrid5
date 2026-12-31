@@ -3,10 +3,22 @@ function copySelection(e) {
   if (editor || !selected || !e.clipboardData) return;
   e.preventDefault();
   const { top, bottom, left, right } = bounds();
-  e.clipboardData.setData(
-    "text/plain",
-    model.copy_range(order.subarray(top, bottom + 1), left, right - left + 1),
-  );
+  if (e.type === "cut" && bottom === order.length) {
+    showError("合計行を含む範囲は切り取れません。コピーを使用してください。");
+    return;
+  }
+  const width = right - left + 1;
+  const rows = order.subarray(top, bottom + 1);
+  let text = model.copy_range(rows, left, width);
+  if (bottom === order.length) {
+    // Export the numeric value, as for ordinary cells, without currency decorations.
+    const totals = Array.from({ length: width }, (_, offset) => {
+      const value = totalValue(left + offset);
+      return value === "" ? '""' : value;
+    });
+    text += (rows.length ? "\r\n" : "") + totals.join("\t");
+  }
+  e.clipboardData.setData("text/plain", text);
   if (e.type === "cut" && config.edit) applyPaste("");
   else {
     copied = bounds();
@@ -69,6 +81,10 @@ function reportCellError(r, i, action) {
 }
 function applyPaste(text, target = bounds(), expanded = null) {
   if (!config.edit) return;
+  if (target.bottom >= order.length || expanded?.bottom >= order.length) {
+    showError("合計行は読み取り専用です。");
+    return;
+  }
   const { top, bottom, left, right } = target;
   captureView();
   const result = model.paste_range(

@@ -57,6 +57,7 @@ grid.onkeydown = (e) => {
   if (selected && command && (key === "d" || key === "r")) {
     e.preventDefault();
     if (!config.edit) return;
+    if (bounds().bottom >= order.length) return;
     const source = bounds(),
       vertical = key === "d";
     const steps = vertical
@@ -79,7 +80,7 @@ grid.onkeydown = (e) => {
     $(e.shiftKey ? "redo" : "undo").click();
     return;
   }
-  if (!selected || !order.length) return;
+  if (!selected) return;
   if (e.key === "Enter" || e.key === "F2") {
     e.preventDefault();
     beginEdit();
@@ -104,7 +105,7 @@ grid.onkeydown = (e) => {
       break;
     case "End":
       i = config.cols - 1;
-      if (command) r = order.length - 1;
+      if (command) r = order.length;
       break;
     case "Tab":
       if (command || e.altKey) return;
@@ -117,7 +118,7 @@ grid.onkeydown = (e) => {
         i = config.cols - 1;
         r--;
       }
-      if (r < 0 || r >= order.length) return;
+      if (r < 0 || r > order.length) return;
       break;
     case "ArrowDown":
       r++;
@@ -135,7 +136,7 @@ grid.onkeydown = (e) => {
       return;
   }
   e.preventDefault();
-  r = Math.max(0, Math.min(order.length - 1, r));
+  r = Math.max(0, Math.min(order.length, r));
   i = Math.max(0, Math.min(config.cols - 1, i));
   if (e.shiftKey && e.key !== "Tab") {
     delete selected.fullColumn;
@@ -150,7 +151,7 @@ grid.onkeydown = (e) => {
       c.left + c.width - grid.clientWidth,
       Math.min(grid.scrollLeft, c.left - columns[fixed].left),
     );
-  if (r < view.bottomStart)
+  if (!view.bottom || r < view.bottomStart)
     grid.scrollTop = Math.max(
       header + (r + 1 + view.bottom) * config.height - grid.clientHeight,
       Math.min(grid.scrollTop, r * config.height),

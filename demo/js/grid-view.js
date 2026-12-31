@@ -79,7 +79,7 @@ bottomRows.className = "bottom-rows";
 const bodySpacer = document.createElement("div");
 let totalsOrder;
 const sums = new Map();
-function totalText(i) {
+function totalValue(i) {
   if (i === 0) return "合計 (" + fmt.format(order.length) + "件)";
   if (i !== 3 && i !== 5 && (i < 8 || i > 102)) return "";
   // Filtering, sorting and editing replace order. Scroll events reuse the sums.
@@ -89,9 +89,14 @@ function totalText(i) {
   }
   if (!sums.has(i)) {
     const sum = model.range_stats(order, i, 1)[2];
-    sums.set(i, i === 100 ? fmt.format(sum) : currency(sum));
+    sums.set(i, sum);
   }
   return sums.get(i);
+}
+function totalText(i) {
+  const value = totalValue(i);
+  if (typeof value !== "number") return value;
+  return i === 100 ? fmt.format(value) : currency(value);
 }
 const fixedRange = document.createElement("div"),
   scrollRange = document.createElement("div");
@@ -178,7 +183,10 @@ function draw(scrolling = false) {
     }
     if (!c.width) el.classList.add("collapsed");
     if (locked) el.classList.add("pinned");
+    el.dataset.r = r;
+    el.dataset.c = i;
     if (r === order.length) {
+      if (!num) lineElement.cells.set(i, el);
       el.setAttribute("role", num ? "rowheader" : "gridcell");
       el.setAttribute("aria-readonly", "true");
       el.dataset.total = i;
@@ -188,8 +196,6 @@ function draw(scrolling = false) {
       lineElement.append(el);
       return;
     }
-    el.dataset.r = r;
-    el.dataset.c = i;
     el.setAttribute(
       "role",
       head ? "columnheader" : num ? "rowheader" : "gridcell",
@@ -411,7 +417,7 @@ function draw(scrolling = false) {
     bottomRows.replaceChildren(bottomScroll, bottomFixed);
     for (let r = view.bottomStart; r <= order.length; r++) {
       const node = line(r);
-      if (r < order.length) pinnedRows.set(r, node);
+      pinnedRows.set(r, node);
       bottomRows.append(node);
     }
   }

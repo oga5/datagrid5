@@ -1137,6 +1137,9 @@ footer > span:not(#stats) {
   padding: 0 6px;
   letter-spacing: -0.02em;
   border-top: 1px solid #cdc9f0;
-  cursor: default;
+  cursor: cell;
   overflow: hidden;
+}
+.bottom-rows .total-row > .cell[aria-selected="true"] {
+  background: #dcd8ff;
 }

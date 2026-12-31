@@ -21,7 +21,8 @@ function openColumnMenu(e) {
     selected = { r: +cell.dataset.r, i: col };
     paintSelection();
   }
-  $("cellOptions").hidden = !!header || !config.edit;
+  $("cellOptions").hidden =
+    !!header || cell.hasAttribute("data-total") || !config.edit;
   $("cellOptions").onclick = () => {
     closeColumnMenu();
     openCellSettings(+cell.dataset.r, col);

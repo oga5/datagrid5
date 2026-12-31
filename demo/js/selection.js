@@ -54,15 +54,25 @@ function updateStats(rect) {
   stats.textContent = stats.title = "";
   if (!rect || (rect.left === rect.right && rect.top === rect.bottom)) return;
   statsTimer = setTimeout(() => {
-    const [count, n, sum, avg] = model.range_stats(
+    let [count, n, sum] = model.range_stats(
       order.subarray(rect.top, rect.bottom + 1),
       rect.left,
       rect.right - rect.left + 1,
     );
+    if (rect.bottom === order.length) {
+      for (let i = rect.left; i <= rect.right; i++) {
+        const value = totalValue(i);
+        if (value !== "") count++;
+        if (typeof value === "number") {
+          n++;
+          sum += value;
+        }
+      }
+    }
     stats.textContent =
       "件数 " +
       fmt.format(count) +
-      (n ? "　合計 " + fmt.format(sum) + "　平均 " + fmt.format(avg) : "");
+      (n ? "　合計 " + fmt.format(sum) + "　平均 " + fmt.format(sum / n) : "");
     stats.title = stats.textContent;
   }, 80);
 }
@@ -163,7 +173,8 @@ function paintSelection() {
   }
   showRange(filling?.expanded ?? rect, fixedRange, scrollRange);
   showRange(copied, ...copyBoxes);
-  handle.hidden = !config.edit || !rect || !!filling;
+  handle.hidden =
+    !config.edit || !rect || rect.bottom >= order.length || !!filling;
   if (!handle.hidden) {
     const layers =
       rect.bottom >= view.bottomStart
@@ -178,7 +189,10 @@ function paintSelection() {
     const { top, bottom, left, right } = rect;
     $("pos").textContent =
       top === bottom && left === right
-        ? top + 1 + " 行  " + (left + 1) + " 列"
+        ? (top === order.length ? "合計行" : top + 1 + " 行") +
+          "  " +
+          (left + 1) +
+          " 列"
         : bottom - top + 1 + " 行 × " + (right - left + 1) + " 列";
   }
 }
@@ -207,8 +221,7 @@ function drag() {
   const left = box.left + grid.clientLeft,
     top = box.top + grid.clientTop + header;
   const right = left + grid.clientWidth,
-    bottom =
-      top - header + grid.clientHeight - (view.bottom ? config.height : 0);
+    bottom = top - header + grid.clientHeight;
   const dx = x < left ? -24 : x >= right ? 24 : 0,
     dy = y < top ? -config.height : y >= bottom ? config.height : 0;
   if (dx || dy) {
@@ -229,7 +242,7 @@ function drag() {
     return;
   const r = +el.dataset.r,
     i = Math.max(0, +el.dataset.c);
-  if (filling) return previewFill(r, i);
+  if (filling) return previewFill(Math.min(r, order.length - 1), i);
   if (
     r !== (selected.endR ?? selected.r) ||
     i !== (selected.endI ?? selected.i)
@@ -297,15 +310,6 @@ grid.addEventListener("click", (e) => {
 });
 grid.onmousedown = (e) => {
   if (e.button !== 0) return;
-  if (e.target.closest(".total-row")) {
-    // Never send a later paste or Delete to a previously active data cell.
-    e.preventDefault();
-    grid.focus({ preventScroll: true });
-    stopDrag();
-    selected = headerAnchorRow = headerAnchorCol = null;
-    paintSelection();
-    return;
-  }
   if (editor) return;
   // A sticky group header can overlap a virtual row. Never start a cell drag there.
   headerPressScroll = null;
@@ -316,7 +320,7 @@ grid.onmousedown = (e) => {
     return;
   }
   const numberCell = e.target.closest(".num[data-r]");
-  if (numberCell && order.length) {
+  if (numberCell && (order.length || numberCell.hasAttribute("data-total"))) {
     const r = +numberCell.dataset.r;
     e.preventDefault();
     stopDrag();
