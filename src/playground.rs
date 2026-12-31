@@ -54,6 +54,11 @@ impl Playground {
     pub fn display_value(&self, row: usize, col: usize) -> String {
         self.grid.display_text(row, col)
     }
+    pub fn row_line_counts(&self, rows: &[u32], cols: usize) -> Vec<u32> {
+        rows.iter()
+            .map(|&row| self.grid.row_lines(row as usize, cols) as u32)
+            .collect()
+    }
     pub fn column_type(&self, col: usize) -> String {
         self.grid
             .get_column_config(col)
@@ -757,6 +762,32 @@ mod tests {
         assert!(data.undo());
         data.sort(1, false);
         assert!(!data.can_redo());
+    }
+    #[test]
+    fn multiline_height_and_clipboard() {
+        let mut p = Playground::new(3, 3);
+        assert!(p.configure_column(0, r#"{"data_type":"multiline"}"#));
+        assert!(p.edit(0, 0, "one\r\ntwo\r"));
+        assert_eq!(p.value(0, 0), "one\ntwo\n");
+        assert_eq!(p.grid.row_height(0), 65.);
+        assert_eq!(p.grid.row_y_position(1), 65.);
+        assert!(p.configure_cell(0, 1, r#"{"data_type":"multiline","value":"1\n2\n3\n4"}"#));
+        assert_eq!(p.grid.row_height(0), 85.);
+        p.grid.set_max_row_height(48.);
+        assert_eq!(p.grid.row_height(0), 48.);
+        let text = p.copy_range(&[0], 0, 1);
+        assert_eq!(p.paste_range(&[1, 2], 0, 1, 1, 1, &text)[0], 1);
+        assert_eq!(p.value(1, 0), p.value(0, 0));
+        assert_eq!(p.grid.total_height(), 121.);
+        assert!(p.undo());
+        assert_eq!(p.grid.total_height(), 98.);
+        assert!(p.undo());
+        assert!(p.undo());
+        assert_eq!(p.grid.total_height(), 75.);
+        assert!(p.redo());
+        assert_eq!(p.grid.total_height(), 98.);
+        p.grid.set_col_width(0, 0.);
+        assert_eq!(p.grid.row_height(0), 25.);
     }
     #[test]
     fn changes_follow_initial_values() {

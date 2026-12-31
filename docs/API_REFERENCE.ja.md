@@ -675,3 +675,12 @@ Sheetflow と Playground では、初期値と現在の値を型も含めて比�
 - `get_modified_cell_count()` と `get_modified_cells_json()` は全行を走査します。JSON 配列の各要素には 0 始まりの row、col、並べ替えで変わらない row_id、文字列の original_value、value、型名の original_type、type が含まれます。空セルの型は null です。
 
 Sheetflow の一括ロード、`set_cells_batch`、`set_cell_value_no_undo` は対象セルの初期値を設定します。保存後に `clear_all_modified_flags()` を呼ぶと、現在値が新しい基準になります。デモでは `applySettings({ modifiedColor: "#fff1b8" })` で色を指定できます。削除予約行は灰色を優先します。
+
+## 複数行テキスト
+
+列またはセルに `{"data_type":"multiline"}` を指定します。編集中は Alt＋Enter で改行し、Enter で確定、Esc でキャンセルします。改行は LF に統一します。自動折り返しは行数に含めません。
+
+表示対象の列のうち最も行数の多いセルに合わせて行高が変わります。最大行高の既定値は 160px です。上限を超えた場合も全文を保持し、表示時は先頭から収まる行だけを表示します。
+
+- デモでは「設定」→「レイアウト」→「最大行高」または `applySettings({maxHeight:120})` で設定します。通常の行高以上、480px 以下で指定できます。「メモ」列が複数行対応です。
+- Canvas 版ではラッパーの `maxRowHeight` または `grid.set_max_row_height(120)` で自動拡張の上限を指定します。元の行高が優先されます。

@@ -1096,7 +1096,7 @@ footer > span:not(#stats) {
   font-size: 13px;
 }
 #cellForm small { color: var(--muted); line-height: 1.6; }
-#cellForm input:read-only { background: #f0f1f6; }
+#cellForm textarea:read-only, #cellForm input:read-only { background: #f0f1f6; }
 #cellWarning { color: #b42318; font-size: 13px; }
 #cellWarning:empty { display: none; }
 .cell-actions { display: flex; gap: 10px; justify-content: flex-end; }
@@ -1111,7 +1111,7 @@ footer > span:not(#stats) {
 }
 .cell.user-locked { background-color: #f3f4f8; color: #606a80; }
 #cellForm label[hidden] { display: none; }
-#cellForm input {
+#cellForm textarea, #cellForm input {
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -1119,7 +1119,7 @@ footer > span:not(#stats) {
   font: inherit;
   color: inherit;
 }
-#cellForm input:focus { outline: 2px solid var(--accent); }
+#cellForm textarea:focus, #cellForm input:focus { outline: 2px solid var(--accent); }
 .bottom-hint { color: var(--muted); font-size: 12px; }
 .bottom-rows {
   position: relative;
@@ -1155,3 +1155,20 @@ footer > span:not(#stats) {
 #space .grid-row:not(.pending-row) > .cell.modified {
   background-color: var(--modified-color, #fff1b8);
 }
+
+.cell.multiline > span { white-space: pre; }
+.cell.multiline:has(textarea) { z-index: 2; }
+.cell.multiline textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: text;
+  resize: none;
+  font: inherit;
+  line-height: 1.45;
+  border: 2px solid var(--accent);
+  outline: none;
+  padding: 3px 8px;
+}
+#cellForm textarea { resize: vertical; line-height: 1.45; }

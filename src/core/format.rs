@@ -128,12 +128,16 @@ impl Grid {
         {
             return false;
         }
+        self.row_offsets.take();
         let config = &mut self.column_configs[col];
         if kind != config.data_type || options.choices.is_some() {
             config.choice_provider = None;
         }
         if let Some(editable) = options.readonly.map(|v| !v).or(options.editable) {
             config.editable = editable;
+        }
+        if kind == DataType::Multiline {
+            self.multiline_cols.insert(col);
         }
         config.data_type = kind;
         if let Some(choices) = options.choices {
@@ -238,6 +242,9 @@ impl Grid {
                 return None;
             }
             after.edit_value(self.parse_with_settings(row, col, &text, Some(&settings))?);
+        }
+        if kind == DataType::Multiline {
+            self.multiline_cols.insert(col);
         }
         self.has_formula_overrides |= settings.data_type == Some(DataType::Formula);
         after.settings = (settings != CellSettings::default()).then(|| Box::new(settings));

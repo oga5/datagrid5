@@ -243,6 +243,9 @@ export class DataGridWrapper {
             this.options.rows,
             this.options.cols
         );
+        if (this.options.maxRowHeight != null) {
+            this.grid.set_max_row_height(this.options.maxRowHeight);
+        }
         if (this.options.frozenBottomRows != null) {
             this.grid.set_frozen_bottom_rows(this.options.frozenBottomRows);
         }
@@ -621,9 +624,13 @@ export class DataGridWrapper {
         this.scrollContainer.scrollTop = scrollY;
     }
 
-    setupCellEditor() {
-        this.cellEditor = document.createElement('input');
-        this.cellEditor.type = 'text';
+    setupCellEditor(multiline = false) {
+        this.cellEditor?.remove();
+        this.cellEditor = document.createElement(multiline ? 'textarea' : 'input');
+        if (multiline) {
+            this.cellEditor.wrap = 'off';
+            this.cellEditor.style.resize = 'none';
+        }
         this.cellEditor.id = 'cell-editor';
 
         // Prevent browser autocomplete/autocorrect/spellcheck interference
@@ -704,6 +711,8 @@ export class DataGridWrapper {
             return;
         }
 
+        const multiline = this.grid.cell_type(row, col) === 'multiline';
+        if (multiline !== (this.cellEditor.tagName === 'TEXTAREA')) this.setupCellEditor(multiline);
         if (this.grid.cell_type(row, col) === 'enum') {
             this.startChoiceEdit(row, col);
             return;
@@ -769,6 +778,7 @@ export class DataGridWrapper {
             : oldValue;
         if (save && this.cellEditor.value !== original) {
             this.grid.update_cell_value(this.editingRow, this.editingCol, this.cellEditor.value);
+            if (this.scrollContent && this.cellEditor.tagName === 'TEXTAREA') this.updateVirtualScrollSize();
             changed = this.grid.get_cell_value(this.editingRow, this.editingCol) !== oldValue;
             if (!changed && this.choiceControl) {
                 save = false;
@@ -878,6 +888,12 @@ export class DataGridWrapper {
 
         if (e.key === 'Enter') {
             e.preventDefault();
+            if (e.altKey && this.cellEditor.tagName === 'TEXTAREA') {
+                const input = this.cellEditor;
+                input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end');
+                input.scrollTop = Math.max(0, input.value.slice(0, input.selectionStart).split('\n').length * 18 - input.clientHeight + 8);
+                return;
+            }
             this.endCellEdit(true, true, false);
         } else if (e.key === 'Tab') {
             e.preventDefault();
@@ -1154,6 +1170,7 @@ export class DataGridWrapper {
             if (tsvData) {
                 // Paste into grid
                 this.grid.paste_cells(tsvData);
+                if (this.scrollContent) this.updateVirtualScrollSize();
                 this._log('Pasted from clipboard');
 
                 // Emit custom event
@@ -1180,6 +1197,7 @@ export class DataGridWrapper {
     paste(tsvData) {
         if (tsvData) {
             this.grid.paste_cells(tsvData);
+            if (this.scrollContent) this.updateVirtualScrollSize();
             this.requestRender();
         } else {
             this.handlePaste();

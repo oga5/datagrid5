@@ -1,4 +1,14 @@
 "use strict";
+function insertNewline(input) {
+  input.setRangeText("\n", input.selectionStart, input.selectionEnd, "end");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const line = input.value.slice(0, input.selectionStart).split("\n").length;
+  const y = line * parseFloat(getComputedStyle(input).lineHeight);
+  input.scrollTop = Math.min(
+    y,
+    Math.max(input.scrollTop, y - input.clientHeight + 8),
+  );
+}
 function beginEdit() {
   if (!selected || selected.r >= order.length || !config.edit || editor) return;
   const { r, i } = selected,
@@ -36,6 +46,15 @@ function beginEdit() {
       return;
     }
     input = choiceCombo(values, current, titles[i]);
+  } else if (type === "multiline") {
+    input = document.createElement("textarea");
+    input.wrap = "off";
+    input.title = "Alt＋Enter で改行、Enter で確定";
+    input.oninput = () => {
+      input.style.height =
+        Math.max(rowHeight(r), heightForLines(input.value.split("\n").length)) +
+        "px";
+    };
   } else input = document.createElement("input");
   // Native date inputs localize separators even when their value is ISO.
   if (type === "date") {
@@ -53,6 +72,9 @@ function beginEdit() {
   input.onkeydown = (e) => {
     e.stopPropagation();
     if (!e.isComposing && (e.key === "Escape" || e.key === "Enter")) {
+      e.preventDefault();
+      if (type === "multiline" && e.altKey && e.key === "Enter")
+        return insertNewline(input);
       cancelled = e.key === "Escape";
       input.blur();
       grid.focus();
@@ -76,7 +98,7 @@ function beginEdit() {
   el.replaceChildren(input);
   if (type === "date") addDatePicker(el, input);
   input.focus();
-  if (input.type === "text") input.select();
+  if (input.type === "text" || type === "multiline") input.select();
 }
 
 function addDatePicker(cell, input) {

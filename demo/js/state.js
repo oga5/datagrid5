@@ -66,6 +66,7 @@ function updateSteppers() {
   }
 }
 function read() {
+  $("maxHeight").min = $("height").value;
   const previousDateFormat = config?.dateFormat;
   config = Object.fromEntries(
     fields.map((x) => [

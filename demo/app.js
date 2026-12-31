@@ -18,7 +18,7 @@ async function start() {
     106: { data_type: "time" },
     107: { data_type: "datetime" },
     108: { data_type: "number", format: { percent: true, decimals: 1 } },
-    109: { data_type: "text" },
+    109: { data_type: "multiline" },
   };
   for (const [col, options] of Object.entries(schema)) {
     configureGridColumn(data, Number(col), options);

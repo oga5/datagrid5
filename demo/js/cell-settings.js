@@ -47,6 +47,14 @@ function openCellSettings(r, i) {
   $("cellWarning").textContent = "";
   $("cellChoices").value = settings.choices?.join(", ") ?? "";
   type.onchange = () => {
+    const multi = (type.value || model.column_type(i)) === "multiline";
+    content.rows = multi ? 4 : 1;
+    content.onkeydown = (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      if (multi && e.altKey) insertNewline(content);
+      else $("cellForm").requestSubmit();
+    };
     $("choiceLabel").hidden = type.value !== "enum";
   };
   type.onchange();

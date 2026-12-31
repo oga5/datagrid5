@@ -139,6 +139,10 @@ pub struct Grid {
 
     // Row heights (in pixels)
     row_heights: Vec<f32>,
+    max_row_height: f32,
+    pub(super) row_offsets: std::cell::OnceCell<Vec<f32>>,
+    // Candidate columns include past overrides so undo can reactivate them.
+    pub(crate) multiline_cols: HashSet<usize>,
 
     // Default dimensions
     default_col_width: f32,
@@ -213,6 +217,9 @@ impl Grid {
             header_row_height: 30.0,
             col_widths: vec![default_col_width; cols],
             row_heights: vec![default_row_height; rows],
+            max_row_height: 160.,
+            row_offsets: std::cell::OnceCell::new(),
+            multiline_cols: HashSet::new(),
             default_col_width,
             default_row_height,
             row_header_width: 60.0,
@@ -252,11 +259,13 @@ impl Grid {
 
     /// Get mutable cell at position (row, col)
     pub fn get_cell_mut(&mut self, row: usize, col: usize) -> Option<&mut Cell> {
+        self.row_offsets.take();
         self.cells.get_mut(*self.order.get(row)?, col)
     }
 
     /// Set cell at position (row, col)
     pub fn set_cell(&mut self, row: usize, col: usize, cell: Cell) {
+        self.row_offsets.take();
         if row < self.rows && col < self.cols {
             *self.cells.entry(self.order[row], col) = cell;
         }
@@ -264,6 +273,7 @@ impl Grid {
 
     /// Set cell value at position (row, col)
     pub fn set_value(&mut self, row: usize, col: usize, value: CellValue) {
+        self.row_offsets.take();
         if row < self.rows && col < self.cols {
             let cell = self.cells.entry(self.order[row], col);
             cell.value = value;
@@ -321,22 +331,64 @@ impl Grid {
 
     /// Set column width
     pub fn set_col_width(&mut self, col: usize, width: f32) {
+        self.row_offsets.take();
         if col < self.cols {
             self.col_widths[col] = width.max(0.0); // Zero hides the column
         }
     }
 
-    /// Get row height
+    pub fn row_lines(&self, row: usize, cols: usize) -> usize {
+        self.multiline_cols
+            .iter()
+            .filter_map(|&col| {
+                if col >= cols
+                    || self.col_width(col) == 0.
+                    || self.cell_type(row, col) != Some(DataType::Multiline)
+                {
+                    return None;
+                }
+                match &self.get_cell(row, col)?.value {
+                    CellValue::Text(s) => Some(1 + s.matches('\n').count()),
+                    _ => None,
+                }
+            })
+            .max()
+            .unwrap_or(1)
+    }
+
+    pub fn set_max_row_height(&mut self, pixels: f32) {
+        self.max_row_height = pixels.max(self.default_row_height);
+        self.row_offsets.take();
+    }
+
+    // A frame can query the same row position for every visible column.
+    fn offsets(&self) -> &[f32] {
+        self.row_offsets.get_or_init(|| {
+            let mut offsets = Vec::with_capacity(self.rows + 1);
+            offsets.push(0.);
+            for (r, &base) in self.row_heights.iter().enumerate() {
+                let lines = self.row_lines(r, self.cols);
+                let height = (base + (lines - 1) as f32 * 20.).min(self.max_row_height.max(base));
+                offsets.push(offsets[r] + height);
+            }
+            offsets
+        })
+    }
+
     pub fn row_height(&self, row: usize) -> f32 {
-        if row < self.rows {
-            self.row_heights[row]
-        } else {
-            self.default_row_height
+        if row >= self.rows {
+            return self.default_row_height;
         }
+        if self.multiline_cols.is_empty() {
+            return self.row_heights[row];
+        }
+        let offsets = self.offsets();
+        offsets[row + 1] - offsets[row]
     }
 
     /// Set row height
     pub fn set_row_height(&mut self, row: usize, height: f32) {
+        self.row_offsets.take();
         if row < self.rows {
             self.row_heights[row] = height.max(15.0); // Minimum height
         }
@@ -349,7 +401,11 @@ impl Grid {
 
     /// Calculate Y position of row
     pub fn row_y_position(&self, row: usize) -> f32 {
-        (0..row).map(|r| self.row_height(r)).sum()
+        if self.multiline_cols.is_empty() {
+            self.row_heights[..row.min(self.rows)].iter().sum()
+        } else {
+            self.offsets()[row.min(self.rows)]
+        }
     }
 
     /// Get total grid width
@@ -359,12 +415,13 @@ impl Grid {
 
     /// Get total grid height
     pub fn total_height(&self) -> f32 {
-        self.row_heights.iter().sum()
+        self.row_y_position(self.rows)
     }
 
     /// Resize grid
     #[allow(dead_code)]
     pub fn resize(&mut self, rows: usize, cols: usize) {
+        self.row_offsets.take();
         self.filters.columns.retain(|&c, _| c < cols);
         self.order.truncate(rows);
         while self.order.len() < rows {
@@ -405,6 +462,7 @@ impl Grid {
     /// Clear all cells
     #[allow(dead_code)]
     pub fn clear(&mut self) {
+        self.row_offsets.take();
         self.cells.clear();
         self.cell_borders.clear();
     }
@@ -453,6 +511,7 @@ impl Grid {
     }
 
     pub fn cell_by_id(&mut self, id: usize, col: usize) -> &mut Cell {
+        self.row_offsets.take();
         self.cells.entry(id, col)
     }
 
@@ -464,6 +523,7 @@ impl Grid {
     }
 
     pub fn insert_row_with_id(&mut self, index: usize, id: usize) {
+        self.row_offsets.take();
         self.order.insert(index, id);
         self.row_heights.insert(index, self.default_row_height);
         self.rows += 1;
@@ -484,6 +544,7 @@ impl Grid {
     }
 
     pub fn insert_ids(&mut self, index: usize, first: usize, count: usize) {
+        self.row_offsets.take();
         self.order.splice(index..index, first..first + count);
         self.row_heights.splice(
             index..index,
@@ -553,6 +614,7 @@ impl Grid {
     }
 
     fn remove_rows(&mut self, indices: &[usize], keep_one: bool) -> Vec<DeletedRow> {
+        self.row_offsets.take();
         let mut remove = vec![false; self.rows];
         for &i in indices {
             if i < self.rows {
@@ -607,6 +669,7 @@ impl Grid {
     }
 
     pub fn restore_rows(&mut self, rows: &[DeletedRow]) {
+        self.row_offsets.take();
         let mut remaining = std::mem::take(&mut self.order)
             .into_iter()
             .zip(std::mem::take(&mut self.row_heights));
@@ -638,6 +701,7 @@ impl Grid {
     }
 
     pub fn reorder(&mut self, indices: &[usize]) -> bool {
+        self.row_offsets.take();
         let mut seen = vec![false; self.rows];
         if indices.len() != self.rows
             || indices
@@ -652,16 +716,23 @@ impl Grid {
     }
 
     pub fn swap_rows(&mut self, a: usize, b: usize) {
+        self.row_offsets.take();
         self.order.swap(a, b);
         self.row_heights.swap(a, b);
     }
 
     /// Insert a new column at the specified position
     pub fn insert_column(&mut self, at_index: usize) {
+        self.row_offsets.take();
         if at_index > self.cols {
             return;
         }
 
+        self.multiline_cols = self
+            .multiline_cols
+            .drain()
+            .map(|c| if c >= at_index { c + 1 } else { c })
+            .collect();
         let shifted = self.filters.columns.split_off(&at_index);
         self.filters
             .columns
@@ -702,10 +773,17 @@ impl Grid {
 
     /// Delete a column at the specified position
     pub fn delete_column(&mut self, index: usize) {
+        self.row_offsets.take();
         if index >= self.cols || self.cols <= 1 {
             return;
         }
 
+        self.multiline_cols = self
+            .multiline_cols
+            .drain()
+            .filter(|&c| c != index)
+            .map(|c| if c > index { c - 1 } else { c })
+            .collect();
         self.filters.columns.remove(&index);
         let shifted = self.filters.columns.split_off(&index);
         self.filters
@@ -1056,7 +1134,11 @@ impl Grid {
 
     /// Restore cells for a specific column (for undo)
     pub fn restore_column_cells(&mut self, col: usize, cells: &[(usize, Cell)]) {
+        self.row_offsets.take();
         for (row, cell) in cells {
+            if cell.settings.as_ref().and_then(|s| s.data_type) == Some(DataType::Multiline) {
+                self.multiline_cols.insert(col);
+            }
             *self.cells.entry(*row, col) = cell.clone();
         }
     }
@@ -1077,7 +1159,11 @@ impl Grid {
 
     /// Set column configuration by index
     pub fn set_column_config(&mut self, col: usize, config: ColumnConfig) {
+        self.row_offsets.take();
         if col < self.cols {
+            if config.data_type == DataType::Multiline {
+                self.multiline_cols.insert(col);
+            }
             if col < self.column_configs.len() {
                 self.column_configs[col] = config;
             } else {

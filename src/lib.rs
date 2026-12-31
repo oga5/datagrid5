@@ -719,7 +719,10 @@ impl Sheetflow {
     fn record_edits(&mut self, cells: Vec<(usize, usize, CellValue, CellValue)>) -> usize {
         let count = cells.len();
         if count > 0 {
-            self.needs_full_render |= self.grid.has_formula_overrides
+            self.needs_full_render |= cells
+                .iter()
+                .any(|(_, col, _, _)| self.grid.multiline_cols.contains(col))
+                || self.grid.has_formula_overrides
                 || self
                     .grid
                     .column_configs
@@ -1509,6 +1512,11 @@ impl Sheetflow {
     pub fn select_col(&mut self, col: usize) {
         self.selection
             .select_col(col, self.grid.row_count(), self.grid.col_count());
+    }
+
+    pub fn set_max_row_height(&mut self, pixels: f32) {
+        self.grid.set_max_row_height(pixels);
+        self.needs_full_render = true;
     }
 
     /// Set the height of each header row (default: 30px)

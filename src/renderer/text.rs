@@ -470,15 +470,35 @@ impl TextRenderer {
         }
     }
 
+    fn draw_lines(&self, text: &str, x: f32, y: f32, height: f32, multiline: bool) {
+        if !multiline || !text.contains('\n') {
+            let _ = self.context.fill_text(text, x.into(), y.into());
+            return;
+        }
+        let capacity = ((height - 4.) / 20.).floor().max(1.) as usize;
+        let first = y - height / 2. + 12.;
+        for (i, line) in text.split('\n').take(capacity).enumerate() {
+            let _ = self
+                .context
+                .fill_text(line, x.into(), (first + i as f32 * 20.).into());
+        }
+    }
+
     /// Render cell text with clipping
-    fn render_cell_text_clipped(&self, text: &str, ctx: &CellRenderContext) {
+    fn render_cell_text_clipped(&self, text: &str, ctx: &CellRenderContext, multiline: bool) {
         if ctx.clip_width <= 0.0 || ctx.clip_height <= 0.0 {
             return;
         }
 
         let padding = 5.0;
         let text_x = ctx.pos.canvas_x + padding;
-        let text_y = ctx.pos.canvas_y + ctx.pos.height / 2.0 + self.font_config.size / 3.0;
+        let text_y = ctx.pos.canvas_y
+            + ctx.pos.height / 2.0
+            + if multiline {
+                0.
+            } else {
+                self.font_config.size / 3.0
+            };
 
         self.context.save();
         self.context.begin_path();
@@ -489,7 +509,7 @@ impl TextRenderer {
             ctx.clip_height as f64,
         );
         self.context.clip();
-        let _ = self.context.fill_text(text, text_x as f64, text_y as f64);
+        self.draw_lines(text, text_x, text_y, ctx.pos.height, multiline);
         self.context.restore();
         self.context.set_font(&self.font_string);
     }
@@ -547,7 +567,11 @@ impl TextRenderer {
 
         // Apply font style and render text
         self.apply_cell_font_style(grid, row, col, is_selected);
-        self.render_cell_text_clipped(&text, &ctx);
+        self.render_cell_text_clipped(
+            &text,
+            &ctx,
+            grid.cell_type(row, col) == Some(crate::DataType::Multiline),
+        );
     }
 
     /// Render a single cell's text with search highlighting
@@ -740,7 +764,13 @@ impl TextRenderer {
             self.context.clip();
 
             // Draw text
-            let _ = self.context.fill_text(&text, text_x as f64, text_y as f64);
+            self.draw_lines(
+                &text,
+                text_x,
+                text_y,
+                height,
+                grid.cell_type(row, col) == Some(crate::DataType::Multiline),
+            );
         }
 
         // Restore context (also restores font)

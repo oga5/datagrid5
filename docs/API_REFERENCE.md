@@ -675,3 +675,9 @@ Sheetflow and Playground compare typed values against their initial values. Rest
 - `get_modified_cell_count()` and `get_modified_cells_json()` scan all rows. Each JSON array entry contains zero-based row and col, stable row_id, strings original_value and value, and type names original_type and type (null for blank cells).
 
 Sheetflow bulk loads, `set_cells_batch` and `set_cell_value_no_undo` establish initial values. Call `clear_all_modified_flags()` after saving to accept current values as the new baseline. The demo supports `applySettings({ modifiedColor: "#fff1b8" })`. Pending deletion takes visual priority.
+
+## Multiline text
+
+Use `{"data_type":"multiline"}` on a column or cell. During editing, Alt+Enter inserts a line break, Enter commits and Escape cancels. Line endings normalize to LF. Row height follows the largest explicit line count in visible columns. The default maximum is 160px. Only complete lines from the top are displayed when capped. The full text remains available for editing and copying.
+
+The demo uses multiline text for the memo column. Set `applySettings({maxHeight:120})` between the base height and 480px. Canvas supports the wrapper option `maxRowHeight` or `grid.set_max_row_height(120)`. The base row height is a lower bound.

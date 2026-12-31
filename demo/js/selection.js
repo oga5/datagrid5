@@ -29,8 +29,8 @@ function showRange(rect, pinned, normal) {
     const x = columns[start].left;
     el.style.left = x + "px";
     el.style.width = columns[end].left + columns[end].width - x + "px";
-    el.style.top = (top - (lower ? split : 0)) * config.height + "px";
-    el.style.height = (bottom - top + 1) * config.height + "px";
+    el.style.top = offsets[top] - (lower ? offsets[split] : 0) + "px";
+    el.style.height = offsets[bottom + 1] - offsets[top] + "px";
   }
   const lower = pinned === fixedRange ? bottomRanges : bottomCopies;
   for (const [a, b] of [[pinned, normal], lower]) {
@@ -292,7 +292,7 @@ grid.addEventListener("click", (e) => {
   headerAnchorRow = null;
   const activeRow = Math.max(
     0,
-    Math.min(order.length - 1, Math.ceil(grid.scrollTop / config.height)),
+    Math.min(order.length - 1, rowAt(grid.scrollTop)),
   );
   const scrollTop = headerPressScroll?.top ?? grid.scrollTop;
   const scrollLeft = headerPressScroll?.left ?? grid.scrollLeft;

@@ -6,6 +6,7 @@ use std::fmt;
 #[serde(rename_all = "lowercase")]
 pub enum DataType {
     Text,
+    Multiline,
     Number,
     Integer,
     Decimal,
@@ -20,6 +21,7 @@ impl DataType {
     pub fn name(self) -> &'static str {
         match self {
             Self::Text => "text",
+            Self::Multiline => "multiline",
             Self::Number => "number",
             Self::Integer => "integer",
             Self::Decimal => "decimal",
@@ -69,6 +71,7 @@ impl CellValue {
         }
         Some(match kind {
             DataType::Text => Self::Text(s.into()),
+            DataType::Multiline => Self::Text(s.replace("\r\n", "\n").replace('\r', "\n")),
             DataType::Number => Self::Number(s.parse::<f64>().ok().filter(|n| n.is_finite())?),
             DataType::Integer => Self::Integer(s.parse().ok()?),
             DataType::Decimal => {

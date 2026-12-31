@@ -86,18 +86,16 @@ grid.onkeydown = (e) => {
     beginEdit();
     return;
   }
-  const page = Math.max(
-    1,
-    Math.floor((grid.clientHeight - header) / config.height) - view.bottom,
-  );
+  const page = Math.max(1, grid.clientHeight - header - view.pinnedHeight);
   let r = e.shiftKey ? (selected.endR ?? selected.r) : selected.r;
   let i = e.shiftKey ? (selected.endI ?? selected.i) : selected.i;
+  const previousRow = r;
   switch (e.key) {
     case "PageUp":
-      r -= page;
+      r = Math.min(r - 1, rowAt(offsets[r] - page));
       break;
     case "PageDown":
-      r += page;
+      r = Math.max(r + 1, rowAt(offsets[r] + page));
       break;
     case "Home":
       i = 0;
@@ -143,7 +141,7 @@ grid.onkeydown = (e) => {
     Object.assign(selected, { endR: r, endI: i });
   } else selected = { r, i };
   if (e.key.startsWith("Page") && selected.r < view.bottomStart)
-    grid.scrollTop += (e.key === "PageUp" ? -1 : 1) * page * config.height;
+    grid.scrollTop += offsets[r] - offsets[previousRow];
   const { columns, fixed } = layout(),
     c = columns[i];
   if (i >= fixed)
@@ -153,8 +151,8 @@ grid.onkeydown = (e) => {
     );
   if (!view.bottom || r < view.bottomStart)
     grid.scrollTop = Math.max(
-      header + (r + 1 + view.bottom) * config.height - grid.clientHeight,
-      Math.min(grid.scrollTop, r * config.height),
+      header + offsets[r + 1] + view.pinnedHeight - grid.clientHeight,
+      Math.min(grid.scrollTop, offsets[r]),
     );
   draw(true);
   paintSelection();

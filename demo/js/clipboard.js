@@ -101,7 +101,7 @@ function applyPaste(text, target = bounds(), expanded = null) {
     if (selected.r < view.bottomStart)
       grid.scrollTop = Math.max(
         0,
-        header + selected.r * config.height - grid.clientHeight / 2,
+        header + offsets[selected.r] - grid.clientHeight / 2,
       );
     const { columns, fixed } = layout();
     if (selected.i >= fixed) {

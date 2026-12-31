@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sheetflow — Playground</title>
-    <link rel="stylesheet" href="style.css?v=1204026024" />
+    <link rel="stylesheet" href="style.css?v=3888317939" />
   </head>
   <body>
     <header>
@@ -169,6 +169,10 @@
                 value="52"
             /></label>
             <label class="range"
+              >最大行高<output></output
+              ><input type="range" min="32" max="480" step="2" id="maxHeight" value="160"
+            /></label>
+            <label class="range"
               >文字サイズ<output></output
               ><input type="range" min="11" max="17" id="font" value="14"
             /></label>
@@ -327,7 +331,7 @@
         <h2 id="cellTitle">セルの設定</h2>
         <label>データ型<select id="cellType">
           <option value="">列に従う</option>
-          <option value="text">文字列</option><option value="number">数値</option>
+          <option value="text">文字列</option><option value="multiline">複数行テキスト</option><option value="number">数値</option>
           <option value="integer">整数</option><option value="decimal">小数</option>
           <option value="formula">数式</option><option value="boolean">真偽値</option>
           <option value="date">日付</option><option value="time">時刻</option>
@@ -348,9 +352,9 @@
           <option value="">列に従う</option><option value="true">読み取り専用</option>
           <option value="false">編集可能</option>
         </select></label>
-        <label hidden>初期値<input id="cellOriginal" readonly></label>
-        <label>値・数式<input id="cellContent" autocomplete="off"></label>
-        <small>数式の例　=I1+I2　／　設定を外すときは「列に従う」を選択します。</small>
+        <label hidden>初期値<textarea rows="2" id="cellOriginal" readonly></textarea></label>
+        <label>値・数式<textarea rows="1" id="cellContent" autocomplete="off"></textarea></label>
+        <small>複数行テキストは Alt＋Enter で改行できます。<br>数式の例　=I1+I2　／　設定を外すときは「列に従う」を選択します。</small>
         <div id="cellWarning" role="alert"></div>
         <div class="cell-actions"><button type="button" id="cancelCell">キャンセル</button>
           <button class="primary" type="submit">適用</button></div>
@@ -429,22 +433,22 @@
         <button title="条件を削除">×</button>
       </div>
     </template>
-    <script src="engine.js?v=2744350044"></script>
+    <script src="engine.js?v=3229303310"></script>
     <script src="js/sample-data.js?v=2206688412"></script>
-    <script src="js/state.js?v=2127677605"></script>
-    <script src="js/grid-view.js?v=688930934"></script>
-    <script src="js/selection.js?v=189124429"></script>
-    <script src="js/clipboard.js?v=1639675898"></script>
+    <script src="js/state.js?v=3309495434"></script>
+    <script src="js/grid-view.js?v=1827149183"></script>
+    <script src="js/selection.js?v=2850029321"></script>
+    <script src="js/clipboard.js?v=1386252602"></script>
     <script src="js/choices.js?v=2033944764"></script>
-    <script src="js/editor.js?v=2686110851"></script>
-    <script src="js/cell-settings.js?v=2632354491"></script>
+    <script src="js/editor.js?v=1883671635"></script>
+    <script src="js/cell-settings.js?v=4199550311"></script>
     <script src="js/column-visibility.js?v=25842962"></script>
-    <script src="js/row-menu.js?v=3299310173"></script>
+    <script src="js/row-menu.js?v=4263081532"></script>
     <script src="js/column-resize.js?v=4003310810"></script>
     <script src="js/filters.js?v=525278491"></script>
-    <script src="js/input.js?v=3887748954"></script>
-    <script src="js/settings.js?v=956480411"></script>
+    <script src="js/input.js?v=4215969593"></script>
+    <script src="js/settings.js?v=1161635021"></script>
     <script src="js/sort-dialog.js?v=2572796308"></script>
-    <script src="app.js?v=1764079992"></script>
+    <script src="app.js?v=787604271"></script>
   </body>
 </html>

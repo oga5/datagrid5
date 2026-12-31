@@ -91,6 +91,7 @@ impl Sheetflow {
             return;
         };
         self.grid.set_value(row, col, new_value);
+        self.needs_full_render |= self.grid.multiline_cols.contains(&col);
 
         // Mark cell as dirty for differential rendering
         self.dirty_cells.insert((row, col));

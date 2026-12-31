@@ -98,6 +98,7 @@ $("close").onclick = () => document.body.classList.remove("open");
 function applySettings(options) {
   for (const field of fields) {
     if (!Object.hasOwn(options, field.id)) continue;
+    if (field.id === "maxHeight") field.min = $("height").value;
     const value = options[field.id];
     if (field.type === "checkbox") field.checked = Boolean(value);
     else if (field.type === "color" && /^#[0-9a-f]{6}$/i.test(value))

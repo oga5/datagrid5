@@ -224,7 +224,24 @@ const fs = require("node:fs"),
     assert.deepEqual(await p.evaluate(()=>[g.row_count(),g.is_row_pending(0)]),[150,true]);
     await p.evaluate(()=>wrapper.undo());
     assert.deepEqual(await p.evaluate(()=>[g.row_count(),g.is_row_pending(0)]),[152,false]);
-    console.log("Canvas history, choices, atomic paste and row menu OK");
+    await p.evaluate(() => {
+      g.configure_column(3, '{"data_type":"multiline"}');
+      g.set_max_row_height(48);
+      wrapper.startCellEdit(0, 3);
+    });
+    const area = p.locator("textarea#cell-editor");
+    await area.fill("first");
+    await area.press("Alt+Enter");
+    await area.press("Alt+Enter");
+    await p.keyboard.type("third");
+    await area.press("Enter");
+    assert.deepEqual(
+      await p.evaluate(() => [g.get_cell_value(0, 3), g.get_cell_edit_rect(0, 3)[3]]),
+      ["first\n\nthird", 48],
+    );
+    await p.evaluate(() => wrapper.undo());
+    assert.equal(await p.evaluate(() => g.get_cell_edit_rect(0, 3)[3]), 25);
+    console.log("Canvas history, choices, atomic paste, row menu and multiline OK");
   } finally {
     await b.close();
   }

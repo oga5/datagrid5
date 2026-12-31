@@ -85,7 +85,7 @@ grid.addEventListener("contextmenu", (event) => {
     if (inserting && start >= 0 && !count && start < view.bottomStart)
       grid.scrollTop = Math.max(
         0,
-        header + (start + 1 + view.bottom) * config.height - grid.clientHeight,
+        header + offsets[start + 1] + view.pinnedHeight - grid.clientHeight,
       );
     grid.focus({ preventScroll: true });
   };
