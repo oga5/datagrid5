@@ -87,7 +87,7 @@ grid.onkeydown = (e) => {
   }
   const page = Math.max(
     1,
-    Math.floor((grid.clientHeight - header) / config.height),
+    Math.floor((grid.clientHeight - header) / config.height) - view.bottom,
   );
   let r = e.shiftKey ? (selected.endR ?? selected.r) : selected.r;
   let i = e.shiftKey ? (selected.endI ?? selected.i) : selected.i;
@@ -141,7 +141,7 @@ grid.onkeydown = (e) => {
     delete selected.fullColumn;
     Object.assign(selected, { endR: r, endI: i });
   } else selected = { r, i };
-  if (e.key.startsWith("Page"))
+  if (e.key.startsWith("Page") && selected.r < view.bottomStart)
     grid.scrollTop += (e.key === "PageUp" ? -1 : 1) * page * config.height;
   const { columns, fixed } = layout(),
     c = columns[i];
@@ -150,10 +150,11 @@ grid.onkeydown = (e) => {
       c.left + c.width - grid.clientWidth,
       Math.min(grid.scrollLeft, c.left - columns[fixed].left),
     );
-  grid.scrollTop = Math.max(
-    header + (r + 1) * config.height - grid.clientHeight,
-    Math.min(grid.scrollTop, r * config.height),
-  );
+  if (r < view.bottomStart)
+    grid.scrollTop = Math.max(
+      header + (r + 1 + view.bottom) * config.height - grid.clientHeight,
+      Math.min(grid.scrollTop, r * config.height),
+    );
   draw(true);
   paintSelection();
 };

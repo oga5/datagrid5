@@ -243,6 +243,9 @@ export class DataGridWrapper {
             this.options.rows,
             this.options.cols
         );
+        if (this.options.frozenBottomRows != null) {
+            this.grid.set_frozen_bottom_rows(this.options.frozenBottomRows);
+        }
         this.options.columns?.forEach((column, index) => {
             if (column) configureGridColumn(this.grid, index, column);
         });

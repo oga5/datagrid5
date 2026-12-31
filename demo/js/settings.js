@@ -73,7 +73,8 @@ form.oninput = (e) => {
 form.onsubmit = (e) => e.preventDefault();
 for (const b of form.querySelectorAll("[data-step]"))
   b.onclick = () => {
-    $("fixed").value = Number($("fixed").value) + Number(b.dataset.step);
+    const field = b.parentElement.querySelector("input");
+    field.value = Number(field.value) + Number(b.dataset.step);
     read();
     queue();
   };

@@ -52,8 +52,7 @@ impl EditingState {
         viewport: &Viewport,
     ) -> Vec<f32> {
         // Account for header offsets
-        let x = grid.row_header_width + grid.col_x_position(col) - viewport.scroll_x;
-        let y = grid.col_header_height + grid.row_y_position(row) - viewport.scroll_y;
+        let (x, y) = viewport.cell_to_canvas(row, col, grid);
         let width = grid.col_width(col);
         let height = grid.row_height(row);
 

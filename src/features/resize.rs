@@ -61,24 +61,16 @@ impl ResizeState {
 
         // Row resize: only detect in row header area
         if x < grid.row_header_width {
-            // Convert canvas y to grid y, considering scroll offset
-            let _grid_y = y - grid.col_header_height + viewport.scroll_y;
-
             // Check visible rows only
-            let first_row = viewport.first_visible_row;
-            let last_row = viewport
-                .last_visible_row
-                .min(grid.row_count().saturating_sub(1));
-
-            for row in first_row..=last_row {
-                let row_grid_y = grid.row_y_position(row);
+            let (start, top) = viewport.bottom_boundary(grid);
+            let rows = if y >= top {
+                start..grid.row_count()
+            } else {
+                viewport.first_visible_row..(viewport.last_visible_row + 1).min(start)
+            };
+            for row in rows {
                 let row_height = grid.row_height(row);
-                let row_bottom_edge = row_grid_y + row_height;
-
-                // Calculate canvas position of the bottom edge
-                let canvas_edge_y = row_bottom_edge - viewport.scroll_y + grid.col_header_height;
-
-                // Check if mouse is near the bottom edge on canvas
+                let canvas_edge_y = viewport.row_canvas_y(row, grid) + row_height;
                 if (y - canvas_edge_y).abs() < RESIZE_HANDLE_WIDTH
                     && canvas_edge_y > grid.col_header_height
                 {
@@ -127,19 +119,15 @@ impl ResizeState {
             }
         } else if resize_type == "row" {
             // Row resize: find which row in header area
-            let first_row = viewport.first_visible_row;
-            let last_row = viewport
-                .last_visible_row
-                .min(grid.row_count().saturating_sub(1));
-
-            for row in first_row..=last_row {
-                let row_grid_y = grid.row_y_position(row);
+            let (start, top) = viewport.bottom_boundary(grid);
+            let rows = if y >= top {
+                start..grid.row_count()
+            } else {
+                viewport.first_visible_row..(viewport.last_visible_row + 1).min(start)
+            };
+            for row in rows {
                 let row_height = grid.row_height(row);
-                let row_bottom_edge = row_grid_y + row_height;
-
-                // Calculate canvas position of the bottom edge
-                let canvas_edge_y = row_bottom_edge - viewport.scroll_y + grid.col_header_height;
-
+                let canvas_edge_y = viewport.row_canvas_y(row, grid) + row_height;
                 if (y - canvas_edge_y).abs() < RESIZE_HANDLE_WIDTH
                     && canvas_edge_y > grid.col_header_height
                 {

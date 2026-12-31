@@ -10,19 +10,33 @@ const copyBoxes = [fixedLayer, scrollLayer].map((layer) => {
   layer.append(box);
   return box;
 });
+const bottomFixed = fixedLayer.cloneNode(true);
+const bottomScroll = scrollLayer.cloneNode(true);
+const bottomRanges = [bottomFixed, bottomScroll].map((layer) =>
+  layer.querySelector(".selection-box"),
+);
+const bottomCopies = [bottomFixed, bottomScroll].map((layer) =>
+  layer.querySelector(".copy-box"),
+);
 function showRange(rect, pinned, normal) {
   const { columns, fixed } = view;
-  function place(el, start, end) {
-    el.hidden = !rect || end < start;
+  const split = view.bottomStart;
+  function place(el, start, end, lower) {
+    const top = lower ? Math.max(rect?.top, split) : rect?.top;
+    const bottom = lower ? rect?.bottom : Math.min(rect?.bottom, split - 1);
+    el.hidden = !rect || end < start || bottom < top;
     if (el.hidden) return;
     const x = columns[start].left;
     el.style.left = x + "px";
     el.style.width = columns[end].left + columns[end].width - x + "px";
-    el.style.top = rect.top * config.height + "px";
-    el.style.height = (rect.bottom - rect.top + 1) * config.height + "px";
+    el.style.top = (top - (lower ? split : 0)) * config.height + "px";
+    el.style.height = (bottom - top + 1) * config.height + "px";
   }
-  place(pinned, rect?.left, Math.min(rect?.right, fixed - 1));
-  place(normal, Math.max(rect?.left, fixed), rect?.right);
+  const lower = pinned === fixedRange ? bottomRanges : bottomCopies;
+  for (const [a, b] of [[pinned, normal], lower]) {
+    place(a, rect?.left, Math.min(rect?.right, fixed - 1), a === lower[0]);
+    place(b, Math.max(rect?.left, fixed), rect?.right, a === lower[0]);
+  }
 }
 function selectRect({ top, left, bottom, right }) {
   selected = { r: top, i: left, endR: bottom, endI: right };
@@ -113,15 +127,16 @@ function paintSelection() {
   let active = null;
   if (rect) {
     const { top, bottom, left, right } = rect;
-    for (const [r, row] of rendered) {
-      if (r < top || r > bottom) continue;
-      for (const [i, el] of row.cells) {
-        if (i < left || i > right) continue;
-        if (r === selected.r && i === selected.i) active = el;
-        next.add(el);
-        if (!marked.has(el)) el.setAttribute("aria-selected", "true");
+    for (const rows of [rendered, pinnedRows])
+      for (const [r, row] of rows) {
+        if (r < top || r > bottom) continue;
+        for (const [i, el] of row.cells) {
+          if (i < left || i > right) continue;
+          if (r === selected.r && i === selected.i) active = el;
+          next.add(el);
+          if (!marked.has(el)) el.setAttribute("aria-selected", "true");
+        }
       }
-    }
   }
   for (const el of marked)
     if (!next.has(el)) el.removeAttribute("aria-selected");
@@ -150,7 +165,11 @@ function paintSelection() {
   showRange(copied, ...copyBoxes);
   handle.hidden = !config.edit || !rect || !!filling;
   if (!handle.hidden) {
-    const parent = rect.right < fixed ? fixedRange : scrollRange;
+    const layers =
+      rect.bottom >= view.bottomStart
+        ? bottomRanges
+        : [fixedRange, scrollRange];
+    const parent = layers[rect.right < fixed ? 0 : 1];
     if (handle.parentElement !== parent) parent.append(handle);
   }
   updateStats(rect);
@@ -188,7 +207,8 @@ function drag() {
   const left = box.left + grid.clientLeft,
     top = box.top + grid.clientTop + header;
   const right = left + grid.clientWidth,
-    bottom = top - header + grid.clientHeight;
+    bottom =
+      top - header + grid.clientHeight - (view.bottom ? config.height : 0);
   const dx = x < left ? -24 : x >= right ? 24 : 0,
     dy = y < top ? -config.height : y >= bottom ? config.height : 0;
   if (dx || dy) {
@@ -201,7 +221,12 @@ function drag() {
       Math.max(top + 1, Math.min(y, bottom - 1)),
     )
     ?.closest(".cell");
-  if (!el || !bodyRows.contains(el)) return;
+  if (
+    !el ||
+    !el.hasAttribute("data-r") ||
+    (!bodyRows.contains(el) && !bottomRows.contains(el))
+  )
+    return;
   const r = +el.dataset.r,
     i = Math.max(0, +el.dataset.c);
   if (filling) return previewFill(r, i);
@@ -271,7 +296,17 @@ grid.addEventListener("click", (e) => {
   if (grid.scrollLeft !== scrollLeft) grid.scrollLeft = scrollLeft;
 });
 grid.onmousedown = (e) => {
-  if (e.button !== 0 || editor) return;
+  if (e.button !== 0) return;
+  if (e.target.closest(".total-row")) {
+    // Never send a later paste or Delete to a previously active data cell.
+    e.preventDefault();
+    grid.focus({ preventScroll: true });
+    stopDrag();
+    selected = headerAnchorRow = headerAnchorCol = null;
+    paintSelection();
+    return;
+  }
+  if (editor) return;
   // A sticky group header can overlap a virtual row. Never start a cell drag there.
   headerPressScroll = null;
   if (e.target.closest(".grid-header") || inHeaderBand(e)) {
@@ -299,7 +334,7 @@ grid.onmousedown = (e) => {
     return;
   }
   const el = e.target.closest('[role="gridcell"]');
-  if (!el || e.target === editor) return;
+  if (!el || !el.hasAttribute("data-r") || e.target === editor) return;
   e.preventDefault();
   grid.focus({ preventScroll: true });
   const r = +el.dataset.r,

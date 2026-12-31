@@ -57,7 +57,13 @@ function layout() {
   });
   let fixed = config.fixed;
   while (fixed && columns[fixed].left > grid.clientWidth - 120) fixed--;
-  return { columns, gutter, fixed, total: left };
+  const bottom = Math.min(
+    config.fixedBottom,
+    order.length + 1,
+    bottomCapacity(),
+  );
+  const bottomStart = order.length - Math.max(0, bottom - 1);
+  return { columns, gutter, fixed, total: left, bottom, bottomStart };
 }
 function queue() {
   cancelAnimationFrame(frame);
@@ -67,6 +73,26 @@ function queue() {
 const bodyRows = document.createElement("div");
 bodyRows.className = "body-rows";
 const rendered = new Map();
+const pinnedRows = new Map();
+const bottomRows = document.createElement("div");
+bottomRows.className = "bottom-rows";
+const bodySpacer = document.createElement("div");
+let totalsOrder;
+const sums = new Map();
+function totalText(i) {
+  if (i === 0) return "合計 (" + fmt.format(order.length) + "件)";
+  if (i !== 3 && i !== 5 && (i < 8 || i > 102)) return "";
+  // Filtering, sorting and editing replace order. Scroll events reuse the sums.
+  if (totalsOrder !== order) {
+    totalsOrder = order;
+    sums.clear();
+  }
+  if (!sums.has(i)) {
+    const sum = model.range_stats(order, i, 1)[2];
+    sums.set(i, i === 100 ? fmt.format(sum) : currency(sum));
+  }
+  return sums.get(i);
+}
 const fixedRange = document.createElement("div"),
   scrollRange = document.createElement("div");
 fixedRange.className = scrollRange.className = "selection-box";
@@ -90,12 +116,21 @@ function draw(scrolling = false) {
   const { columns, gutter, fixed, total } = view;
   const { height: h } = config;
   if (!scrolling) {
+    updateSteppers();
     grid.setAttribute(
       "aria-rowcount",
-      order.length + (config.quarters ? 2 : 1),
+      order.length + 1 + (config.quarters ? 2 : 1),
     );
     space.style.width = total + "px";
-    space.style.height = header + order.length * h + "px";
+    const contentHeight =
+      header + (order.length + 1) * h + (order.length ? 0 : 48);
+    const fullHeight = view.bottom
+      ? Math.max(grid.clientHeight, contentHeight)
+      : contentHeight;
+    space.style.height = fullHeight + "px";
+    bottomRows.classList.toggle("sticky-bottom", view.bottom > 0);
+    bodySpacer.style.height =
+      fullHeight - header - (order.length - view.bottomStart + 1) * h + "px";
   }
   const viewportWidth = grid.clientWidth;
   const x = grid.scrollLeft,
@@ -107,8 +142,8 @@ function draw(scrolling = false) {
   );
   const first = Math.max(0, Math.floor(y / h) - 5);
   const end = Math.min(
-    order.length,
-    Math.ceil((y + grid.clientHeight) / h) + 5,
+    view.bottomStart,
+    Math.ceil((y + grid.clientHeight - view.bottom * h) / h) + 5,
   );
   const visibleKey = visible.map((c) => c.i).join(",");
   const key = [first, end, visibleKey, total, fixed].join(",");
@@ -143,6 +178,16 @@ function draw(scrolling = false) {
     }
     if (!c.width) el.classList.add("collapsed");
     if (locked) el.classList.add("pinned");
+    if (r === order.length) {
+      el.setAttribute("role", num ? "rowheader" : "gridcell");
+      el.setAttribute("aria-readonly", "true");
+      el.dataset.total = i;
+      el.textContent = num ? "Σ" : totalText(i);
+      el.title = el.textContent;
+      if (i > 0) el.classList.add("right");
+      lineElement.append(el);
+      return;
+    }
     el.dataset.r = r;
     el.dataset.c = i;
     el.setAttribute(
@@ -262,7 +307,12 @@ function draw(scrolling = false) {
     row.setAttribute("role", "row");
     row.className = r < 0 ? "grid-header" : "grid-row";
     row.style.height = (r < 0 ? header : h) + "px";
-    if (r >= 0) row.style.top = header + r * h + "px";
+    if (r === order.length) {
+      row.classList.add("total-row");
+      row.setAttribute("aria-label", "合計");
+      row.setAttribute("aria-readonly", "true");
+    }
+    if (r >= 0 && r < view.bottomStart) row.style.top = header + r * h + "px";
     if (gutter) cell(row, r, { i: -1, width: gutter, left: 0 });
     if (r < 0 && config.quarters) {
       // The latest December comes first. Keep partial quarters at the column limit.
@@ -316,7 +366,14 @@ function draw(scrolling = false) {
       sortKeys.join("/"),
     ].join(",");
     if (headerKey !== nextHeader) {
-      space.replaceChildren(line(-1), bodyRows, scrollLayer, fixedLayer);
+      space.replaceChildren(
+        line(-1),
+        bodyRows,
+        scrollLayer,
+        fixedLayer,
+        bodySpacer,
+        bottomRows,
+      );
       headerCells = Array.from(space.querySelectorAll(".head[data-c]"));
       hiddenHeaders = headerCells.filter(
         (el) => columns[+el.dataset.c]?.width === 0,
@@ -348,6 +405,16 @@ function draw(scrolling = false) {
       }
     }
   }
+  if (!scrolling || visibleKey !== lastColumns) {
+    pinnedRows.clear();
+    bottomFixed.style.width = fixedLayer.style.width;
+    bottomRows.replaceChildren(bottomScroll, bottomFixed);
+    for (let r = view.bottomStart; r <= order.length; r++) {
+      const node = line(r);
+      if (r < order.length) pinnedRows.set(r, node);
+      bottomRows.append(node);
+    }
+  }
   lastColumns = visibleKey;
   const pool = [];
   for (const [r, node] of rendered) {
@@ -357,7 +424,7 @@ function draw(scrolling = false) {
       pool.push(node);
     }
   }
-  bodyRows.querySelector("#empty")?.remove();
+  if (!scrolling) bodySpacer.replaceChildren();
   let cursor = bodyRows.firstChild;
   for (let r = first; r < end; r++) {
     const old = rendered.get(r);
@@ -370,12 +437,12 @@ function draw(scrolling = false) {
     bodyRows.insertBefore(node, cursor);
   }
 
-  if (!order.length) {
+  if (!order.length && !scrolling) {
     const empty = document.createElement("div");
     empty.id = "empty";
     empty.textContent = "該当する企業がありません";
     empty.style.width = grid.clientWidth + "px";
-    bodyRows.append(empty);
+    bodySpacer.replaceChildren(empty);
   }
 
   $("undo").disabled =

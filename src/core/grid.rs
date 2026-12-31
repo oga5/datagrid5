@@ -152,6 +152,7 @@ pub struct Grid {
     pub sort_columns: Vec<(usize, bool)>, // Multi-column sort: (col, ascending)
 
     // Freeze state
+    pub frozen_bottom_rows: usize,
     pub frozen_rows: usize,
     pub frozen_cols: usize,
 
@@ -215,6 +216,7 @@ impl Grid {
             sort_column: None,
             sort_ascending: true,
             sort_columns: Vec::new(),
+            frozen_bottom_rows: 0,
             frozen_rows: 0,
             frozen_cols: 0,
             filters: Default::default(),

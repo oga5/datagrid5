@@ -180,6 +180,7 @@ impl Sheetflow {
         }
 
         // Apply grid-wide options
+        grid.frozen_bottom_rows = options["frozen_bottom_rows"].as_u64().unwrap_or(0) as usize;
         grid.frozen_rows = options["frozen_rows"].as_u64().unwrap_or(0) as usize;
         grid.frozen_cols = options["frozen_cols"].as_u64().unwrap_or(0) as usize;
         grid.readonly = options["readonly"].as_bool().unwrap_or(false);
@@ -1287,7 +1288,8 @@ impl Sheetflow {
 
         // Calculate visible area (excluding headers)
         let visible_width = self.viewport.canvas_width - row_header_width;
-        let visible_height = self.viewport.canvas_height - col_header_height;
+        let (bottom_start, bottom_y) = self.viewport.bottom_boundary(&self.grid);
+        let visible_height = bottom_y - col_header_height;
 
         // Check horizontal visibility
         // Cell position relative to visible area (after row header)
@@ -1305,12 +1307,13 @@ impl Sheetflow {
         // Cell position relative to visible area (after column header)
         let cell_screen_y = cell_y - scroll_y;
 
-        if cell_screen_y < 0.0 {
-            // Cell is scrolled off to the top - align to top edge of visible area
-            scroll_y = cell_y;
-        } else if cell_screen_y + cell_height > visible_height {
-            // Cell is scrolled off to the bottom - align to bottom edge of visible area
-            scroll_y = cell_y + cell_height - visible_height;
+        if (self.grid.frozen_rows..bottom_start).contains(&row) {
+            let top = self.grid.frozen_row_bounds().1;
+            if cell_screen_y < top {
+                scroll_y = cell_y - top;
+            } else if cell_screen_y + cell_height > visible_height {
+                scroll_y = cell_y + cell_height - visible_height;
+            }
         }
 
         // Update scroll if changed
@@ -1776,6 +1779,15 @@ impl Sheetflow {
         self.grid.frozen_rows = count;
     }
 
+    pub fn set_frozen_bottom_rows(&mut self, count: usize) {
+        self.grid.frozen_bottom_rows = count.min(self.grid.row_count());
+        self.needs_full_render = true;
+    }
+
+    pub fn get_frozen_bottom_rows(&self) -> usize {
+        self.grid.frozen_bottom_rows.min(self.grid.row_count())
+    }
+
     /// Get frozen column count
     pub fn get_frozen_cols(&self) -> usize {
         self.grid.frozen_cols
@@ -2194,10 +2206,11 @@ impl Sheetflow {
     /// Get grid metadata for worker thread (dimensions, frozen areas, etc.)
     pub fn get_grid_metadata_json(&self) -> String {
         format!(
-            r#"{{"rows":{},"cols":{},"frozen_rows":{},"frozen_cols":{}}}"#,
+            r#"{{"rows":{},"cols":{},"frozen_rows":{},"frozen_bottom_rows":{},"frozen_cols":{}}}"#,
             self.grid.row_count(),
             self.grid.col_count(),
             self.grid.frozen_rows,
+            self.get_frozen_bottom_rows(),
             self.grid.frozen_cols
         )
     }

@@ -120,6 +120,23 @@ impl WebGLRenderer {
             self.canvas_height,
         );
 
+        viewport.render_panes(grid, |pane, y, height| {
+            if height < viewport.canvas_height {
+                self.context.enable(WebGlRenderingContext::SCISSOR_TEST);
+                self.context.scissor(
+                    0,
+                    (viewport.canvas_height - y - height).round() as i32,
+                    self.canvas_width as i32,
+                    height.round() as i32,
+                );
+            }
+            self.render_pane(grid, pane, selection);
+            if height < viewport.canvas_height {
+                self.context.disable(WebGlRenderingContext::SCISSOR_TEST);
+            }
+        });
+    }
+    fn render_pane(&self, grid: &Grid, viewport: &Viewport, selection: &SelectionState) {
         // Calculate header offset
         let header_offset_x = if grid.show_headers {
             grid.row_header_width

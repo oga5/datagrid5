@@ -228,6 +228,12 @@ const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
 
 ### グリッド設定
 
+#### 下側の固定行
+
+`Sheetflow.from_container` の `frozen_bottom_rows` またはラッパーの `frozenBottomRows` で指定します。初期値は0です。実行中は `set_frozen_bottom_rows(count)` で変更し、`get_frozen_bottom_rows()` で設定値を取得します。固定位置には表の末尾から画面に収まる行を表示します。
+
+デモの `applySettings({ fixedBottom: 1 })` は合計行だけを固定します。2なら末尾のデータ1行も固定します。0は固定解除です。合計行はデモが追加する読み取り専用の行で、検索とフィルターを通過した全件を集計します。
+
 #### 列設定オプション
 
 ```typescript

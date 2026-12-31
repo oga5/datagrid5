@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sheetflow — Playground</title>
-    <link rel="stylesheet" href="style.css?v=3513059853" />
+    <link rel="stylesheet" href="style.css?v=1594286394" />
   </head>
   <body>
     <header>
@@ -198,6 +198,14 @@
                 </button>
               </div></label
             >
+            <label title="合計行を含みます。0行で固定を解除します。">下側の固定行
+              <div class="stepper">
+                <button type="button" data-step="-1" aria-label="下側の固定行を減らす">−</button>
+                <input id="fixedBottom" type="number" min="0" max="10000" value="1" readonly aria-label="下側の固定行数" />
+                <button type="button" data-step="1" aria-label="下側の固定行を増やす">+</button>
+              </div>
+            </label>
+            <small class="bottom-hint">合計行を含む行数です。0で固定解除。</small>
           </fieldset>
           <fieldset>
             <legend>表示</legend>
@@ -403,20 +411,20 @@
         <button title="条件を削除">×</button>
       </div>
     </template>
-    <script src="engine.js?v=4062870547"></script>
+    <script src="engine.js?v=2393292586"></script>
     <script src="js/sample-data.js?v=2206688412"></script>
-    <script src="js/state.js?v=1641523771"></script>
-    <script src="js/grid-view.js?v=515641761"></script>
-    <script src="js/selection.js?v=3095828175"></script>
-    <script src="js/clipboard.js?v=1723871159"></script>
+    <script src="js/state.js?v=2978436304"></script>
+    <script src="js/grid-view.js?v=3986633651"></script>
+    <script src="js/selection.js?v=41928464"></script>
+    <script src="js/clipboard.js?v=2401051609"></script>
     <script src="js/choices.js?v=2033944764"></script>
     <script src="js/editor.js?v=4202512142"></script>
     <script src="js/cell-settings.js?v=3285186208"></script>
     <script src="js/column-visibility.js?v=405372988"></script>
     <script src="js/column-resize.js?v=4003310810"></script>
     <script src="js/filters.js?v=525278491"></script>
-    <script src="js/input.js?v=1807566358"></script>
-    <script src="js/settings.js?v=51448569"></script>
+    <script src="js/input.js?v=135554196"></script>
+    <script src="js/settings.js?v=3591807994"></script>
     <script src="js/sort-dialog.js?v=2572796308"></script>
     <script src="app.js?v=1764079992"></script>
   </body>

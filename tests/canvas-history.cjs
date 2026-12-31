@@ -191,6 +191,19 @@ const fs = require("node:fs"),
       return [locked, g.can_edit(0, 12), g.can_edit(1, 12), failed,
         g.get_cell_value(0, 12), g.display_value(1, 12)];
     }), ["42", true, false, true, "合計", "¥200"]);
+    assert.deepEqual(await p.evaluate(() => {
+      g.resize(600, 350);
+      g.set_frozen_bottom_rows(2);
+      const positions = [];
+      for (const y of [0, 400, 99999]) {
+        g.set_scroll(0, y);
+        g.render();
+        const [x, top] = g.get_cell_edit_rect(149, 0);
+        positions.push([top, g.handle_double_click_at(x + 5, top + 5)]);
+        g.end_edit();
+      }
+      return [g.get_frozen_bottom_rows(), new Set(positions.map(p => p[0])).size, ...positions.map(p => p[1])];
+    }), [2, 1, "[149,0]", "[149,0]", "[149,0]"]);
     console.log("Canvas history, choices and atomic paste OK");
   } finally {
     await b.close();

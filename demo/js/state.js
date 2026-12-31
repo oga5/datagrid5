@@ -49,12 +49,32 @@ function applyDateFormat() {
   const options = JSON.stringify({ format: { date: config.dateFormat } });
   for (const col of [7, 105]) model.configure_column(col, options);
 }
+function bottomCapacity() {
+  // Always leave one scrollable row below the header.
+  return Math.max(
+    1,
+    Math.floor((grid.clientHeight - header) / config.height) - 1,
+  );
+}
+function updateSteppers() {
+  for (const button of form.querySelectorAll("[data-step]")) {
+    const field = button.parentElement.querySelector("input");
+    const next = +field.value + Number(button.dataset.step);
+    const limit = field.id === "fixedBottom" ? bottomCapacity() : +field.max;
+    button.disabled =
+      next < +field.min || (next > limit && next > +field.value);
+  }
+}
 function read() {
   const previousDateFormat = config?.dateFormat;
   config = Object.fromEntries(
     fields.map((x) => [
       x.id,
-      x.type === "checkbox" ? x.checked : x.id === "dateFormat" ? x.value : Number(x.value),
+      x.type === "checkbox"
+        ? x.checked
+        : x.id === "dateFormat"
+          ? x.value
+          : Number(x.value),
     ]),
   );
   if (model && previousDateFormat !== config.dateFormat) applyDateFormat();
@@ -67,11 +87,7 @@ function read() {
       ((x.value - x.min) / (x.max - x.min)) * 100 + "%",
     );
   }
-  for (const b of form.querySelectorAll("[data-step]"))
-    b.disabled = !(
-      config.fixed + Number(b.dataset.step) >= 0 &&
-      config.fixed + Number(b.dataset.step) <= 3
-    );
+  updateSteppers();
   space.style.fontSize = config.font + "px";
   space.classList.toggle("stripe", config.stripe);
   space.classList.toggle("lines", config.lines);

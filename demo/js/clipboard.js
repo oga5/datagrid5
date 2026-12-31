@@ -82,10 +82,11 @@ function applyPaste(text, target = bounds(), expanded = null) {
   $("cellError").hidden = true;
   if (result.length === 5) {
     selected = { r: top + result[3], i: result[4] };
-    grid.scrollTop = Math.max(
-      0,
-      header + selected.r * config.height - grid.clientHeight / 2,
-    );
+    if (selected.r < view.bottomStart)
+      grid.scrollTop = Math.max(
+        0,
+        header + selected.r * config.height - grid.clientHeight / 2,
+      );
     const { columns, fixed } = layout();
     if (selected.i >= fixed) {
       const column = columns[selected.i];

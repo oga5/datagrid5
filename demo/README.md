@@ -86,3 +86,9 @@ Both paste APIs validate every destination before writing, including when fillin
 In the settings panel, 選択肢の表示 switches each enum column independently between コンボボックス and ダイアログ. Double-click the cell or press F2. The 担当者 example generates 120 names through a JavaScript callback. Type a partial name, then choose a result and press Enter. Escape cancels. ステータス and 区分 use fixed arrays.
 
 See [wrapper options](../www/README.md#choice-columns) for column configuration. In the standalone demo, `app.js` sets up the choices and the form controls the editor mode. Edit the shared helper in `www/choices.js` and run `bash build_playground.sh` to refresh its standalone copy.
+
+## Bottom rows and totals
+
+The 下側の固定行 control counts the total row. Set `fixedBottom` to 0 for an unpinned total at the end of the table, 1 (default) to pin only the total, or 2 to pin the last matching data row above the total. The viewport limits the number of pinned rows so a data row can still scroll.
+
+The read-only total is outside the data model, selection and sort keys. Its count and sums include all matching records after filters and search, including pinned data rows once. It aggregates monthly and annual sales, quantity, unit price and calculated amount. Rates are left blank. Sums are computed on demand for visible columns and reused during scrolling. Edits, undo and redo refresh them.

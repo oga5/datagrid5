@@ -153,6 +153,35 @@ impl TextRenderer {
         // Clear canvas first
         self.clear(viewport.canvas_width, viewport.canvas_height);
 
+        viewport.render_panes(grid, |viewport, y, height| {
+            if height < viewport.canvas_height {
+                self.context.save();
+                self.context.begin_path();
+                self.context
+                    .rect(0., y as f64, viewport.canvas_width as f64, height as f64);
+                self.context.clip();
+            }
+            self.render_pane(
+                grid,
+                viewport,
+                selection,
+                search_results,
+                current_search_index,
+            );
+            if height < viewport.canvas_height {
+                self.context.restore();
+            }
+        });
+    }
+
+    fn render_pane(
+        &self,
+        grid: &Grid,
+        viewport: &Viewport,
+        selection: &SelectionState,
+        search_results: &[(usize, usize)],
+        current_search_index: Option<usize>,
+    ) {
         // Render headers if enabled
         if grid.show_headers {
             self.render_headers(grid, viewport);

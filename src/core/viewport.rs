@@ -144,6 +144,103 @@ impl Viewport {
         }
     }
 
+    /// Return the first pinned row and top of the lower pane in canvas pixels.
+    pub fn bottom_boundary(&self, grid: &Grid) -> (usize, f32) {
+        let mut start = grid.row_count();
+        let mut top = self.canvas_height;
+        if grid.frozen_bottom_rows > 0 {
+            let header = if grid.show_headers {
+                grid.col_header_height
+            } else {
+                0.
+            };
+            let limit = header + grid.frozen_row_bounds().1;
+            let end = grid
+                .row_count()
+                .saturating_sub(grid.frozen_bottom_rows)
+                .max(grid.frozen_rows);
+            while start > end && top - grid.row_height(start - 1) >= limit {
+                start -= 1;
+                top -= grid.row_height(start);
+            }
+        }
+        (start, top)
+    }
+
+    /// Both renderers use the same clipped panes, even for nonuniform row heights.
+    pub fn render_panes(&self, grid: &Grid, mut draw: impl FnMut(&Viewport, f32, f32)) {
+        let (start, top) = self.bottom_boundary(grid);
+        if start == grid.row_count() {
+            draw(self, 0., self.canvas_height);
+            return;
+        }
+        let mut pane = self.clone();
+        if start == 0 {
+            pane.first_visible_row = grid.row_count();
+        }
+        pane.last_visible_row = self.last_visible_row.min(start.saturating_sub(1));
+        draw(&pane, 0., top);
+        pane.first_visible_row = start;
+        pane.last_visible_row = grid.row_count() - 1;
+        let header = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.
+        };
+        pane.scroll_y = grid.total_height() + header - self.canvas_height;
+        draw(&pane, top, self.canvas_height - top);
+    }
+
+    pub fn row_canvas_y(&self, row: usize, grid: &Grid) -> f32 {
+        if row >= self.bottom_boundary(grid).0 {
+            return self.canvas_height
+                - (row..grid.row_count())
+                    .map(|r| grid.row_height(r))
+                    .sum::<f32>();
+        }
+        let header = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.
+        };
+        header + grid.row_y_position(row)
+            - if row < grid.frozen_rows {
+                0.
+            } else {
+                self.scroll_y
+            }
+    }
+
+    fn row_at(&self, canvas_y: f32, grid: &Grid) -> Option<usize> {
+        let header = if grid.show_headers {
+            grid.col_header_height
+        } else {
+            0.
+        };
+        if canvas_y < header || canvas_y >= self.canvas_height {
+            return None;
+        }
+        let (start, top) = self.bottom_boundary(grid);
+        if canvas_y >= top {
+            let mut y = top;
+            return (start..grid.row_count()).find(|&r| {
+                y += grid.row_height(r);
+                canvas_y < y
+            });
+        }
+        let offset = canvas_y - header;
+        let target = if offset < grid.frozen_row_bounds().1 {
+            offset
+        } else {
+            offset + self.scroll_y
+        };
+        let mut y = 0.;
+        (0..start).find(|&r| {
+            y += grid.row_height(r);
+            target < y
+        })
+    }
+
     /// Convert canvas coordinates to grid cell position
     pub fn canvas_to_cell(
         &self,
@@ -157,26 +254,14 @@ impl Viewport {
         } else {
             0.0
         };
-        let header_offset_y = if grid.show_headers {
-            grid.col_header_height
-        } else {
-            0.0
-        };
-
-        let grid_x = canvas_x - header_offset_x + self.scroll_x;
-        let grid_y = canvas_y - header_offset_y + self.scroll_y;
-
-        // Find row
-        let mut y = 0.0;
-        let mut row = None;
-        for r in 0..grid.row_count() {
-            let height = grid.row_height(r);
-            if grid_y >= y && grid_y < y + height {
-                row = Some(r);
-                break;
-            }
-            y += height;
-        }
+        let offset = canvas_x - header_offset_x;
+        let grid_x = offset
+            + if offset < grid.frozen_col_bounds().1 {
+                0.
+            } else {
+                self.scroll_x
+            };
+        let row = self.row_at(canvas_y, grid);
 
         // Find column
         let mut x = 0.0;
@@ -199,8 +284,17 @@ impl Viewport {
     /// Convert grid cell position to canvas coordinates
     #[allow(dead_code)]
     pub fn cell_to_canvas(&self, row: usize, col: usize, grid: &Grid) -> (f32, f32) {
-        let x = grid.col_x_position(col) - self.scroll_x;
-        let y = grid.row_y_position(row) - self.scroll_y;
+        let x = (if grid.show_headers {
+            grid.row_header_width
+        } else {
+            0.
+        }) + grid.col_x_position(col)
+            - if col < grid.frozen_cols {
+                0.
+            } else {
+                self.scroll_x
+            };
+        let y = self.row_canvas_y(row, grid);
         (x, y)
     }
 
@@ -250,17 +344,7 @@ impl Viewport {
 
         // Check if click is in row header area
         if canvas_x < grid.row_header_width {
-            // Find which row was clicked
-            let grid_y = canvas_y - grid.col_header_height + self.scroll_y;
-
-            let mut y = 0.0;
-            for r in 0..grid.row_count() {
-                let height = grid.row_height(r);
-                if grid_y >= y && grid_y < y + height {
-                    return Some(r);
-                }
-                y += height;
-            }
+            return self.row_at(canvas_y, grid);
         }
 
         None
@@ -270,6 +354,49 @@ impl Viewport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bottom_rows_share_render_hit_and_edit_coordinates() {
+        let mut grid = Grid::new(100, 4);
+        grid.show_headers = true;
+        grid.frozen_rows = 1;
+        grid.frozen_bottom_rows = 2;
+        grid.set_row_height(98, 35.);
+        grid.set_row_height(99, 40.);
+        let mut v = Viewport::new(400., 300.);
+        for scroll in [0., 350., 99999.] {
+            v.set_scroll(0., scroll, &grid);
+            v.update_visible_range(&grid);
+            assert_eq!(v.bottom_boundary(&grid), (98, 225.));
+            assert_eq!(v.row_canvas_y(99, &grid), 260.);
+            assert_eq!(
+                v.canvas_to_cell(grid.row_header_width + 5., 225., &grid),
+                Some((98, 0))
+            );
+            assert_eq!(v.canvas_to_row_header(5., 299., &grid), Some(99));
+            assert_eq!(
+                v.canvas_to_row_header(5., grid.col_header_height + 1., &grid),
+                Some(0)
+            );
+            let mut regions = Vec::new();
+            v.render_panes(&grid, |pane, y, h| {
+                regions.push((y, h));
+                if y > 0. {
+                    assert_eq!(pane.first_visible_row, 98);
+                    assert_eq!(
+                        grid.row_y_position(98) + grid.col_header_height - pane.scroll_y,
+                        y
+                    );
+                } else {
+                    assert!(pane.last_visible_row < 98);
+                }
+            });
+            assert_eq!(regions, [(0., 225.), (225., 75.)]);
+        }
+        assert_eq!(v.canvas_to_row_header(5., 224., &grid), Some(97));
+        grid.frozen_bottom_rows = 0;
+        assert_eq!(v.bottom_boundary(&grid), (100, 300.));
+    }
 
     #[test]
     fn test_viewport_creation() {

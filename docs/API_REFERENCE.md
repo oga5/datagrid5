@@ -228,6 +228,12 @@ Creates a new Sheetflow instance with explicit canvas IDs (legacy method).
 
 ### Grid Configuration
 
+#### Bottom rows
+
+Use `frozen_bottom_rows` with `Sheetflow.from_container` or `frozenBottomRows` with the wrapper. The default is zero. Call `set_frozen_bottom_rows(count)` and `get_frozen_bottom_rows()` at runtime. The grid pins as many trailing rows as fit below the header and top rows.
+
+The playground adds a read-only total for all records matching search and filters. Its `applySettings({ fixedBottom: 1 })` pins only the total. Set 2 to include the last matching record or 0 to unpin the total.
+
 #### Column Configuration Options
 
 ```typescript

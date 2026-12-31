@@ -384,7 +384,7 @@ input[role="switch"]:checked:before {
 .grid-header {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 3;
   background: #f8f9fc;
 }
 .upper-row {
@@ -535,7 +535,7 @@ input[role="switch"]:checked:before {
   outline: 0;
 }
 #empty {
-  padding: 70px 20px;
+  padding: 12px 20px;
   color: var(--muted);
   text-align: center;
 }
@@ -1120,3 +1120,23 @@ footer > span:not(#stats) {
   color: inherit;
 }
 #cellForm input:focus { outline: 2px solid var(--accent); }
+.bottom-hint { color: var(--muted); font-size: 12px; }
+.bottom-rows {
+  position: relative;
+  z-index: 2;
+  background: white;
+  box-shadow: 0 -1px 0 #c5c9dc, 0 -4px 9px #17244a09;
+}
+.bottom-rows.sticky-bottom { position: sticky; bottom: 0; }
+.bottom-rows .grid-row { position: relative; }
+.bottom-rows .total-row > .cell {
+  background: #eeeefe;
+  color: #393481;
+  font-weight: 650;
+  font-size: 0.9em;
+  padding: 0 6px;
+  letter-spacing: -0.02em;
+  border-top: 1px solid #cdc9f0;
+  cursor: default;
+  overflow: hidden;
+}
