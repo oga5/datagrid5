@@ -147,6 +147,8 @@ set_column_validation(col: number, pattern: string, message: string): void;
 
 ## Sheetflow · データの読み込みと編集
 
+数値の一括初期化には `load_numbers(start, col, width, values)` を使います。開始行と開始列、列数、行優先の数値配列を指定します。対象は `number` 型です。範囲外、列数が0、行が不完全、型不一致、非有限値の場合は書き込まずにfalseを返します。読み取り専用列も初期化でき、Undoには記録されません。
+
 `load_data_json` には `{row, col, value}` の配列をJSON文字列で渡します。`set_cells_batch` は `[row, col, kind, value]` の配列をJSONで受け取ります。種別は0が空欄、1が文字列、2が数値、3が真偽値です。一括読み込みでは不正な項目がスキップされる場合があります。`is_range_loaded` は両端を含む範囲に格納済みのセルが1つでもあるかを調べます。
 
 `get_cell_value` は数式を含む元の文字列、`display_value` は書式適用後の計算結果を返します。`set_cell_value` は入力を検証し、不正な値を無視します。`set_cell_value_no_undo` は読み取り専用列も初期化できます。`get_dimensions()` は `[行数, 列数]`、`get_cell_edit_rect` はCanvas上の `[x, y, 幅, 高さ]` をpxで返します。
@@ -161,6 +163,7 @@ get_dimensions(): Uint32Array;
 is_editing(): boolean;
 is_range_loaded(start_row: number, end_row: number, start_col: number, end_col: number): boolean;
 load_data_json(data_json: string): void;
+load_numbers(start: number, col: number, width: number, values: Float64Array | number[]): boolean;
 row_count(): number;
 set_cell_value(row: number, col: number, value: string): void;
 set_cell_value_no_undo(row: number, col: number, value: string): void;
@@ -445,6 +448,8 @@ update_performance_metrics(): void;
 
 ## Playground
 
+Sheetflowと同じ `load_numbers` を使用できます。`load_at(start, col, json)` は指定した行・列から2次元のJSON配列を読み込みます。
+
 静的デモは `playground` 機能でビルドした `Playground` を使います。再ビルドは `bash build_playground.sh` です。DOM表示、合計行、売上の自動集計はデモ専用です。`load(start, json)` は指定行から2次元のJSON配列を読み込みます。保存値は `value`、表示値は `display_value` で取得します。
 
 ```js
@@ -502,6 +507,8 @@ is_cell_modified(row: number, col: number): boolean;
 is_row_pending(row: number): boolean;
 layout_action(redo: boolean): boolean;
 load(start: number, json: string): void;
+load_at(start: number, col: number, json: string): void;
+load_numbers(start: number, col: number, width: number, values: Float64Array | number[]): boolean;
 paste_range(rows: Uint32Array | number[], col: number, max_width: number, selected_height: number, selected_width: number, text: string): Uint32Array;
 pending_row_ids(): Uint32Array;
 range_stats(rows: Uint32Array | number[], col: number, width: number): Float64Array;

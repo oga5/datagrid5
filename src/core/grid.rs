@@ -291,6 +291,32 @@ impl Grid {
         }
     }
 
+    // Validate the entire numeric block before replacing any baselines.
+    pub fn load_numbers(&mut self, start: usize, col: usize, width: usize, values: &[f64]) -> bool {
+        if width == 0
+            || !values.len().is_multiple_of(width)
+            || start > self.rows
+            || values.len() / width > self.rows - start
+            || col > self.cols
+            || width > self.cols - col
+        {
+            return false;
+        }
+        for (r, row) in values.chunks_exact(width).enumerate() {
+            if row.iter().enumerate().any(|(c, v)| {
+                !v.is_finite() || self.cell_type(start + r, col + c) != Some(DataType::Number)
+            }) {
+                return false;
+            }
+        }
+        for (r, row) in values.chunks_exact(width).enumerate() {
+            for (c, &v) in row.iter().enumerate() {
+                self.set_value(start + r, col + c, CellValue::Number(v));
+            }
+        }
+        true
+    }
+
     pub fn modified_cells(&self) -> impl Iterator<Item = (usize, usize, &Cell)> {
         (0..self.rows).flat_map(move |row| {
             (0..self.cols).filter_map(move |col| {

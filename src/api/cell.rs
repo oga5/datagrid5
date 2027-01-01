@@ -2,6 +2,13 @@ use crate::*;
 
 #[wasm_bindgen]
 impl Sheetflow {
+    /// Load a row-major numeric rectangle without recording edits.
+    pub fn load_numbers(&mut self, start: usize, col: usize, width: usize, values: &[f64]) -> bool {
+        let loaded = self.grid.load_numbers(start, col, width, values);
+        self.needs_full_render |= loaded;
+        loaded
+    }
+
     /// Configure types on empty columns. Formats can be changed independently.
     pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
         let ok = self.grid.configure_column(col, json);

@@ -147,6 +147,8 @@ set_column_validation(col: number, pattern: string, message: string): void;
 
 ## Sheetflow · Loading and editing
 
+Use `load_numbers(start, col, width, values)` to initialize a rectangle of `number` cells from a row-major array. Specify the starting row, starting column and column count. Invalid bounds, zero width, incomplete rows, type mismatches or nonfinite numbers return false without writing. This initializes even read-only columns and creates no undo entry.
+
 `load_data_json` accepts an array of `{row, col, value}` records serialized as JSON. `set_cells_batch` takes JSON tuples `[row, col, kind, value]` with 0 for empty, 1 for text, 2 for number and 3 for boolean. Bulk operations can skip invalid entries. `is_range_loaded` checks whether any stored cell exists within the inclusive bounds.
 
 `get_cell_value` returns raw text, including formula expressions. `display_value` returns the formatted result. `set_cell_value` validates edits and ignores rejected values. `set_cell_value_no_undo` initializes data even in read-only columns. `get_dimensions()` returns `[rows, cols]`. `get_cell_edit_rect` returns `[x, y, width, height]` in canvas pixels.
@@ -161,6 +163,7 @@ get_dimensions(): Uint32Array;
 is_editing(): boolean;
 is_range_loaded(start_row: number, end_row: number, start_col: number, end_col: number): boolean;
 load_data_json(data_json: string): void;
+load_numbers(start: number, col: number, width: number, values: Float64Array | number[]): boolean;
 row_count(): number;
 set_cell_value(row: number, col: number, value: string): void;
 set_cell_value_no_undo(row: number, col: number, value: string): void;
@@ -445,6 +448,8 @@ update_performance_metrics(): void;
 
 ## Playground
 
+The same `load_numbers` method is available here. Use `load_at(start, col, json)` to load a JSON matrix at a row and column offset.
+
 The static demo uses `Playground` from the `playground` feature. Rebuild with `bash build_playground.sh`. Its DOM, aggregate row and sales projections belong to the demo. `load(start, json)` takes a JSON matrix beginning at the specified row. Use `value` for stored text and `display_value` for formatted text.
 
 ```js
@@ -502,6 +507,8 @@ is_cell_modified(row: number, col: number): boolean;
 is_row_pending(row: number): boolean;
 layout_action(redo: boolean): boolean;
 load(start: number, json: string): void;
+load_at(start: number, col: number, json: string): void;
+load_numbers(start: number, col: number, width: number, values: Float64Array | number[]): boolean;
 paste_range(rows: Uint32Array | number[], col: number, max_width: number, selected_height: number, selected_width: number, text: string): Uint32Array;
 pending_row_ids(): Uint32Array;
 range_stats(rows: Uint32Array | number[], col: number, width: number): Float64Array;

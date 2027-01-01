@@ -161,10 +161,24 @@ impl Playground {
         true
     }
     pub fn load(&mut self, start: usize, json: &str) -> Result<(), JsValue> {
+        self.load_at(start, 0, json)
+    }
+    pub fn load_numbers(&mut self, start: usize, col: usize, width: usize, values: &[f64]) -> bool {
+        self.grid.load_numbers(start, col, width, values)
+    }
+    pub fn load_at(&mut self, start: usize, col: usize, json: &str) -> Result<(), JsValue> {
         let data: Vec<Vec<serde_json::Value>> =
             serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        if start > self.grid.row_count()
+            || data.len() > self.grid.row_count() - start
+            || col > self.grid.col_count()
+            || data.iter().any(|r| r.len() > self.grid.col_count() - col)
+        {
+            return Err(JsValue::from_str("Data exceeds grid bounds"));
+        }
         for (r, row) in data.into_iter().enumerate() {
-            for (c, value) in row.into_iter().enumerate() {
+            for (offset, value) in row.into_iter().enumerate() {
+                let c = col + offset;
                 let cell = match value {
                     serde_json::Value::Number(n)
                         if self.grid.cell_type(start + r, c) == Some(DataType::Number) =>
@@ -826,6 +840,27 @@ mod tests {
         assert_eq!(p.value(1, 0), "new");
         assert!(p.insert_rows(0, 1));
         assert_eq!(p.value(0, 0), "");
+    }
+    #[test]
+    fn numeric_block_respects_types_and_bounds() {
+        let mut p = Playground::new(3, 6);
+        p.load_at(1, 1, r#"[["left"]]"#).unwrap();
+        assert!(p.load_numbers(1, 3, 2, &[1., 2., 3., 4.]));
+        assert_eq!(p.value(1, 1), "left");
+        assert_eq!(p.value(2, 4), "4");
+        assert!(!p.load_numbers(1, 3, 2, &[9., 8., 7., f64::NAN]));
+        assert!(!p.load_numbers(1, 3, 0, &[1.]));
+        assert!(!p.load_numbers(2, 3, 2, &[1., 2., 3., 4.]));
+        assert!(!p.load_numbers(1, 3, 2, &[1.]));
+        assert!(!p.load_numbers(1, 5, 2, &[1., 2.]));
+        assert_eq!(p.value(1, 3), "1");
+        assert!(p.configure_cell(2, 4, r#"{"data_type":"text"}"#));
+        assert!(!p.load_numbers(1, 3, 2, &[9., 8., 7., 6.]));
+        assert_eq!(p.value(1, 3), "1");
+        assert!(p.edit(1, 3, "10"));
+        assert!(p.load_numbers(1, 3, 1, &[20.]));
+        assert!(!p.is_cell_modified(1, 3));
+        assert_eq!(p.get_original_cell_value(1, 3), "20");
     }
     #[test]
     fn new_row_sales() {

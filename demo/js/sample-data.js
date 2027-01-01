@@ -41,7 +41,7 @@ const staffOptions = (() => {
 function staffChoices() {
   return staffOptions;
 }
-const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
+const { sample, sampleBatch, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
   (() => {
     const names = [
       "Nova Labs",
@@ -135,8 +135,7 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
       "更新日",
       ...Array.from(
         { length: 92 },
-        (_, i) =>
-          latestYear - Math.floor(i / 12) + "年" + (12 - (i % 12)) + "月",
+        (_, i) => latestYear - Math.floor(i / 12) + "年" + (12 - (i % 12)) + "月",
       ),
       "数量 (CW)",
       "単価 (CX)",
@@ -153,7 +152,8 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
     const currency = (n) => "¥" + fmt.format(n);
     const ROWS = 10000,
       COLS = 110;
-    function sample(i) {
+    const monthCount = 92;
+    function sampleHeader(i, months) {
       const k = i % names.length;
       let seed = i + 312;
       const rand = () =>
@@ -165,15 +165,14 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
       const change = [
         12.4, 8.2, -3.6, 18.7, -5.1, 6.9, 14.3, -2.8, 9.6, 4.2, -7.5,
       ][i % 11];
-      const months = [amount, Math.round(amount / (1 + change / 100))];
-      for (let m = 2; m < 92; m++)
-        months.push(
-          Math.round(
-            amount *
-              (1 +
-                (rand() - 0.5) * 0.33 -
-                Math.sign(change) * Math.min(m, 12) * 0.029),
-          ),
+      months[0] = amount;
+      months[1] = Math.round(amount / (1 + change / 100));
+      for (let m = 2; m < monthCount; m++)
+        months[m] = Math.round(
+          amount *
+            (1 +
+              (rand() - 0.5) * 0.33 -
+              Math.sign(change) * Math.min(m, 12) * 0.029),
         );
       return [
         names[k] + (i >= 20 ? " " + (Math.floor(i / 20) + 1) : ""),
@@ -181,10 +180,13 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
         statuses[i % 10],
         amount,
         change,
-        months.slice(0, 12).reduce((a, b) => a + b),
+        months.subarray(0, 12).reduce((a, b) => a + b),
         staff[i % 6],
         "2026-12-" + String(28 - (i % 28)).padStart(2, "0"),
-        ...months,
+      ];
+    }
+    function sampleTail(i) {
+      return [
         (i % 12) + 1,
         "1250.50",
         "=@CW*@CX",
@@ -198,8 +200,28 @@ const { sample, colors, marks, titles, latestYear, fmt, currency, ROWS, COLS } =
       ];
     }
 
+    function sample(i) {
+      const months = new Float64Array(monthCount);
+      return [...sampleHeader(i, months), ...months, ...sampleTail(i)];
+    }
+    function sampleBatch(start, count) {
+      const months = new Float64Array(count * monthCount);
+      const headers = [],
+        tail = [];
+      for (let i = 0; i < count; i++) {
+        headers.push(
+          sampleHeader(
+            start + i,
+            months.subarray(i * monthCount, (i + 1) * monthCount),
+          ),
+        );
+        tail.push(sampleTail(start + i));
+      }
+      return { headers, months, monthCount, tail };
+    }
     return {
       sample,
+      sampleBatch,
       colors,
       marks,
       titles,

@@ -7,7 +7,8 @@ async function start() {
   const money = { currency: "¥", grouping: true, decimals: 2 };
   const schema = {
     2: { data_type: "enum", choices: ["契約中", "商談中", "検討中", "休止中"] },
-    6: { data_type: "enum", choices: staffChoices },
+    // Sample rows share one list. Enable dynamic lookup for interactive edits below.
+    6: { data_type: "enum", choices: staffChoices() },
     7: { data_type: "date" },
     100: { data_type: "integer", format: { grouping: true } },
     101: { data_type: "decimal", scale: 2, format: money },
@@ -23,14 +24,23 @@ async function start() {
   for (const [col, options] of Object.entries(schema)) {
     configureGridColumn(data, Number(col), options);
   }
-  for (let i = 0; i < ROWS; i += 250) {
-    data.load(
-      i,
-      JSON.stringify(Array.from({ length: 250 }, (_, j) => sample(i + j))),
-    );
-    $("loading").querySelector("progress").value = i + 250;
-    if (i % 1000 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+  const progress = $("loading").querySelector("progress");
+  let lastYield = performance.now();
+  for (let i = 0; i < ROWS; i += 500) {
+    const count = Math.min(500, ROWS - i);
+    const { headers, months, monthCount, tail } = sampleBatch(i, count);
+    data.load(i, JSON.stringify(headers));
+    if (!data.load_numbers(i, firstMonth, monthCount, months))
+      throw Error("Invalid monthly data");
+    data.load_at(i, firstMonth + monthCount, JSON.stringify(tail));
+    progress.value = i + count;
+    if (i + count < ROWS && performance.now() - lastYield >= 16) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      lastYield = performance.now();
+    }
   }
+  if (!data.set_choice_provider(6, staffChoices))
+    throw Error("Invalid staff column");
   model = data;
   applyDateFormat();
   filter();

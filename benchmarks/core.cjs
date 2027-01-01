@@ -3,7 +3,12 @@
 const { readFileSync } = require("node:fs");
 const { createHash } = require("node:crypto");
 const { performance } = require("node:perf_hooks");
-const source = readFileSync(process.argv[2] || "demo/engine.js", "utf8");
+// --numeric passes the 92 monthly columns as one row-major block per batch.
+const numeric = process.argv.includes("--numeric");
+const source = readFileSync(
+  process.argv.slice(2).find((arg) => arg !== "--numeric") || "demo/engine.js",
+  "utf8",
+);
 const { wasm_bindgen, engineBytes } = new Function(
   source + "\nreturn {wasm_bindgen,engineBytes}",
 )();
@@ -12,11 +17,16 @@ const sample = new Function(
 )();
 const digest = createHash("sha256");
 const rows = Uint32Array.from({ length: 10000 }, (_, i) => i);
-const batches = Array.from({ length: 40 }, (_, i) =>
-  JSON.stringify(
-    Array.from({ length: 250 }, (_, j) => sample(i * 250 + j).slice(0, 100)),
-  ),
-);
+const batches = Array.from({ length: 40 }, (_, i) => {
+  const data = Array.from({ length: 250 }, (_, j) =>
+    sample(i * 250 + j).slice(0, 100),
+  );
+  if (!numeric) return { json: JSON.stringify(data) };
+  return {
+    json: JSON.stringify(data.map((row) => row.slice(0, 8))),
+    months: Float64Array.from(data.flatMap((row) => row.slice(8))),
+  };
+});
 function measure(label, run, output = (x) => x) {
   const times = [];
   for (let i = 0; i < 9; i++) {
@@ -40,7 +50,11 @@ function measure(label, run, output = (x) => x) {
     "create+load",
     () => {
       g = new wasm_bindgen.Playground(rows.length, 100);
-      batches.forEach((json, i) => g.load(i * 250, json));
+      batches.forEach(({ json, months }, i) => {
+        g.load(i * 250, json);
+        if (months && !g.load_numbers(i * 250, 8, 92, months))
+          throw Error("Numeric load failed");
+      });
       return g.value(9999, 99);
     },
     (value, i) => {
