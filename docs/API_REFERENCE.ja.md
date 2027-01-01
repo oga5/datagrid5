@@ -1,701 +1,524 @@
 # Sheetflow APIリファレンス
 
-Sheetflow WebAssemblyグリッドコントロールの完全なAPIドキュメント
+[English](API_REFERENCE.md) · [README](../README.ja.md) · [デモ](https://sheetflow-playground.oga5.workers.dev/)
 
-[English version](./API_REFERENCE.md)
+ブラウザーの入力操作を含むグリッドには **DataGridWrapper** を使います。データ操作には `table.getGrid()` で取得した **Sheetflow** を使います。静的デモは専用のデータモデル **Playground** を使います。
 
-## 目次
+- [DataGridWrapper](#wrapper)
+- [Sheetflow · 生成と終了](#start)
+- [Sheetflow · 列とセルの設定](#schema)
+- [Sheetflow · データの読み込みと編集](#data)
+- [Sheetflow · 変更の追跡と履歴](#changes)
+- [Sheetflow · 行と列の操作](#rows)
+- [Sheetflow · 選択とクリップボード](#range)
+- [Sheetflow · 並べ替えと絞り込み](#sort)
+- [Sheetflow · 検索と置換](#search)
+- [Sheetflow · レイアウトとスクロール](#layout)
+- [Sheetflow · セルの装飾](#style)
+- [Sheetflow · 入力とコンテキストメニュー](#events)
+- [Sheetflow · データの受け渡し](#export)
+- [Sheetflow · 描画と診断](#render)
+- [Playground](#play)
 
-- [DataGridWrapperでのクイックスタート](#datagridwrapperでのクイックスタート)
-- [DataGridWrapper API](#datagridwrapper-api)
-- [低レベル Sheetflow API](#低レベル-datagrid-api)
-  - [初期化](#初期化)
-  - [グリッド設定](#グリッド設定)
-  - [データ管理](#データ管理)
-  - [レンダリング](#レンダリング)
-  - [イベント処理](#イベント処理)
-  - [編集](#編集)
-  - [選択](#選択)
-  - [検索と置換](#検索と置換)
-  - [ソートとフィルタ](#ソートとフィルタ)
-  - [スタイリング](#スタイリング)
-  - [元に戻す/やり直し](#元に戻すやり直し)
-  - [パフォーマンス](#パフォーマンス)
-  - [ワーカースレッド対応](#ワーカースレッド対応)
-  - [コンテキストメニュー](#コンテキストメニュー)
+<a id="wrapper"></a>
 
----
+## DataGridWrapper
 
-## DataGridWrapperでのクイックスタート
+READMEの手順でWeb用パッケージをビルドし、高さを指定した親要素にグリッドのコンテナを置きます。ラッパーには初期化済みのモジュール全体を渡します。ラッパーは2枚のCanvasを作成し、入力イベントを登録します。CanvasのIDは固定のため、同じページではラッパーを1つだけ使います。
 
-**DataGridWrapper** は推奨される高レベルAPIで、Sheetflowの使用を50-80%少ないコードで簡素化します：
+```js
+import init, * as wasm from "./pkg/sheetflow.js";
+import { DataGridWrapper } from "./www/datagrid5-wrapper.js";
 
-```javascript
-import init, { Sheetflow } from './pkg/sheetflow.js';
-
-// WASMを初期化
 await init();
-
-// 最小限の設定でラッパーを作成
-const wrapper = new DataGridWrapper('grid-container', Sheetflow, {
-    rows: 100,
-    cols: 10,
-    enableEditing: true  // オプション: セル編集を有効化
+const table = new DataGridWrapper("grid", wasm, {
+  rows: 100, cols: 5,
+  columns: [
+    { data_type: "text" },
+    { data_type: "integer", default_value: 1 },
+    { data_type: "decimal", scale: 2, format: { grouping: true, decimals: 2 } },
+    { data_type: "enum", choices: ["Open", "Closed"], default_value: "Open" },
+    { data_type: "multiline" }
+  ]
 });
-
-// データをロード
-const data = [
-    { row: 0, col: 0, value: "Hello" },
-    { row: 0, col: 1, value: "World" }
-];
-wrapper.loadData(data);
-
-// これだけ！ラッパーが以下を処理します：
-// - キャンバスのセットアップとDOM構造
-// - イベントハンドラー（マウス、キーボード、ホイール）
-// - 仮想スクロール
-// - リサイズ処理
-// - クリップボード操作（Ctrl+C/V/X）
-// - 必要に応じたレンダリング
+const grid = table.getGrid();
+grid.load_data_json(JSON.stringify([
+  { row: 0, col: 0, value: "Notebook" },
+  { row: 0, col: 1, value: 2 },
+  { row: 0, col: 2, value: "3.50" }
+]));
+table.render();
 ```
 
-**主な利点：**
-- ✅ キャンバスとDOMの自動セットアップ
-- ✅ 組み込みイベント処理
-- ✅ すぐに使える仮想スクロール
-- ✅ Excelライクなキーボードショートカット
-- ✅ レスポンシブなリサイズ対応
-- ✅ 手動レンダリングループ不要
+### オプション
 
----
+| オプション | 既定値 | 用途 |
+|---|---|---|
+| `rows`, `cols` | 100, 26 | 初期行数と列数 |
+| `columns` | — | 列順の設定配列。省略する列には `null` を指定。 |
+| `enableEditing`, `enableVirtualScroll` | `true` | セル編集と仮想スクロール |
+| `blurBehavior`, `saveOnScroll` | `"save"`, `true` | フォーカス移動時の処理（`save` / `cancel`）とスクロール時の保存 |
+| `rowDeletion` | `"pending"` | 行メニューで即時削除する場合は `"immediate"`。 |
+| `frozenBottomRows`, `maxRowHeight` | 0, 160 | 下側の固定行数と自動拡張の上限（px） |
+| `debug` | `false` | デバッグログ |
 
-## DataGridWrapper API
+### ラッパーのメソッド
 
-### コンストラクター
+- `getCellValue(row, col)` は文字列を返します。`setCellValue(row, col, text)` は値を設定して再描画を予約します。
+- `getSelectedCell()` は `[row, col]` または `null`、`getSelectedCells()` は座標ペアの配列を返します。
+- `startCellEdit(row, col, initialValue = null)` で編集を開始し、`endCellEdit(save = false, moveDown = false, moveRight = false, moveLeft = false)` で終了します。保存には第1引数に `true` を渡します。
+- `copy()`、`cut()`、`paste(tsvData)` は選択範囲を対象にします。貼り付けの引数を省略するとクリップボードを読みます。
+- 履歴の操作は `undo()`、`redo()`、可否の確認は `canUndo()`、`canRedo()`、履歴の消去は `clearUndoHistory()`、`clearRedoHistory()` を使います。
+- `setScroll(x, y)` はpx単位です。`getViewportInfo()` は `[width, height, scrollY, scrollX]` を返します。
+- グリッドを直接操作して内容のサイズが変わった場合、仮想スクロールが有効なら `updateVirtualScrollSize()` を呼びます。`render()` は次のフレームで、`renderNow()` は直ちに描画します。`destroy()` でUIとイベント登録を解除します。
 
-```javascript
-new DataGridWrapper(containerId, Sheetflow, options)
+コンテナで `celleditstart`、`celleditend`、`choiceerror`、`gridcopy`、`gridcut`、`gridpaste`、`gridpasteerror`、`rowinserterror`、`gridcontextmenu` を受け取れます。詳細は `event.detail` に入ります。`gridcontextmenu` で `preventDefault()` を呼ぶと標準メニューを抑止できます。
+
+<a id="start"></a>
+
+## Sheetflow · 生成と終了
+
+以下はJavaScriptから呼び出せるメソッドのTypeScript宣言です。特記しない限り行・列は0始まりです。JSONは文字列で受け渡し、型付き配列はそのまま扱います。以下の例では冒頭の `grid` と `table` を使います。
+
+直接使う場合、既存のCanvasのIDを `new wasm.Sheetflow(...)` に渡します。`wasm.Sheetflow.from_container("grid", JSON.stringify(options))` ならコンテナ内にCanvasを生成します。イベントの登録と `render()` の呼び出しはアプリ側で行います。直接生成したインスタンスは使用後に `free()` で解放します。
+
+`from_container` の設定項目は `rows`、`cols`、`width`、`height`、`columns`、`dense`、`readonly`、`frozen_rows`、`frozen_cols`、`frozen_bottom_rows`、`show_headers`、`show_grid_lines`、`enable_context_menu`、`enable_row_selection`、`enable_col_selection`、`alternate_row_colors`、`row_header_width`、`col_header_height` です。`dense: false` で疎なストレージを使います。
+
+```ts
+constructor(webgl_canvas_id: string, text_canvas_id: string, rows: number, cols: number);
+free(): void;
+static from_container(container_id: string, options_json: string): Sheetflow;
 ```
 
-**パラメータ:**
-- `containerId: string` - コンテナdivのID
-- `Sheetflow: class` - WASMからのDataGridクラス
-- `options: object` - 設定オプション
+<a id="schema"></a>
 
-**オプション:**
-```typescript
-interface WrapperOptions {
-    rows: number;              // 行数
-    cols: number;              // 列数
-    width?: number;            // 初期幅（デフォルト: コンテナ幅）
-    height?: number;           // 初期高さ（デフォルト: コンテナ高さ）
-    enableEditing?: boolean;   // セル編集を有効化（デフォルト: false）
-    columns?: ColumnConfig[];  // 列設定
-    frozen_rows?: number;      // 固定行（デフォルト: 0）
-    frozen_cols?: number;      // 固定列（デフォルト: 0）
-}
-```
+## Sheetflow · 列とセルの設定
 
-### メソッド
+型、選択肢、小数桁数はデータの読み込み前に設定します。値が入った列で型を変更したり、選択肢や小数桁数を指定したりすると `false` が返ります。初期値、表示書式、読み取り専用設定は後から変更できます。`configure_cell` では項目ごとに上書きでき、同時に `value` も指定できます。上書き項目に `null` を渡すと列設定に戻ります。設定後は戻り値で成否を確認してください。
 
-#### `loadData(data)`
-グリッドデータをロード
-```javascript
-wrapper.loadData([
-    { row: 0, col: 0, value: "テキスト" },
-    { row: 0, col: 1, value: 123 }
-]);
-```
-
-#### `setCellValue(row, col, value)`
-個別のセル値を設定
-```javascript
-wrapper.setCellValue(0, 0, "新しい値");
-```
-
-#### `getCellValue(row, col)`
-セル値を取得
-```javascript
-const value = wrapper.getCellValue(0, 0);
-```
-
-#### `resize(width, height)`
-グリッドをリサイズ
-```javascript
-wrapper.resize(1000, 600);
-```
-
-#### `setZebraColor(color)`
-交互の行のゼブラストライプ色を設定
-```javascript
-wrapper.setZebraColor(0xF5F5F5FF); // ライトグレー
-```
-
-#### `destroy()`
-リソースをクリーンアップ
-```javascript
-wrapper.destroy();
-```
-
-### 組み込み機能
-
-**キーボードショートカット:**
-- `Ctrl+C` - 選択したセルをコピー
-- `Ctrl+X` - 選択したセルをカット
-- `Ctrl+V` - クリップボードから貼り付け
-- 矢印キー - セル間を移動
-- `Shift+矢印` - 選択範囲を拡張
-- `Enter` - 編集開始（有効化されている場合）
-- `Escape` - 編集をキャンセル
-
-**マウス操作:**
-- クリック - セルを選択
-- ドラッグ - 範囲選択
-- Shift+クリック - 選択範囲を拡張
-- Ctrl+クリック - 複数選択
-- ダブルクリック - 編集開始（有効化されている場合）
-- ホイール - グリッドをスクロール
-- 列/行の境界をドラッグ - サイズ変更
-
-**クリップボード:**
-- TSV（タブ区切り値）形式
-- Excel/Googleスプレッドシートと互換
-- 範囲のコピー/貼り付けをサポート
-
----
-
-## 低レベル Sheetflow API
-
-高度な使用例では、低レベルSheetflow APIを直接使用できます。**注意:** ほとんどのユーザーはDataGridWrapperを使用すべきです。
-
-### 初期化
-
-#### `Sheetflow.from_container(container_id, options_json)`
-
-コンテナdivから新しいDataGridインスタンスを作成します。
-
-既定のDense方式は全セル分のメモリを最初に確保し、行IDと列番号で直接セルを参照します。空欄の多い表ではJSONに `"dense": false` を指定すると疎な保存方式を選べます。行の挿入・削除では既存の領域を維持し、追加行の値のみを疎な形式で保存します。列の追加・削除や表のサイズ変更時は疎な保存方式に切り替わり、変換中は一時的にメモリ使用量が増えます。並べ替えや列幅変更では切り替わりません。
-
-日付列の表示・編集書式は `format.date` で指定します。既定の `YYYY-MM-DD` に加え、`YYYY/MM/DD`、`YYYY.MM.DD`、`YYYYMMDD` を使用できます。入力と貼り付けには4書式すべてを使用できます。内部値は常に `YYYY-MM-DD` です。
+| `data_type` | 入力 |
+|---|---|
+| `text`, `multiline` | 文字列、またはLFで改行する複数行テキスト |
+| `integer`, `number`, `decimal` | 整数、有限の浮動小数点数、固定小数。小数の `scale` は既定で2。 |
+| `date` | `YYYY-MM-DD`, `YYYY/MM/DD`, `YYYY.MM.DD`, `YYYYMMDD` |
+| `time`, `datetime` | `09:30`, `09:30:00`, `2028-02-29T09:30:00` |
+| `boolean` | `true`, `false`, `1`, `0` |
+| `enum` | `choices` の候補に含まれる文字列 |
+| `formula` | 数値セルを参照する四則演算。例は `=B1*C1`、現在行の参照は `=@B*@C`。 |
 
 ```js
-grid.configure_column(7, JSON.stringify({ data_type: "date", format: { date: "YYYY/MM/DD" } }));
-```
-
-**パラメータ:**
-- `container_id: string` - コンテナdiv要素のID
-- `options_json: string` - グリッド設定を含むJSON文字列
-
-**戻り値:** `Sheetflow` インスタンス
-
-**例:**
-```javascript
-const options = {
-    rows: 100,
-    cols: 10,
-    width: 800,
-    height: 600,
-    columns: [
-        {
-            display_name: "ID",
-            internal_name: "id",
-            width: 60,
-            data_type: "number",
-            editable: false
-        }
-    ],
-    frozen_rows: 1,
-    frozen_cols: 0,
-    readonly: false
-};
-
-const grid = Sheetflow.from_container('my-grid', JSON.stringify(options));
-```
-
-#### `new Sheetflow(webgl_canvas_id, text_canvas_id, rows, cols)`
-
-明示的なキャンバスIDで新しいDataGridインスタンスを作成します（レガシーメソッド）。
-
-**パラメータ:**
-- `webgl_canvas_id: string` - WebGLキャンバス要素のID
-- `text_canvas_id: string` - テキストオーバーレイキャンバス要素のID
-- `rows: number` - 行数
-- `cols: number` - 列数
-
-**戻り値:** `Sheetflow` インスタンス
-
----
-
-### グリッド設定
-
-#### 下側の固定行
-
-`Sheetflow.from_container` の `frozen_bottom_rows` またはラッパーの `frozenBottomRows` で指定します。初期値は0です。実行中は `set_frozen_bottom_rows(count)` で変更し、`get_frozen_bottom_rows()` で設定値を取得します。固定位置には表の末尾から画面に収まる行を表示します。
-
-デモの `applySettings({ fixedBottom: 1 })` は合計行だけを固定します。2なら末尾のデータ1行も固定します。0は固定解除です。合計行はデモが追加する読み取り専用の行で、検索とフィルターを通過した全件を集計します。
-
-#### 列設定オプション
-
-```typescript
-interface ColumnConfig {
-    display_name: string;      // ヘッダーの表示名
-    internal_name: string;     // 一意の内部識別子
-    width: number;             // 列幅（ピクセル）
-    data_type: "text" | "number" | "date" | "boolean";
-    editable: boolean;         // セルを編集可能か
-    visible: boolean;          // 列が表示されるか
-    sortable: boolean;         // 列をソート可能か
-    filterable: boolean;       // 列をフィルタ可能か
-}
-```
-
-#### グリッドオプション
-
-```typescript
-interface GridOptions {
-    rows: number;              // 行数
-    cols: number;              // 列数
-    width: number;             // グリッド幅（ピクセル）
-    height: number;            // グリッド高さ（ピクセル）
-    columns?: ColumnConfig[];  // 列設定
-
-    // 固定ペイン
-    frozen_rows?: number;      // 固定行数（デフォルト: 0）
-    frozen_cols?: number;      // 固定列数（デフォルト: 0）
-
-    // 表示オプション
-    show_headers?: boolean;    // 行/列ヘッダーを表示（デフォルト: true）
-    show_grid_lines?: boolean; // グリッド線を表示（デフォルト: true）
-    alternate_row_colors?: boolean; // 交互の行色（デフォルト: false）
-
-    // インタラクション
-    readonly?: boolean;        // 読み取り専用モード（デフォルト: false）
-    enable_context_menu?: boolean; // コンテキストメニューを有効化（デフォルト: true）
-    enable_row_selection?: boolean; // 行選択を有効化（デフォルト: true）
-    enable_col_selection?: boolean; // 列選択を有効化（デフォルト: true）
-
-    // ヘッダー寸法
-    row_header_width?: number; // 行ヘッダー幅（デフォルト: 60）
-    col_header_height?: number; // 列ヘッダー高さ（デフォルト: 30）
-}
-```
-
----
-
-#### セル単位の設定と読み取り専用
-
-列を既定として、`configure_cell(row, col, json)` で個別設定を上書きできます。行と列は0始まりで、ソートした後も設定は元のデータに付随します。次の例では数値列の3行目だけを合計式にします。
-
-```js
-grid.configure_column(1, JSON.stringify({ data_type: "number" }));
-grid.set_cell_value(0, 1, "1200");
-grid.set_cell_value(1, 1, "800");
-grid.configure_cell(2, 1, JSON.stringify({
-  data_type: "formula", value: "=B1+B2",
-  format: { currency: "¥", grouping: true, decimals: 0 },
-  readonly: true
+grid.configure_column(2, JSON.stringify({
+  format: { currency: "$", grouping: true, decimals: 2 }
 }));
-grid.set_column_readonly(1, true);
-grid.configure_cell(0, 1, '{"readonly":false}');
-grid.configure_cell(0, 1, '{"readonly":null}');
+grid.configure_cell(0, 4, JSON.stringify({
+  data_type: "formula", value: "=@B*@C", readonly: true
+}));
+table.render();
 ```
 
-- `data_type`、`format`、`readonly`、`scale`、`choices` は独立して指定します。省略すると現設定を維持し、`null` で列設定に戻ります。`format` はオブジェクト単位で置き換えます。
-- `value` を省略すると現在値を使います。型変更時に変換できない場合は `false` を返し、設定も値も変更しません。数式の参照先は表内の位置です。
-- `readonly` は列定義でも使用できます。セルの明示指定が列より優先され、表全体が読み取り専用なら編集できません。読み取り専用はユーザーの編集を制御します。初期ロード用の `set_cell_value_no_undo` は保護セルにも書き込めます。
-- `cell_settings(row,col)` は上書き設定のJSON、`cell_type(row,col)` は有効な型、`can_edit(row,col)` は編集可否、`column_readonly(col)` は列の保護状態を返します。`configure_cell` と `set_column_readonly` はUndo・Redoに対応します。
+`format.percent` は表示用に値を100倍します。`format.date` は表の日付書式から選びます。日付の保存形式はISOです。セルの `readonly` は列設定に優先します。実際の編集可否は `can_edit` で確認します。列の入力検証にはRustの正規表現を使います。
 
-### データ管理
+ラッパーでは `choiceEditor: "combo"` または `"dialog"` と、同期関数 `choices: ({row, col, rowId}) => ["A", "B"]` が使えます。低レベルのプロバイダーには `(row, col, rowId)` の3引数を渡します。`column_choices` は固定候補をJSONで、`cell_choices` はセル設定やコールバックを反映した候補を配列で返します。
 
-#### `load_data_json(data_json)`
-
-JSONからグリッドデータをロード
-
-**パラメータ:**
-- `data_json: string` - セルデータのJSON配列
-
-**形式:**
-```javascript
-const data = [
-    { row: 0, col: 0, value: "テキスト" },
-    { row: 0, col: 1, value: 123.45 },
-    { row: 0, col: 2, value: "2024-01-15" }, // 日付
-    { row: 0, col: 3, value: true }          // 真偽値
-];
-
-grid.load_data_json(JSON.stringify(data));
+```ts
+can_edit(row: number, col: number): boolean;
+cell_choices(row: number, col: number): Array<any>;
+cell_settings(row: number, col: number): string;
+cell_type(row: number, col: number): string;
+clear_column_validation(col: number): void;
+column_choices(col: number): string;
+column_default(col: number): string;
+column_readonly(col: number): boolean;
+column_type(col: number): string;
+configure_cell(row: number, col: number, json: string): boolean;
+configure_column(col: number, json: string): boolean;
+get_all_column_editable_status(): string;
+get_column_validation(col: number): string;
+has_cell_settings(row: number, col: number): boolean;
+is_column_editable(col: number): boolean;
+set_choice_provider(col: number, provider: Function): boolean;
+set_column_editable(col: number, editable: boolean): void;
+set_column_name(col: number, name: string): void;
+set_column_readonly(col: number, readonly: boolean): void;
+set_column_validation(col: number, pattern: string, message: string): void;
 ```
 
-#### `set_cell_value(row, col, value)`
+<a id="data"></a>
 
-単一セルの値を設定
+## Sheetflow · データの読み込みと編集
 
-**パラメータ:**
-- `row: number` - 行インデックス（0ベース）
-- `col: number` - 列インデックス（0ベース）
-- `value: string` - セル値（列タイプに基づいて自動変換）
+`load_data_json` には `{row, col, value}` の配列をJSON文字列で渡します。`set_cells_batch` は `[row, col, kind, value]` の配列をJSONで受け取ります。種別は0が空欄、1が文字列、2が数値、3が真偽値です。一括読み込みでは不正な項目がスキップされる場合があります。`is_range_loaded` は両端を含む範囲に格納済みのセルが1つでもあるかを調べます。
 
-#### `get_cell_value(row, col)`
+`get_cell_value` は数式を含む元の文字列、`display_value` は書式適用後の計算結果を返します。`set_cell_value` は入力を検証し、不正な値を無視します。`set_cell_value_no_undo` は読み取り専用列も初期化できます。`get_dimensions()` は `[行数, 列数]`、`get_cell_edit_rect` はCanvas上の `[x, y, 幅, 高さ]` をpxで返します。
 
-セルの値を取得
-
-**パラメータ:**
-- `row: number` - 行インデックス
-- `col: number` - 列インデックス
-
-**戻り値:** `string` - セル値
-
-#### `get_dimensions()`
-
-グリッドの寸法を取得
-
-**戻り値:** `[number, number]` - [行数, 列数]
-
-#### `clear_all()`
-
-すべてのセルデータをクリア
-
----
-
-### レンダリング
-
-#### `render()`
-
-グリッドをレンダリングします。DataGridWrapperを使用していない場合、データや設定を変更した後に呼び出してください。
-
-**例:**
-```javascript
-// 変更を加える
-grid.set_cell_value(0, 0, "更新済み");
-
-// 変更をレンダリング
-grid.render();
+```ts
+col_count(): number;
+display_value(row: number, col: number): string;
+end_edit(): void;
+get_cell_edit_rect(row: number, col: number): Float32Array;
+get_cell_value(row: number, col: number): string;
+get_dimensions(): Uint32Array;
+is_editing(): boolean;
+is_range_loaded(start_row: number, end_row: number, start_col: number, end_col: number): boolean;
+load_data_json(data_json: string): void;
+row_count(): number;
+set_cell_value(row: number, col: number, value: string): void;
+set_cell_value_no_undo(row: number, col: number, value: string): void;
+set_cells_batch(cells_data_json: string): void;
+start_edit(row: number, col: number): boolean;
+update_cell_value(row: number, col: number, value: string): void;
 ```
 
-**注意:** DataGridWrapperは自動的にレンダリングを処理します - ラッパーを使用する場合はこのメソッドを呼び出す必要はありません。
+<a id="changes"></a>
 
-#### `resize(width, height)`
+## Sheetflow · 変更の追跡と履歴
 
-グリッドをリサイズ
-
-**パラメータ:**
-- `width: number` - 新しい幅（ピクセル）
-- `height: number` - 新しい高さ（ピクセル）
-
----
-
-### イベント処理
-
-**注意:** DataGridWrapperはすべてのイベントを自動的に処理します。これらのメソッドは低レベルの使用のみを対象としています。
-
-#### `handle_wheel(delta_x, delta_y)`
-
-スクロール用のマウスホイールイベントを処理
-
-**パラメータ:**
-- `delta_x: number` - 水平スクロールデルタ
-- `delta_y: number` - 垂直スクロールデルタ
-
-#### `handle_mouse_down_at_with_modifiers(x, y, shift, ctrl)`
-
-修飾キー付きのマウスダウンイベントを処理
-
-**パラメータ:**
-- `x: number` - X座標
-- `y: number` - Y座標
-- `shift: boolean` - Shiftキーが押されている
-- `ctrl: boolean` - Ctrl/Cmdキーが押されている
-
-#### `handle_mouse_up(x, y)`
-
-マウスアップイベントを処理
-
-#### `handle_mouse_move(event)`
-
-マウス移動イベントを処理
-
-#### `handle_keyboard_with_modifiers_key(key, ctrl, shift)`
-
-修飾キー付きのキーボードイベントを処理
-
-**パラメータ:**
-- `key: string` - キー文字列（例: "ArrowDown", "Enter"）
-- `ctrl: boolean` - Ctrl/Cmdキーが押されている
-- `shift: boolean` - Shiftキーが押されている
-
-**サポートされているキー:**
-- 矢印キー: ナビゲーション
-- Shift+矢印: 範囲選択
-- Delete: セルをクリア
-- Enter: 編集開始
-- Escape: 編集をキャンセル
-- Page Up/Down: ページナビゲーション
-- Home/End: 開始/終了にジャンプ
-
-#### `handle_context_menu(event)`
-
-コンテキストメニュー（右クリック）イベントを処理
-
-**パラメータ:**
-- `event: MouseEvent` - マウスイベント
-
-**戻り値:** `string` - コンテキスト情報を含むJSON
-
----
-
-### 編集
-
-#### `start_edit(row, col)`
-
-セルの編集を開始
-
-**パラメータ:**
-- `row: number` - 行インデックス
-- `col: number` - 列インデックス
-
-#### `end_edit()`
-
-編集を停止して変更を保存
-
-#### `is_editing()`
-
-現在編集中かどうかをチェック
-
-**戻り値:** `boolean`
-
----
-
-### 選択
-
-#### `select_cell(row, col)`
-
-単一セルを選択
-
-**パラメータ:**
-- `row: number` - 行インデックス
-- `col: number` - 列インデックス
-
-#### `get_selected_range()`
-
-選択されたセル範囲を取得
-
-**戻り値:** `[number, number, number, number]` - [start_row, start_col, end_row, end_col]
-
----
-
-### 検索と置換
-
-#### `search(query, case_sensitive, whole_word, use_regex)`
-
-グリッド内のテキストを検索
-
-**パラメータ:**
-- `query: string` - 検索クエリ
-- `case_sensitive: boolean` - 大文字小文字を区別
-- `whole_word: boolean` - 単語全体のみマッチ
-- `use_regex: boolean` - 正規表現を使用
-
-**戻り値:** `number` - 見つかったマッチの数
-
-#### `find_next()`
-
-次の検索結果に移動
-
-**戻り値:** `boolean` - マッチが見つかった場合true
-
-#### `find_previous()`
-
-前の検索結果に移動
-
-**戻り値:** `boolean` - マッチが見つかった場合true
-
----
-
-### ソートとフィルタ
-
-#### `sort_by_column(col, ascending)`
-
-単一列でソート
-
-**パラメータ:**
-- `col: number` - 列インデックス
-- `ascending: boolean` - ソート方向
-
-#### `filter_by_column(col, predicate)`
-
-列の値で行をフィルタ
-
-**パラメータ:**
-- `col: number` - 列インデックス
-- `predicate: string` - フィルタ述語（テキストマッチ）
-
----
-
-### スタイリング
-
-#### `set_cell_bg_color(row, col, color)`
-
-セルの背景色を設定
-
-**パラメータ:**
-- `row: number` - 行インデックス
-- `col: number` - 列インデックス
-- `color: number` - u32としてのRGBA色（0xRRGGBBAA）
-
-**例:**
-```javascript
-// ライトブルーの背景を設定
-grid.set_cell_bg_color(0, 0, 0xADD8E6FF);
-```
-
-#### `set_cell_fg_color(row, col, color)`
-
-セルの前景（テキスト）色を設定
-
-#### `set_cell_font_style(row, col, bold, italic)`
-
-セルのフォントスタイルを設定
-
-**パラメータ:**
-- `row: number` - 行インデックス
-- `col: number` - 列インデックス
-- `bold: boolean` - 太字テキスト
-- `italic: boolean` - イタリックテキスト
-
----
-
-### 元に戻す/やり直し
-
-#### `undo()`
-
-最後のアクションを元に戻す
-
-**戻り値:** `boolean` - 元に戻すが実行された場合true
-
-#### `redo()`
-
-最後に元に戻したアクションをやり直す
-
-**戻り値:** `boolean` - やり直しが実行された場合true
-
----
-
-### パフォーマンス
-
-#### `get_render_time()`
-
-最後のフレームのレンダリング時間を取得
-
-**戻り値:** `number` - レンダリング時間（ミリ秒）
-
-#### `reserve_capacity(expected_cells)`
-
-パフォーマンス向上のためメモリ容量を予約
-
-**パラメータ:**
-- `expected_cells: number` - 予想されるセル数
-
----
-
-### ワーカースレッド対応
-
-#### `export_grid_data_json()`
-
-ワーカー処理用にすべてのグリッドデータをJSONとしてエクスポート
-
-**戻り値:** `string` - セルデータのJSON配列
-
-#### `import_worker_result(result_json)`
-
-ワーカーから処理されたデータをインポート
-
-**パラメータ:**
-- `result_json: string` - ワーカーからのJSON配列
-
-**戻り値:** `number` - 更新されたセルの数
-
----
-
-### コンテキストメニュー
-
-#### `execute_row_operation(operation, row)`
-
-行のコンテキストメニュー操作を実行
-
-**パラメータ:**
-- `operation: string` - 操作名
-- `row: number` - 行インデックス
-
-**操作:**
-- `"insert_row_above"` - 上に行を挿入
-- `"insert_row_below"` - 下に行を挿入
-- `"delete_row"` - 行を削除
-- `"copy_row"` - 行をクリップボードにコピー
-- `"cut_row"` - 行をクリップボードにカット
-
----
-
-### その他のメソッド
-
-#### 行/列操作
-
-行番号を右クリックして挿入・削除します。Shift＋クリックで選択した行の数だけ先頭行の上に挿入します。ラッパーとデモの `rowDeletion` には `"pending"`（既定）または `"immediate"` を指定できます。追加行はどちらでも即時削除します。予約は初期行のIDに紐づき、並べ替え後も維持されます。モード変更だけでは予約を確定しません。ラッパーの独自メニューを使う場合は `gridcontextmenu` イベントで `preventDefault()` を呼びます。
-
-- `insert_rows(index, count)` で指定位置に空行を挿入します。
-- `delete_selected_rows(indices, defer)` は0始まりの行位置の `Uint32Array` を受け取ります。`true` で初期行を削除予約、`false` で全対象を即時削除します。
-- `cancel_row_deletion(indices)` で予約を取り消します。`is_added_row(row)` と `is_row_pending(row)` は行位置で照会し、`pending_row_ids()` は予約中の初期行のID一覧を返します。
-- `insert_row(index)` - 新しい行を挿入
-- `delete_row(index)` - 行を削除
-- `insert_column(index)` - 新しい列を挿入
-- `delete_column(index)` - 列を削除
-- `set_col_width(col, width)` - 列幅を設定
-- `set_row_height(row, height)` - 行高を設定
-
-#### 固定
-
-- `freeze_rows(count)` - 上部の行を固定
-- `freeze_columns(count)` - 左側の列を固定
-
-#### ビューポート
-
-- `scroll_to(row, col)` - セルにスクロール
-- `set_scroll(x, y)` - スクロール位置を設定
-- `get_viewport_info_array()` - ビューポート情報を取得
-
----
-
-実用的な例については、[examples](../examples/)ディレクトリを参照してください。
-
-## 変更セルと初期値
-
-Sheetflow と Playground では、初期値と現在の値を型も含めて比較します。初期値に戻ると強調表示が消えます。書式だけの変更は対象外です。
-
-- `is_cell_modified(row, col)` で変更の有無を確認できます。
-- `get_original_cell_value(row, col)` は書式適用前の初期値を文字列で返します。未変更なら現在値、空セルなら空文字です。
-- `get_modified_cell_count()` と `get_modified_cells_json()` は全行を走査します。JSON 配列の各要素には 0 始まりの row、col、並べ替えで変わらない row_id、文字列の original_value、value、型名の original_type、type が含まれます。空セルの型は null です。
-
-Sheetflow の一括ロード、`set_cells_batch`、`set_cell_value_no_undo` は対象セルの初期値を設定します。保存後に `clear_all_modified_flags()` を呼ぶと、現在値が新しい基準になります。デモでは `applySettings({ modifiedColor: "#fff1b8" })` で色を指定できます。削除予約行は灰色を優先します。
-
-## 複数行テキスト
-
-列またはセルに `{"data_type":"multiline"}` を指定します。編集中は Alt＋Enter で改行し、Enter で確定、Esc でキャンセルします。改行は LF に統一します。自動折り返しは行数に含めません。
-
-表示対象の列のうち最も行数の多いセルに合わせて行高が変わります。最大行高の既定値は 160px です。上限を超えた場合も全文を保持し、表示時は先頭から収まる行だけを表示します。
-
-- デモでは「設定」→「レイアウト」→「最大行高」または `applySettings({maxHeight:120})` で設定します。通常の行高以上、480px 以下で指定できます。「メモ」列が複数行対応です。
-- Canvas 版ではラッパーの `maxRowHeight` または `grid.set_max_row_height(120)` で自動拡張の上限を指定します。元の行高が優先されます。
-
-## 行を挿入するときの初期値
-
-列設定の `default_value` は新しく挿入する全行に適用されます。既存の値、初期ロード、読み取り専用の設定は変わりません。挿入直後の値が変更判定の基準で、Redo でも挿入当時の値が復元されます。
+読み込みや初期化でセルの基準値が決まります。何度編集しても初期値は保持され、型と値が元に戻ると強調表示が消えます。書式だけの変更は対象外です。削除予約行の灰色が優先されます。
 
 ```js
-grid.configure_column(1, JSON.stringify({ default_value: "新規" }));
-grid.configure_column(2, JSON.stringify({ default_value: 0 }));
-grid.insert_rows(0, 2);
-grid.configure_column(1, JSON.stringify({ default_value: null }));
+table.setCellValue(0, 1, "5");
+const original = grid.get_original_cell_value(0, 1);
+const changes = JSON.parse(grid.get_modified_cells_json());
+const pending = Array.from(grid.pending_row_ids());
 ```
 
-列番号は 0 始まりです。`column_default(col)` は設定値を文字列で返します。空文字または null で解除し、省略すると現在の設定を維持します。型や固定の選択肢に合わない場合は `configure_column` が false を返します。動的な選択肢は行挿入時に全件検証し、失敗すると `insert_rows` は行を追加せず false を返します。
+差分の各要素には `row`、並べ替え後も変わらない `row_id`、`col`、文字列の `original_value` と `value`、型名の `original_type` と `type`（空欄はnull）が入ります。差分一覧と件数の取得は全体を走査します。保存成功後に `clear_all_modified_flags()` を呼ぶと現在値が新しい基準になります。削除予約は別に処理します。
 
-デモでは列ヘッダを右クリックして「新規行の初期値…」を選びます。`applySettings({columnDefaults: {1: "新規", 2: "検討中", 3: 0}})` でも指定できます。月間売上は最新月と共通で、前月比と売上推移は自動計算です。
+`undo()` と `redo()` は処理を適用できたかを返します。履歴にはセル編集、行の挿入と削除、列幅、ソート、フィルターが含まれます。`find_modified_cells()` は変更セルを検索し、最初の一致を選択します。
+
+```ts
+can_redo(): boolean;
+can_undo(): boolean;
+clear_all_modified_flags(): void;
+clear_redo_history(): void;
+clear_undo_history(): void;
+find_modified_cells(): number;
+get_modified_cell_count(): number;
+get_modified_cells_json(): string;
+get_original_cell_value(row: number, col: number): string;
+get_redo_count(): number;
+get_undo_count(): number;
+is_cell_modified(row: number, col: number): boolean;
+redo(): boolean;
+undo(): boolean;
+```
+
+<a id="rows"></a>
+
+## Sheetflow · 行と列の操作
+
+```js
+grid.configure_column(1, JSON.stringify({ default_value: 4 }));
+const inserted = grid.insert_rows(1, 2);
+grid.configure_column(1, JSON.stringify({ default_value: null }));
+table.updateVirtualScrollSize();
+table.render();
+```
+
+`index` の直前に挿入します。末尾に追加する場合は `row_count()` を渡します。挿入件数は1から現在の行数までで、空のグリッドには1行追加できます。`default_value` は読み取り専用列を含め新規行すべてに適用され、既存行は変わりません。nullまたは空文字で解除し、省略時は設定を維持します。`column_default` は文字列を返します。やり直しでは挿入当時の値を復元します。
+
+型や固定候補に合わない値は設定できません。動的な候補は挿入前に全行分を検証し、1件でも失敗すると `insert_rows` は行を追加せずfalseを返します。
+
+`delete_selected_rows([0, 1], true)` は初期行を削除予約し、追加行を即時削除します。`false` なら両方を即時削除します。`cancel_row_deletion` には行番号を渡します。`pending_row_ids` が返すのは固定IDです。`delete_rows` には行番号の配列をJSONで渡します。
+
+```ts
+cancel_row_deletion(rows: Uint32Array | number[]): boolean;
+delete_column(index: number): void;
+delete_empty_rows(): number;
+delete_row(index: number): void;
+delete_rows(indices_json: string): void;
+delete_selected_rows(rows: Uint32Array | number[], defer: boolean): boolean;
+insert_column(at_index: number): void;
+insert_row(at_index: number): void;
+insert_rows(index: number, count: number): boolean;
+is_added_row(row: number): boolean;
+is_row_empty(row: number): boolean;
+is_row_pending(row: number): boolean;
+pending_row_ids(): Uint32Array;
+```
+
+<a id="range"></a>
+
+## Sheetflow · 選択とクリップボード
+
+`get_selected_cell` は座標ペアのJSONまたは `undefined`、`get_selected_cells` は座標ペアの配列をJSONで返します。`copy_range` にはコピーしたい順に行番号を渡します。`range_stats` は `[空欄以外の件数, 数値件数, 合計, 平均]` を返します。`fill_text` は書き込みを行わずTSVを生成します。
+
+`paste_cells` にはタブ区切り、改行区切りのTSVを渡します。タブや改行を含む値はダブルクォートで囲みます。単一の値は選択範囲全体に反映されます。不正な値や書き込み禁止のセルが1つでもあると貼り付け全体が失敗します。低レベルAPIでは例外を捕捉してください。
+
+```ts
+copy_range(rows: Uint32Array | number[], col: number, width: number): string;
+copy_selected_cells(): string;
+cut_selected_cells(): string;
+fill_text(rows: Uint32Array | number[], col: number, width: number, vertical: boolean, steps: number): string;
+get_selected_cell(): string | undefined;
+get_selected_cells(): string;
+get_selected_row_indices(): string;
+get_selection_count(): number;
+is_selecting(): boolean;
+paste_cells(tsv_text: string): void;
+range_stats(rows: Uint32Array | number[], col: number, width: number): Float64Array;
+select_all(): void;
+select_cell(row: number, col: number): void;
+select_col(col: number): void;
+select_row(row: number): void;
+```
+
+<a id="sort"></a>
+
+## Sheetflow · 並べ替えと絞り込み
+
+`sort_by_column(1, true)` は2列目を昇順にします。複数列は優先順に `add_multi_column_sort` で指定します。`get_multi_column_sort_state` のJSONは `[列番号, 方向]` の配列です。1は昇順、0は降順です。キーを消去しても現在の行順は残ります。
+
+`filter_column_by_text` は部分一致で絞り込みます。空文字でその列の条件を解除します。`is_row_filtered` は除外された行でtrueです。外部でソートする場合は `prepare_sort_data` に `"[1,2]"` と `"[true,false]"` のようなJSON配列を渡し、並べ替えた全行の行番号をJSON配列で `apply_sorted_indices` に渡します。
+
+```ts
+add_multi_column_sort(col: number, ascending: boolean): void;
+apply_sorted_indices(indices_json: string): void;
+clear_column_filter(col: number): void;
+clear_column_filters(): void;
+clear_multi_column_sort(): void;
+filter_column_by_text(col: number, text: string): void;
+filter_column_show_non_empty(col: number): void;
+get_column_multi_sort_state(col: number): string;
+get_column_sort_state(col: number): string;
+get_multi_column_sort_state(): string;
+get_visible_row_count(): number;
+is_row_filtered(row: number): boolean;
+prepare_sort_data(sort_columns_json: string, ascending_json: string): string;
+sort_by_column(col: number, ascending: boolean): void;
+toggle_column_sort(col: number): void;
+toggle_multi_column_sort(col: number): void;
+```
+
+<a id="search"></a>
+
+## Sheetflow · 検索と置換
+
+検索は一致件数を返します。`get_current_search_index` は1始まりで、選択中の一致がなければ−1です。`search_next` と `search_prev` で移動できます。入力された正規表現は `validate_regex_pattern` で検証できます。
+
+```ts
+clear_search(): void;
+get_current_search_index(): number;
+get_search_result_count(): number;
+is_current_search_result(row: number, col: number): boolean;
+is_search_result(row: number, col: number): boolean;
+replace_all(replacement: string): number;
+replace_current(replacement: string): boolean;
+replace_in_selection(search: string, replacement: string, case_sensitive: boolean): number;
+search_next(): boolean;
+search_prev(): boolean;
+search_regex(pattern: string, case_sensitive: boolean): number;
+search_text(query: string): number;
+search_text_with_options(query: string, case_sensitive: boolean, whole_word: boolean): number;
+validate_regex_pattern(pattern: string): boolean;
+```
+
+<a id="layout"></a>
+
+## Sheetflow · レイアウトとスクロール
+
+幅と高さはpx単位です。列幅0で非表示になります。再表示用に元の幅を保存してください。`add_column_group("261Q", 1, 3, 0)` は列番号1から3までをグループ化します。上端、下端、左端の固定数を個別に設定できます。
+
+複数行テキストはAlt＋Enterで改行、Enterで確定、Escでキャンセルします。表示列のうち明示的な改行による行数が最も多いセルに合わせて高さを自動調整します。元の行高が下限で、上限の既定値は160pxです。先頭から収まる行だけを表示し、編集とコピーでは全文を保持します。
+
+`get_visible_range()` は `[先頭行, 最終行, 先頭列, 最終列]` です。`get_viewport_info_array()` は `[幅, 高さ, 縦スクロール量, 横スクロール量]` のJSON、`get_viewport_info()` は説明文です。`get_total_size()` と `get_max_scroll()` は2要素のJSON配列を返します。
+
+```ts
+add_column_group(label: string, start_col: number, end_col: number, level: number): void;
+auto_fit_all_columns(): void;
+auto_fit_column(col: number): void;
+clear_column_groups(): void;
+column_widths(): Float32Array;
+freeze_cols(count: number): void;
+freeze_rows(count: number): void;
+get_frozen_bottom_rows(): number;
+get_frozen_cols(): number;
+get_frozen_rows(): number;
+get_header_height(): number;
+get_header_levels(): number;
+get_max_scroll(): string;
+get_total_size(): string;
+get_viewport_info(): string;
+get_viewport_info_array(): string;
+get_visible_range(): Uint32Array;
+set_all_columns_equal_width(width: number): void;
+set_column_width(col: number, width: number): void;
+set_frozen_bottom_rows(count: number): void;
+set_frozen_cols(count: number): void;
+set_frozen_rows(count: number): void;
+set_header_row_height(height: number): void;
+set_max_row_height(pixels: number): void;
+set_scroll(x: number, y: number): void;
+```
+
+<a id="style"></a>
+
+## Sheetflow · セルの装飾
+
+色は `0xfff1b8ff` のようなRGBAの数値で渡します。罫線の辺は上、右、下、左の順に0、1、2、3です。
+
+```ts
+clear_cell_bg_color(row: number, col: number): void;
+clear_cell_border(row: number, col: number, side: number): void;
+clear_cell_fg_color(row: number, col: number): void;
+set_cell_bg_color(row: number, col: number, color: number): void;
+set_cell_bg_color_no_undo(row: number, col: number, color: number): void;
+set_cell_border(row: number, col: number, side: number, color: number, width: number): void;
+set_cell_borders(row: number, col: number, color: number, width: number): void;
+set_cell_fg_color(row: number, col: number, color: number): void;
+set_cell_font_style(row: number, col: number, bold: boolean, italic: boolean): void;
+set_cell_style(row: number, col: number, bg_color: number | null | undefined, fg_color: number | null | undefined, bold: boolean, italic: boolean): void;
+```
+
+<a id="events"></a>
+
+## Sheetflow · 入力とコンテキストメニュー
+
+イベントを受け取るメソッドにはブラウザーのイベントオブジェクトを渡します。`_at` 系にはCanvas基準のpx座標を渡します。行操作名は `get_row_context_operations` で取得し、`execute_row_operation` に渡します。
+
+```ts
+check_resize_handle(x: number, y: number): string;
+end_resize(): void;
+execute_row_operation(operation: string, row: number): string;
+get_row_context_operations(row: number): string[];
+handle_context_menu(event: MouseEvent): string;
+handle_double_click(event: MouseEvent): Uint32Array | undefined;
+handle_double_click_at(x: number, y: number): string | undefined;
+handle_keyboard(event: KeyboardEvent): boolean;
+handle_keyboard_with_modifiers(event: KeyboardEvent, ctrl: boolean): boolean;
+handle_keyboard_with_modifiers_key(key: string, ctrl: boolean, shift: boolean): boolean;
+handle_mouse_down(event: MouseEvent): void;
+handle_mouse_down_at(x: number, y: number): void;
+handle_mouse_down_at_with_modifiers(x: number, y: number, shift: boolean, ctrl: boolean): void;
+handle_mouse_down_with_modifiers(event: MouseEvent, shift: boolean, ctrl: boolean): void;
+handle_mouse_move(event: MouseEvent): void;
+handle_mouse_up(_event: MouseEvent): void;
+handle_mouse_up_at(_x: number, _y: number): void;
+handle_wheel(event: WheelEvent): void;
+is_resizing(): boolean;
+resize(width: number, height: number): void;
+start_resize(x: number, y: number, resize_type: string): boolean;
+update_resize(x: number, y: number): void;
+```
+
+<a id="export"></a>
+
+## Sheetflow · データの受け渡し
+
+エクスポート結果は空欄を除いたセルのJSON配列で、各要素は `row`、`col`、文字列の `value`、`type` を含みます。`get_grid_metadata_json` は行列数と固定数を含みます。`import_worker_result` は更新件数を返します。
+
+```ts
+export_grid_data_json(): string;
+export_range_json(start_row: number, end_row: number, start_col: number, end_col: number): string;
+get_grid_metadata_json(): string;
+import_worker_result(result_json: string): number;
+```
+
+<a id="render"></a>
+
+## Sheetflow · 描画と診断
+
+`render` は表示範囲を描画します。再描画用のフラグはデータの変更履歴とは独立しています。時間の単位はミリ秒です。`get_memory_usage` は推定バイト数を返します。`clear_caches` は検索結果、再描画フラグ、FPSのサンプルも消去します。
+
+```ts
+benchmark_end(start_time: number): number;
+benchmark_start(): number;
+clear_caches(): void;
+clear_dirty_cells(): void;
+compact_memory(): void;
+get_dirty_cell_count(): number;
+get_fps(): number;
+get_frame_count(): number;
+get_last_render_time(): number;
+get_memory_usage(): number;
+mark_all_dirty(): void;
+mark_cell_dirty(row: number, col: number): void;
+needs_full_render(): boolean;
+render(): void;
+reserve_capacity(expected_cells: number): void;
+reset_performance_metrics(): void;
+run_benchmark(frame_count: number): number;
+update_performance_metrics(): void;
+```
+
+<a id="play"></a>
+
+## Playground
+
+静的デモは `playground` 機能でビルドした `Playground` を使います。再ビルドは `bash build_playground.sh` です。DOM表示、合計行、売上の自動集計はデモ専用です。`load(start, json)` は指定行から2次元のJSON配列を読み込みます。保存値は `value`、表示値は `display_value` で取得します。
+
+```js
+applySettings({
+  fixedBottom: 2,
+  maxHeight: 120,
+  modifiedColor: "#fff1b8",
+  rowDeletion: "pending",
+  columnDefaults: { 1: "New", 2: "検討中", 3: 0 }
+});
+```
+
+デモの読み込み後に実行します。下側の固定数には合計行を含めます。最大行高は通常の行高から480pxまでです。列ヘッダの右クリックで新規行の初期値を変更できます。月間売上と最新月の初期値は共通で、売上推移と前月比は自動計算されます。
+
+- `set_sort_keys([2, -1])` は2列目の昇順、次に1列目の降順で並べ替えます。キーは1始まりで符号が方向を表し、同じ列は重複指定できません。空配列で元の順序に戻ります。
+- `set_filters` には `{"enabled":true,"columns":{"1":{"values":["A","B"]},"3":{"atLeast":100}}}` のようなJSONを渡します。条件は `values`、`contains`、`startsWith`、`endsWith`、`"nonEmpty"`、`equal`、`above`、`below`、`atLeast`、`atMost`、`between` です。
+- `visible_rows(limit, query)` は該当行の行番号を返します。上限は初期行のIDに適用され、追加行も検索対象です。検索文字列は先頭列に適用します。
+- `paste_range` は成功時に `[高さ, 幅, スキップ数]`、不正なセルでは `[0,0,1,行オフセット,列番号]`、範囲外では `[0,0,0]`、TSVの形式不正では `[]` を返します。
+
+```ts
+constructor(rows: number, cols: number);
+can_edit(row: number, col: number): boolean;
+can_redo(): boolean;
+can_undo(): boolean;
+cancel_row_deletion(rows: Uint32Array | number[]): boolean;
+capture_view(x: number, y: number, coords: Uint32Array | number[]): void;
+cell_choices(row: number, col: number): Array<any>;
+cell_settings(row: number, col: number): string;
+cell_type(row: number, col: number): string;
+column_choices(col: number): string;
+column_default(col: number): string;
+column_readonly(col: number): boolean;
+column_type(col: number): string;
+column_widths(): Float32Array;
+configure_cell(row: number, col: number, json: string): boolean;
+configure_column(col: number, json: string): boolean;
+copy_range(rows: Uint32Array | number[], col: number, width: number): string;
+default_column_width(col: number, width: number): void;
+delete_selected_rows(rows: Uint32Array | number[], defer: boolean): boolean;
+display_value(row: number, col: number): string;
+edit(row: number, col: number, text: string): boolean;
+fill_text(rows: Uint32Array | number[], col: number, width: number, vertical: boolean, steps: number): string;
+filter_state(): string;
+filter_values(limit: number, query: string, col: number): string;
+free(): void;
+get_modified_cell_count(): number;
+get_modified_cells_json(): string;
+get_original_cell_value(row: number, col: number): string;
+has_cell_settings(row: number, col: number): boolean;
+history_view(redo: boolean): Float32Array;
+id(row: number): number | undefined;
+insert_rows(index: number, count: number): boolean;
+is_added_row(row: number): boolean;
+is_cell_modified(row: number, col: number): boolean;
+is_row_pending(row: number): boolean;
+layout_action(redo: boolean): boolean;
+load(start: number, json: string): void;
+paste_range(rows: Uint32Array | number[], col: number, max_width: number, selected_height: number, selected_width: number, text: string): Uint32Array;
+pending_row_ids(): Uint32Array;
+range_stats(rows: Uint32Array | number[], col: number, width: number): Float64Array;
+redo(): boolean;
+reset_order(): void;
+row_count(): number;
+row_line_counts(rows: Uint32Array | number[], cols: number): Uint32Array;
+set_choice_provider(col: number, provider: Function): boolean;
+set_column_readonly(col: number, readonly: boolean): void;
+set_column_width(col: number, width: number): void;
+set_column_widths(start: number, widths: Float32Array | number[]): void;
+set_filters(json: string): boolean;
+set_sort_keys(keys: Int32Array | number[]): boolean;
+sort(col: number, ascending: boolean): void;
+sort_keys(): Int32Array;
+toggle_multi_column_sort(col: number): void;
+undo(): boolean;
+value(row: number, col: number): string;
+visible_rows(limit: number, query: string): Uint32Array;
+```
