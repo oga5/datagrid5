@@ -7,6 +7,7 @@ use std::fmt;
 pub enum DataType {
     Text,
     Multiline,
+    Html,
     Number,
     Integer,
     Decimal,
@@ -20,6 +21,7 @@ pub enum DataType {
 impl DataType {
     pub fn name(self) -> &'static str {
         match self {
+            Self::Html => "html",
             Self::Text => "text",
             Self::Multiline => "multiline",
             Self::Number => "number",
@@ -70,7 +72,7 @@ impl CellValue {
             return Some(Self::Empty);
         }
         Some(match kind {
-            DataType::Text => Self::Text(s.into()),
+            DataType::Text | DataType::Html => Self::Text(s.into()),
             DataType::Multiline => Self::Text(s.replace("\r\n", "\n").replace('\r', "\n")),
             DataType::Number => Self::Number(s.parse::<f64>().ok().filter(|n| n.is_finite())?),
             DataType::Integer => Self::Integer(s.parse().ok()?),

@@ -98,6 +98,7 @@ Set types, choices and decimal scale before loading data. Changing the type or s
 
 | `data_type` | Input |
 |---|---|
+| `html` | Text with restricted formatting, colors and HTTPS links |
 | `text`, `multiline` | Plain text or text with LF line breaks |
 | `integer`, `number`, `decimal` | Integer, finite floating-point number or fixed-scale decimal. Default `scale` is 2. |
 | `date` | `YYYY-MM-DD`, `YYYY/MM/DD`, `YYYY.MM.DD`, `YYYYMMDD` |
@@ -105,6 +106,17 @@ Set types, choices and decimal scale before loading data. Changing the type or s
 | `boolean` | `true`, `false`, `1`, `0` |
 | `enum` | One of the strings in `choices` |
 | `formula` | Arithmetic with numeric references, e.g. `=B1*C1` or `=@B*@C` for the current row |
+
+```js
+grid.configure_cell(0, 1, JSON.stringify({
+  data_type: "html",
+  value: '<span style="color:#c00">赤</span> <a href="https://example.org/">Example</a>'
+}));
+```
+
+The demo and `DataGridWrapper` format only explicit `html` cells. They rebuild `span`, `font`, `a`, `b`, `strong`, `i`, `em` and `u` elements with text color only. Absolute HTTPS links without credentials open in a new tab. Unsupported elements and their contents are omitted. Values longer than 16,384 UTF-16 code units display as plain text. Editing, copying and API reads preserve the original HTML. Never insert the returned value directly into `innerHTML`.
+
+Canvas-only `render()` draws the source. `render_with_html()` omits HTML text and returns JSON containing visible positions and raw values for the wrapper, or an empty string when none are visible.
 
 ```js
 grid.configure_column(2, JSON.stringify({
@@ -148,6 +160,10 @@ set_column_validation(col: number, pattern: string, message: string): void;
 ## Sheetflow · Loading and editing
 
 Use `load_numbers(start, col, width, values)` to initialize a rectangle of `number` cells from a row-major array. Specify the starting row, starting column and column count. Invalid bounds, zero width, incomplete rows, type mismatches or nonfinite numbers return false without writing. This initializes even read-only columns and creates no undo entry.
+
+Before writing, `load_data_json` and `import_worker_result` reject the entire batch for missing or out-of-range coordinates, missing values, arrays or object values. Limits are 128 MiB and 1,200,000 entries.
+
+Paste limits are 32 MiB and 1,200,000 cells, including single-value fills. Demo CSV and demo/wrapper clipboard exports prefix potential spreadsheet formulas with `'`. The same grid restores the original when pasted text matches the latest copy. Low-level copy APIs return raw TSV.
 
 `load_data_json` accepts an array of `{row, col, value}` records serialized as JSON. `set_cells_batch` takes JSON tuples `[row, col, kind, value]` with 0 for empty, 1 for text, 2 for number and 3 for boolean. Bulk operations can skip invalid entries. `is_range_loaded` checks whether any stored cell exists within the inclusive bounds.
 
@@ -438,6 +454,7 @@ mark_all_dirty(): void;
 mark_cell_dirty(row: number, col: number): void;
 needs_full_render(): boolean;
 render(): void;
+render_with_html(): string;
 reserve_capacity(expected_cells: number): void;
 reset_performance_metrics(): void;
 run_benchmark(frame_count: number): number;

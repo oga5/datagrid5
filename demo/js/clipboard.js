@@ -1,4 +1,5 @@
 "use strict";
+const gridClipboard = clipboardCodec();
 function copySelection(e) {
   if (editor || !selected || !e.clipboardData) return;
   e.preventDefault();
@@ -18,7 +19,7 @@ function copySelection(e) {
     });
     text += (rows.length ? "\r\n" : "") + totals.join("\t");
   }
-  e.clipboardData.setData("text/plain", text);
+  e.clipboardData.setData("text/plain", gridClipboard.encode(text));
   if (e.type === "cut" && config.edit) applyPaste("");
   else {
     copied = bounds();
@@ -35,7 +36,10 @@ grid.onpaste = (e) => {
   )
     return;
   e.preventDefault();
-  applyPaste(e.clipboardData.getData("text/plain"));
+  const text = e.clipboardData.getData("text/plain");
+  if (text.length > 32 * 1024 * 1024)
+    return showError("貼り付けサイズの上限は32 MiBです。");
+  applyPaste(gridClipboard.decode(text));
 };
 let errorTimer;
 function showError(message) {
@@ -116,7 +120,7 @@ function applyPaste(text, target = bounds(), expanded = null) {
     return;
   }
   if (!result.length) {
-    showError("引用符が不正なため貼り付けを中止しました");
+    showError("引用符が不正か、貼り付け上限（32 MiB・120万セル）を超えています");
     return;
   }
   const [height, width, skipped] = result;

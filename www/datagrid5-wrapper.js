@@ -3,6 +3,7 @@
  * Provides high-level API for common grid operations
  */
 
+import { renderCellHtml, clipboardCodec } from './cell-content.js';
 import { configureGridColumn, choiceCombo, choiceDialog } from './choices.js';
 
 export class DataGridWrapper {
@@ -181,6 +182,10 @@ export class DataGridWrapper {
         this.textCanvas.addEventListener('blur', this._onTextCanvasBlur);
 
         this.container.appendChild(this.textCanvas);
+        this.clipboardCodec = clipboardCodec();
+        this.htmlLayer = document.createElement('div');
+        this.htmlLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3';
+        this.container.appendChild(this.htmlLayer);
 
         // Setup resize observer (store reference for cleanup)
         this.resizeObserver = new ResizeObserver(entries => {
@@ -995,12 +1000,13 @@ export class DataGridWrapper {
         requestAnimationFrame(() => {
             this.renderScheduled = false;
             if (this.grid) {
-                this.grid.render();
+                this.renderNow();
             }
         });
     }
 
     destroy() {
+        this.htmlLayer.remove();
         this.closeRowMenu?.();
         if (this.choiceControl) this.endCellEdit(false);
         this._log('Destroying DataGridWrapper');
@@ -1076,7 +1082,18 @@ export class DataGridWrapper {
     // Public method to force immediate synchronous render
     renderNow() {
         if (this.grid) {
-            this.grid.render();
+            const cells = this.grid.render_with_html();
+            this.htmlLayer.replaceChildren();
+            if (!cells) return;
+            for (const [x,y,w,h,dx,dy,height,value] of JSON.parse(cells)) {
+                const clip = document.createElement('div');
+                clip.style.cssText = `position:absolute;overflow:hidden;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+                const run = document.createElement('span');
+                run.style.cssText = `position:absolute;white-space:nowrap;left:${dx+4}px;top:${dy}px;line-height:${height}px`;
+                renderCellHtml(run,value);
+                clip.append(run);
+                this.htmlLayer.append(clip);
+            }
         }
     }
 
@@ -1112,7 +1129,7 @@ export class DataGridWrapper {
     // Clipboard operations
     handleCopy() {
         try {
-            const tsvData = this.grid.copy_selected_cells();
+            const tsvData = this.clipboardCodec.encode(this.grid.copy_selected_cells());
 
             if (tsvData) {
                 // Copy to system clipboard
@@ -1140,7 +1157,7 @@ export class DataGridWrapper {
 
     handleCut() {
         try {
-            const tsvData = this.grid.cut_selected_cells();
+            const tsvData = this.clipboardCodec.encode(this.grid.cut_selected_cells());
 
             if (tsvData) {
                 this.requestRender();
@@ -1183,7 +1200,7 @@ export class DataGridWrapper {
 
             if (tsvData) {
                 // Paste into grid
-                this.grid.paste_cells(tsvData);
+                this.grid.paste_cells(this.clipboardCodec.decode(tsvData));
                 if (this.scrollContent) this.updateVirtualScrollSize();
                 this._log('Pasted from clipboard');
 

@@ -319,6 +319,18 @@ impl Sheetflow {
         })
     }
 
+    /// Render canvas layers and return clipped HTML runs for the DOM wrapper.
+    pub fn render_with_html(&self) -> String {
+        self.text_renderer.html.replace(Some(Vec::new()));
+        self.render();
+        let list = self.text_renderer.html.take().unwrap_or_default();
+        if list.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&list).unwrap_or_default()
+        }
+    }
+
     /// Render the grid
     pub fn render(&self) {
         // Render WebGL layer (grid lines and backgrounds)
@@ -844,24 +856,11 @@ impl Sheetflow {
     pub fn load_data_json(&mut self, data_json: &str) -> Result<(), JsValue> {
         log::debug!("load_data_json called with {} bytes", data_json.len());
 
-        let data: Vec<serde_json::Value> =
-            serde_json::from_str(data_json).map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid JSON data: {}", e),
-            })?;
-
-        log::debug!("Parsed {} cell data entries", data.len());
-
+        let data = self.checked_input_cells(data_json)?;
         let mut loaded_count = 0;
         for cell_data in data {
-            let row = cell_data["row"].as_u64().unwrap_or(0) as usize;
-            let col = cell_data["col"].as_u64().unwrap_or(0) as usize;
-
-            if row >= self.grid.row_count() || col >= self.grid.col_count() {
-                log::debug!("Skipping cell ({}, {}) - out of bounds", row, col);
-                continue;
-            }
-
-            let raw = &cell_data["value"];
+            let (row, col) = (cell_data.row, cell_data.col);
+            let raw = &cell_data.value;
             let untyped = self.grid.column_configs[col].data_type == DataType::Text
                 && self
                     .grid
@@ -2226,29 +2225,20 @@ impl Sheetflow {
     /// Import processed data from worker thread
     /// Accepts JSON array: [{"row":0,"col":0,"value":"text","type":"text"}, ...]
     pub fn import_worker_result(&mut self, result_json: &str) -> Result<usize, JsValue> {
-        let data: Vec<serde_json::Value> =
-            serde_json::from_str(result_json).map_err(|e| GridError::InvalidJson {
-                error: format!("Invalid JSON: {}", e),
-            })?;
-
+        let data = self.checked_input_cells(result_json)?;
         let mut updated_count = 0;
-
         for cell_data in data {
-            let row = cell_data["row"].as_u64().unwrap_or(0) as usize;
-            let col = cell_data["col"].as_u64().unwrap_or(0) as usize;
-
-            if row >= self.grid.row_count() || col >= self.grid.col_count() {
-                continue;
-            }
-
-            let raw = &cell_data["value"];
+            let (row, col) = (cell_data.row, cell_data.col);
+            let raw = &cell_data.value;
             let text = raw
                 .as_str()
                 .map(str::to_owned)
                 .unwrap_or_else(|| raw.to_string());
             let config = &self.grid.column_configs[col];
-            let kind =
-                serde_json::from_value(cell_data["type"].clone()).unwrap_or(config.data_type);
+            let kind = cell_data
+                .kind
+                .and_then(|kind| serde_json::from_value(kind.into()).ok())
+                .unwrap_or(config.data_type);
             let parsed = if self.grid.cell_settings(row, col).is_some() {
                 self.grid.parse_value(row, col, &text)
             } else {
@@ -2336,6 +2326,39 @@ impl Sheetflow {
     }
 }
 
+#[derive(serde::Deserialize)]
+struct InputCell {
+    row: usize,
+    col: usize,
+    value: serde_json::Value,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+}
+
+impl Sheetflow {
+    fn checked_input_cells(&self, json: &str) -> Result<Vec<InputCell>, GridError> {
+        let invalid = || GridError::InvalidJson {
+            error: "Invalid cell coordinates, value or batch size".into(),
+        };
+        if json.len() > 128 * 1024 * 1024 {
+            return Err(invalid());
+        }
+        let entries: Vec<InputCell> = serde_json::from_str(json).map_err(|_| invalid())?;
+        if entries.len() > crate::features::clipboard::MAX_FIELDS {
+            return Err(invalid());
+        }
+        for cell in &entries {
+            if cell.row >= self.grid.row_count()
+                || cell.col >= self.grid.col_count()
+                || cell.value.is_array()
+                || cell.value.is_object()
+            {
+                return Err(invalid());
+            }
+        }
+        Ok(entries)
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

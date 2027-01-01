@@ -417,8 +417,15 @@ impl Playground {
         selected_width: usize,
         text: &str,
     ) -> Vec<u32> {
-        let Ok(data) = crate::features::clipboard::parse_tsv(text) else {
-            return vec![];
+        use crate::features::clipboard::{parse_bounded, OUT_OF_BOUNDS};
+        let data = match parse_bounded(
+            text,
+            rows.len(),
+            max_width.min(self.grid.col_count().saturating_sub(col)),
+        ) {
+            Ok(data) => data,
+            Err(OUT_OF_BOUNDS) => return vec![0, 0, 0],
+            Err(_) => return vec![],
         };
         let single = data.len() == 1 && data[0].len() == 1;
         let height = if single { selected_height } else { data.len() };
@@ -427,6 +434,12 @@ impl Playground {
         } else {
             data.iter().map(Vec::len).max().unwrap_or(0)
         };
+        if single
+            && crate::features::clipboard::check_fill(height.saturating_mul(width), &data[0][0])
+                .is_err()
+        {
+            return vec![];
+        }
         if height > rows.len() || width > max_width.min(self.grid.col_count().saturating_sub(col)) {
             return vec![0, 0, 0];
         }

@@ -10,12 +10,37 @@ pub fn write_field(out: &mut String, value: &str) {
     }
 }
 
+pub const MAX_FIELDS: usize = 1_200_000;
+pub const MAX_BYTES: usize = 32 * 1024 * 1024;
+pub fn check_fill(count: usize, value: &str) -> Result<(), &'static str> {
+    if count > MAX_FIELDS || count.saturating_mul(value.len()) > MAX_BYTES {
+        Err("Paste exceeds size limit")
+    } else {
+        Ok(())
+    }
+}
+
 // Parse before writing anything. Borrow ordinary fields, allocating only for escaped quotes.
+#[cfg(test)]
 pub fn parse_tsv(text: &str) -> Result<Vec<Vec<Cow<'_, str>>>, &'static str> {
+    parse_bounded(text, MAX_FIELDS, MAX_FIELDS)
+}
+pub const OUT_OF_BOUNDS: &str = "Paste exceeds grid bounds";
+pub fn parse_bounded(
+    text: &str,
+    max_rows: usize,
+    max_cols: usize,
+) -> Result<Vec<Vec<Cow<'_, str>>>, &'static str> {
+    check_fill(1, text)?;
+    let mut remaining = MAX_FIELDS;
     let mut rows = Vec::new();
     let mut row = Vec::new();
     let mut rest = text;
     loop {
+        if rows.len() >= max_rows || row.len() >= max_cols {
+            return Err(OUT_OF_BOUNDS);
+        }
+        remaining = remaining.checked_sub(1).ok_or("Too many fields")?;
         if let Some(mut field) = rest.strip_prefix('"') {
             let start = field;
             loop {
@@ -79,6 +104,14 @@ pub fn paste_entries<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn limits() {
+        assert_eq!(parse_bounded("a\tb", 1, 1), Err(OUT_OF_BOUNDS));
+        assert_eq!(parse_bounded("a\nb", 1, 1), Err(OUT_OF_BOUNDS));
+        assert!(parse_tsv(&"\t".repeat(MAX_FIELDS)).is_err());
+        assert!(check_fill(MAX_FIELDS, "1234567890").is_ok());
+        assert!(check_fill(50000, &"a".repeat(1024)).is_err());
+    }
     #[test]
     fn roundtrip() {
         for field in ["", "a\tb", "企業\r\n名", "a\"b", "\""] {

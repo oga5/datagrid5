@@ -80,13 +80,20 @@ impl Sheetflow {
             return Ok(());
         }
 
-        let data = crate::features::clipboard::parse_tsv(&tsv_text).map_err(|reason| {
-            GridError::PasteFailed {
-                reason: reason.into(),
-            }
+        let data = crate::features::clipboard::parse_bounded(
+            &tsv_text,
+            self.grid.row_count(),
+            self.grid.col_count(),
+        )
+        .map_err(|reason| GridError::PasteFailed {
+            reason: reason.into(),
         })?;
         if data.len() == 1 && data[0].len() == 1 && !self.selection.is_empty() {
             let value = data[0][0].as_ref();
+            crate::features::clipboard::check_fill(self.selection.get_selection_count(), value)
+                .map_err(|reason| GridError::PasteFailed {
+                    reason: reason.into(),
+                })?;
             let cells = self.selection.get_cells_sorted();
             self.paste_checked(cells.iter().map(|&(r, c)| (r, c, value)))?;
             return Ok(());

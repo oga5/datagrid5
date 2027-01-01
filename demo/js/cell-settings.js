@@ -47,7 +47,7 @@ function openCellSettings(r, i) {
   $("cellWarning").textContent = "";
   $("cellChoices").value = settings.choices?.join(", ") ?? "";
   type.onchange = () => {
-    const multi = (type.value || model.column_type(i)) === "multiline";
+    const multi = ["multiline", "html"].includes(type.value || model.column_type(i));
     content.rows = multi ? 4 : 1;
     content.onkeydown = (e) => {
       if (e.key !== "Enter" || e.isComposing) return;

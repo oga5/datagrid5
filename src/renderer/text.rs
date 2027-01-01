@@ -71,6 +71,8 @@ struct CellRenderContext {
 
 /// Text renderer using Canvas 2D API
 pub struct TextRenderer {
+    pub(crate) html: std::cell::RefCell<Option<Vec<serde_json::Value>>>,
+    pane: std::cell::Cell<(f32, f32)>,
     context: CanvasRenderingContext2d,
     font_config: FontConfig,
 
@@ -107,6 +109,8 @@ impl TextRenderer {
         context.set_text_baseline("middle");
 
         Ok(Self {
+            html: Default::default(),
+            pane: Default::default(),
             context,
             font_config,
             text_color: "#333333".to_string(),
@@ -150,10 +154,14 @@ impl TextRenderer {
         search_results: &[(usize, usize)],
         current_search_index: Option<usize>,
     ) {
+        if let Some(list) = self.html.borrow_mut().as_mut() {
+            list.clear();
+        }
         // Clear canvas first
         self.clear(viewport.canvas_width, viewport.canvas_height);
 
         viewport.render_panes(grid, |viewport, y, height| {
+            self.pane.set((y, y + height));
             if height < viewport.canvas_height {
                 self.context.save();
                 self.context.begin_path();
@@ -565,6 +573,26 @@ impl TextRenderer {
             is_search_match,
         );
 
+        if grid.cell_type(row, col) == Some(crate::DataType::Html) {
+            if let Some(list) = self.html.borrow_mut().as_mut() {
+                let (top, bottom) = self.pane.get();
+                let y = ctx.clip_y.max(top);
+                let h = (ctx.clip_y + ctx.clip_height).min(bottom) - y;
+                if h > 0. && ctx.clip_width > 0. {
+                    list.push(serde_json::json!([
+                        ctx.clip_x,
+                        y,
+                        ctx.clip_width,
+                        h,
+                        ctx.pos.canvas_x - ctx.clip_x,
+                        ctx.pos.canvas_y - y,
+                        ctx.pos.height,
+                        text
+                    ]));
+                }
+                return;
+            }
+        }
         // Apply font style and render text
         self.apply_cell_font_style(grid, row, col, is_selected);
         self.render_cell_text_clipped(

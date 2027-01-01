@@ -98,6 +98,7 @@ static from_container(container_id: string, options_json: string): Sheetflow;
 
 | `data_type` | 入力 |
 |---|---|
+| `html` | 文字色、装飾、HTTPSリンクを許可した文字列 |
 | `text`, `multiline` | 文字列、またはLFで改行する複数行テキスト |
 | `integer`, `number`, `decimal` | 整数、有限の浮動小数点数、固定小数。小数の `scale` は既定で2。 |
 | `date` | `YYYY-MM-DD`, `YYYY/MM/DD`, `YYYY.MM.DD`, `YYYYMMDD` |
@@ -105,6 +106,17 @@ static from_container(container_id: string, options_json: string): Sheetflow;
 | `boolean` | `true`, `false`, `1`, `0` |
 | `enum` | `choices` の候補に含まれる文字列 |
 | `formula` | 数値セルを参照する四則演算。例は `=B1*C1`、現在行の参照は `=@B*@C`。 |
+
+```js
+grid.configure_cell(0, 1, JSON.stringify({
+  data_type: "html",
+  value: '<span style="color:#c00">赤</span> <a href="https://example.org/">Example</a>'
+}));
+```
+
+デモと `DataGridWrapper` では `html` 型だけが装飾の対象です。`span`、`font`、`a`、`b`、`strong`、`i`、`em`、`u` から新しい要素を組み立て、文字色だけを反映します。リンクは認証情報のない絶対HTTPS URLを別タブで開きます。許可外の要素は内容ごと除外します。16,384 UTF-16コード単位を超える値はプレーンテキストで表示します。編集・コピー・API取得時の値は元のHTMLです。取得した値を直接 `innerHTML` に渡さないでください。
+
+Canvas単体の `render()` はソースを描画します。`render_with_html()` はHTMLセルを除いて描画し、ラッパー用に表示位置と元の値をJSONで返します。対象がなければ空文字列です。
 
 ```js
 grid.configure_column(2, JSON.stringify({
@@ -148,6 +160,10 @@ set_column_validation(col: number, pattern: string, message: string): void;
 ## Sheetflow · データの読み込みと編集
 
 数値の一括初期化には `load_numbers(start, col, width, values)` を使います。開始行と開始列、列数、行優先の数値配列を指定します。対象は `number` 型です。範囲外、列数が0、行が不完全、型不一致、非有限値の場合は書き込まずにfalseを返します。読み取り専用列も初期化でき、Undoには記録されません。
+
+`load_data_json` と `import_worker_result` は書き込み前に全件の座標と値の構造を確認します。座標の欠落、範囲外、配列やオブジェクトの値は全体を拒否します。上限は128 MiB、120万件です。
+
+貼り付けの上限は32 MiB、120万セルです。1セルの範囲展開にも適用します。デモのCSVとデモ・ラッパーのクリップボード出力では、表計算ソフトが数式と解釈し得る値の先頭に `'` を付けます。同一グリッドで直前のコピーと一致する場合は元の値に戻します。低レベルのコピーAPIは生のTSVを返します。
 
 `load_data_json` には `{row, col, value}` の配列をJSON文字列で渡します。`set_cells_batch` は `[row, col, kind, value]` の配列をJSONで受け取ります。種別は0が空欄、1が文字列、2が数値、3が真偽値です。一括読み込みでは不正な項目がスキップされる場合があります。`is_range_loaded` は両端を含む範囲に格納済みのセルが1つでもあるかを調べます。
 
@@ -438,6 +454,7 @@ mark_all_dirty(): void;
 mark_cell_dirty(row: number, col: number): void;
 needs_full_render(): boolean;
 render(): void;
+render_with_html(): string;
 reserve_capacity(expected_cells: number): void;
 reset_performance_metrics(): void;
 run_benchmark(frame_count: number): number;

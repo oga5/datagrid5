@@ -407,7 +407,12 @@
             if (type === 'error') color = '#f44336';
             if (type === 'success') color = '#4caf50';
 
-            statusBar.innerHTML = `<strong>Status:</strong> <span style="color: ${color}">${message}</span>`;
+            const label = document.createElement('strong');
+            label.textContent = 'Status: ';
+            const status = document.createElement('span');
+            status.textContent = message;
+            status.style.color = color;
+            statusBar.replaceChildren(label, status);
         }
 
         // Global read-only toggle

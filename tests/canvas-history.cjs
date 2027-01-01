@@ -23,6 +23,7 @@ const fs = require("node:fs"),
       },
       fs
         .readFileSync("www/datagrid5-wrapper.js", "utf8")
+        .replace("'./cell-content.js'", JSON.stringify("data:text/javascript;base64," + fs.readFileSync("www/cell-content.js").toString("base64")))
         .replace(
           "'./choices.js'",
           JSON.stringify(
@@ -48,6 +49,20 @@ const fs = require("node:fs"),
       });
       window.g = wrapper.grid;
       g.set_cell_value(0, 0, "Z");
+      for (const method of ["import_worker_result", "load_data_json"]) {
+        for (const row of [undefined, -1, "0", 999999, 4294967296]) {
+          let rejected = false;
+          try {
+            g[method](JSON.stringify([{row:0,col:0,value:"changed"},{row,col:0,value:"bad"}]));
+          } catch { rejected = true; }
+          if (!rejected || g.get_cell_value(0,0)!=="Z") throw Error(method);
+        }
+      }
+      g.resize(600,350);
+      g.configure_cell(0,0,JSON.stringify({data_type:"html",value:'<a href="https://example.org/">link</a>'}));
+      wrapper.renderNow();
+      if (wrapper.htmlLayer.querySelector("a")?.textContent !== "link") throw Error("HTML overlay");
+      g.undo();
       g.set_cell_value(1, 0, "A");
       g.select_cell(2, 2);
       g.set_scroll(80, 120);

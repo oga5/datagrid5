@@ -23,6 +23,7 @@ function beginEdit() {
   cancelAnimationFrame(frame);
   $("cellError").hidden = true;
   const type = model.cell_type(row, i);
+  const multiline = type === "multiline" || type === "html";
   let input;
   if (type === "enum") {
     let values;
@@ -46,7 +47,7 @@ function beginEdit() {
       return;
     }
     input = choiceCombo(values, current, titles[i]);
-  } else if (type === "multiline") {
+  } else if (multiline) {
     input = document.createElement("textarea");
     input.wrap = "off";
     input.title = "Alt＋Enter で改行、Enter で確定";
@@ -73,7 +74,7 @@ function beginEdit() {
     e.stopPropagation();
     if (!e.isComposing && (e.key === "Escape" || e.key === "Enter")) {
       e.preventDefault();
-      if (type === "multiline" && e.altKey && e.key === "Enter")
+      if (multiline && e.altKey && e.key === "Enter")
         return insertNewline(input);
       cancelled = e.key === "Escape";
       input.blur();
@@ -98,7 +99,7 @@ function beginEdit() {
   el.replaceChildren(input);
   if (type === "date") addDatePicker(el, input);
   input.focus();
-  if (input.type === "text" || type === "multiline") input.select();
+  if (input.type === "text" || multiline) input.select();
 }
 
 function addDatePicker(cell, input) {

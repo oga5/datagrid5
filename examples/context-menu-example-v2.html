@@ -352,8 +352,7 @@
         };
 
         function updateStatus(message) {
-            document.getElementById('status-bar').innerHTML =
-                `<strong>Status:</strong> ${message}`;
+            document.getElementById('status-bar').textContent = 'Status: ' + message;
         }
 
         function fillSampleData() {

@@ -1172,3 +1172,4 @@ footer > span:not(#stats) {
   padding: 3px 8px;
 }
 #cellForm textarea { resize: vertical; line-height: 1.45; }
+.cell a { all: revert; color: #2356bd; text-decoration: underline; cursor: pointer; }

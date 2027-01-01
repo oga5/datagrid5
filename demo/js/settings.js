@@ -163,16 +163,12 @@ $("copy").onclick = async () => {
   }
 };
 $("download").onclick = () => {
-  const quote = (v) =>
-    '"' +
-    (/^[=+@\t\r-]/.test(v) && !Number.isFinite(Number(v)) ? "'" : "") +
-    v.replaceAll('"', '""') +
-    '"';
+  const quote = (v) => '"' + spreadsheetField(v).replaceAll('"', '""') + '"';
   const lines = [
     "\uFEFF" +
       titles
         .slice(0, config.cols)
-        .map((t, i) => (i === 5 ? "年間売上" : t))
+        .map((t, i) => quote(i === 5 ? "年間売上" : t))
         .join(","),
   ];
   for (const r of order)

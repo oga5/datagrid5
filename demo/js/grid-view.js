@@ -317,6 +317,11 @@ function draw(scrolling = false, selectionChanged = false) {
       );
     }
     const text = document.createElement("span");
+    if ((settings?.data_type ?? c.type) === "html") {
+      renderCellHtml(text, value);
+      el.append(text);
+      return;
+    }
     text.textContent = value;
     if ((settings?.data_type ?? c.type) === "multiline") {
       el.classList.add("multiline");

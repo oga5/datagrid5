@@ -24,4 +24,5 @@ JS
   printf "');\n"
 } > demo/engine.js
 sed 's|^export .*|// Standalone playground build.|' www/choices.js > demo/js/choices.js
+sed 's|^export .*|// Standalone playground build.|' www/cell-content.js > demo/js/cell-content.js
 bash version_playground.sh
