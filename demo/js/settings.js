@@ -1,6 +1,7 @@
 "use strict";
 $("monthly").onclick = () => {
-  const { columns, fixed } = layout();
+  if (!view) return;
+  const { columns, fixed } = view;
   const start = columns[firstMonth].left - columns[fixed].left;
   grid.scrollLeft =
     grid.scrollLeft >= Math.min(start, grid.scrollWidth - grid.clientWidth) - 1
@@ -33,8 +34,7 @@ function replay(redo) {
   )
     selected = { r, i, endR, endI };
   if (x !== undefined) grid.scrollTo(x, y);
-  draw(true);
-  paintSelection();
+  draw(true, true);
   grid.focus({ preventScroll: true });
 }
 $("undo").onclick = () => replay(false);

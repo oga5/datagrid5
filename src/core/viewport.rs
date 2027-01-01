@@ -28,6 +28,11 @@ pub struct Viewport {
     pub last_visible_col: usize,
 }
 
+// A coordinate on a row boundary belongs to the next row.
+fn row_index(offsets: &[f32], y: f32) -> usize {
+    offsets[1..].partition_point(|&bottom| bottom <= y)
+}
+
 impl Viewport {
     /// Create a new viewport
     pub fn new(canvas_width: f32, canvas_height: f32) -> Self {
@@ -80,27 +85,12 @@ impl Viewport {
 
     /// Update visible range based on current scroll position
     pub fn update_visible_range(&mut self, grid: &Grid) {
-        // Calculate visible row range
-        let mut y = 0.0;
-        let mut found_first_row = false;
-        self.first_visible_row = 0;
-        self.last_visible_row = grid.row_count().saturating_sub(1);
-
-        for row in 0..grid.row_count() {
-            let row_height = grid.row_height(row);
-
-            if !found_first_row && y + row_height > self.scroll_y {
-                self.first_visible_row = row;
-                found_first_row = true;
-            }
-
-            if y > self.scroll_y + self.canvas_height {
-                self.last_visible_row = row.saturating_sub(1);
-                break;
-            }
-
-            y += row_height;
-        }
+        // Offsets include the bottom edge of the final row. Keep a row
+        // starting exactly at the lower viewport edge for the renderers.
+        let offsets = grid.offsets();
+        let last = grid.row_count().saturating_sub(1);
+        self.first_visible_row = row_index(offsets, self.scroll_y).min(last);
+        self.last_visible_row = row_index(offsets, self.scroll_y + self.canvas_height).min(last);
 
         // Calculate visible column range
         let mut x = 0.0;
@@ -234,11 +224,8 @@ impl Viewport {
         } else {
             offset + self.scroll_y
         };
-        let mut y = 0.;
-        (0..start).find(|&r| {
-            y += grid.row_height(r);
-            target < y
-        })
+        let row = row_index(grid.offsets(), target);
+        (row < start).then_some(row)
     }
 
     /// Convert canvas coordinates to grid cell position
@@ -396,6 +383,35 @@ mod tests {
         assert_eq!(v.canvas_to_row_header(5., 224., &grid), Some(97));
         grid.frozen_bottom_rows = 0;
         assert_eq!(v.bottom_boundary(&grid), (100, 300.));
+    }
+
+    #[test]
+    fn cached_offsets_follow_edits_and_exact_boundaries() {
+        let mut grid = Grid::new(4, 2);
+        grid.show_headers = false;
+        let mut v = Viewport::new(80., 25.);
+        for (y, first, last) in [(0., 0, 1), (24.5, 0, 1), (25., 1, 2), (75., 3, 3)] {
+            v.set_scroll(0., y, &grid);
+            v.update_visible_range(&grid);
+            assert_eq!((v.first_visible_row, v.last_visible_row), (first, last));
+            assert_eq!(v.row_at(0., &grid), Some(first));
+        }
+        grid.set_row_height(0, 50.);
+        assert_eq!(grid.row_y_position(1), 50.);
+        assert!(grid.configure_column(1, r#"{"data_type":"multiline"}"#));
+        grid.edit(1, 1, "one\ntwo").unwrap();
+        assert_eq!(grid.row_y_position(2), 95.);
+        grid.set_col_width(1, 0.);
+        assert_eq!(grid.row_y_position(2), 75.);
+        grid.set_col_width(1, 100.);
+        grid.insert_batch(0, 1).unwrap();
+        assert_eq!(grid.row_y_position(3), 120.);
+        grid.delete_rows(&[0]);
+        assert_eq!(grid.row_y_position(2), 95.);
+        grid.resize(0, 2);
+        v.update_visible_range(&grid);
+        assert_eq!(v.row_at(0., &grid), None);
+        assert_eq!((v.first_visible_row, v.last_visible_row), (0, 0));
     }
 
     #[test]

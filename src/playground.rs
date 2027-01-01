@@ -489,7 +489,7 @@ impl Playground {
 type Changes = Vec<(usize, usize, CellValue, CellValue)>;
 impl Playground {
     fn matching_rows(&self, limit: usize, query: &str, except: Option<usize>) -> Vec<u32> {
-        let query = query.to_lowercase();
+        let matches_query = crate::core::filter::contains_ignore_case(query);
         (0..self.grid.row_count())
             .filter(|&r| {
                 self.grid
@@ -500,7 +500,7 @@ impl Playground {
                         || self
                             .grid
                             .get_cell(r, 0)
-                            .is_some_and(|cell| cell.value.text().to_lowercase().contains(&query)))
+                            .is_some_and(|cell| matches_query(&cell.value.text())))
             })
             .map(|r| r as u32)
             .collect()

@@ -48,7 +48,7 @@ grid.addEventListener("pointerdown", (e) => {
   resizing = {
     i,
     x: e.clientX,
-    width: layout().columns[i].width,
+    width: view.columns[i].width,
     id: e.pointerId,
   };
   grid.setPointerCapture(e.pointerId);

@@ -142,7 +142,7 @@ grid.onkeydown = (e) => {
   } else selected = { r, i };
   if (e.key.startsWith("Page") && selected.r < view.bottomStart)
     grid.scrollTop += offsets[r] - offsets[previousRow];
-  const { columns, fixed } = layout(),
+  const { columns, fixed } = view,
     c = columns[i];
   if (i >= fixed)
     grid.scrollLeft = Math.max(
@@ -154,6 +154,5 @@ grid.onkeydown = (e) => {
       header + offsets[r + 1] + view.pinnedHeight - grid.clientHeight,
       Math.min(grid.scrollTop, offsets[r]),
     );
-  draw(true);
-  paintSelection();
+  draw(true, true);
 };

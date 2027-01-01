@@ -153,7 +153,7 @@ let headerCells = [],
   hiddenHeaders = [];
 let headerKey = "",
   windowKey = "";
-function draw(scrolling = false) {
+function draw(scrolling = false, selectionChanged = false) {
   if (!model) return;
   if (editor && !editor.open) editor.blur();
   // Width and visibility changes always request a full draw.
@@ -198,7 +198,10 @@ function draw(scrolling = false) {
   );
   const visibleKey = visible.map((c) => c.i).join(",");
   const key = [first, end, visibleKey, total, fixed].join(",");
-  if (scrolling && key === windowKey) return;
+  if (scrolling && key === windowKey) {
+    if (selectionChanged) paintSelection();
+    return;
+  }
   windowKey = key;
   fixedLayer.style.width = columns[fixed].left + "px";
   function cell(lineElement, r, c) {
@@ -399,6 +402,7 @@ function draw(scrolling = false) {
     if (r >= 0 && r < view.bottomStart)
       row.style.top = header + offsets[r] + "px";
     if (gutter) cell(row, r, { i: -1, width: gutter, left: 0 });
+    row.rowHeader = gutter ? row.firstElementChild : null;
     if (r < 0 && config.quarters) {
       // The latest December comes first. Keep partial quarters at the column limit.
       for (const c of columns.slice(0, firstMonth)) cell(row, r, c);
@@ -534,5 +538,5 @@ function draw(scrolling = false) {
     !model.can_undo() || (!config.edit && !model.layout_action(false));
   $("redo").disabled =
     !model.can_redo() || (!config.edit && !model.layout_action(true));
-  if (!scrolling || selected || copied) paintSelection();
+  if (!scrolling || selectionChanged || selected || copied) paintSelection();
 }

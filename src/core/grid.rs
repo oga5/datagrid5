@@ -269,13 +269,13 @@ impl Grid {
 
     /// Get mutable cell at position (row, col)
     pub fn get_cell_mut(&mut self, row: usize, col: usize) -> Option<&mut Cell> {
-        self.row_offsets.take();
+        self.invalidate_cell_height(col);
         self.cells.get_mut(*self.order.get(row)?, col)
     }
 
     /// Set cell at position (row, col)
     pub fn set_cell(&mut self, row: usize, col: usize, cell: Cell) {
-        self.row_offsets.take();
+        self.invalidate_cell_height(col);
         if row < self.rows && col < self.cols {
             *self.cells.entry(self.order[row], col) = cell;
         }
@@ -283,7 +283,7 @@ impl Grid {
 
     /// Set cell value at position (row, col)
     pub fn set_value(&mut self, row: usize, col: usize, value: CellValue) {
-        self.row_offsets.take();
+        self.invalidate_cell_height(col);
         if row < self.rows && col < self.cols {
             let cell = self.cells.entry(self.order[row], col);
             cell.value = value;
@@ -341,7 +341,7 @@ impl Grid {
 
     /// Set column width
     pub fn set_col_width(&mut self, col: usize, width: f32) {
-        self.row_offsets.take();
+        self.invalidate_cell_height(col);
         if col < self.cols {
             self.col_widths[col] = width.max(0.0); // Zero hides the column
         }
@@ -371,11 +371,25 @@ impl Grid {
         self.row_offsets.take();
     }
 
+    fn invalidate_cell_height(&mut self, col: usize) {
+        if self.row_offsets.get().is_some() && self.multiline_cols.contains(&col) {
+            self.row_offsets.take();
+        }
+    }
+
     // A frame can query the same row position for every visible column.
-    fn offsets(&self) -> &[f32] {
+    pub(super) fn offsets(&self) -> &[f32] {
         self.row_offsets.get_or_init(|| {
             let mut offsets = Vec::with_capacity(self.rows + 1);
             offsets.push(0.);
+            if self.multiline_cols.is_empty() {
+                let mut y = 0.;
+                for height in &self.row_heights {
+                    y += height;
+                    offsets.push(y);
+                }
+                return offsets;
+            }
             for (r, &base) in self.row_heights.iter().enumerate() {
                 let lines = self.row_lines(r, self.cols);
                 let height = (base + (lines - 1) as f32 * 20.).min(self.max_row_height.max(base));
@@ -411,11 +425,7 @@ impl Grid {
 
     /// Calculate Y position of row
     pub fn row_y_position(&self, row: usize) -> f32 {
-        if self.multiline_cols.is_empty() {
-            self.row_heights[..row.min(self.rows)].iter().sum()
-        } else {
-            self.offsets()[row.min(self.rows)]
-        }
+        self.offsets()[row.min(self.rows)]
     }
 
     /// Get total grid width
@@ -521,7 +531,7 @@ impl Grid {
     }
 
     pub fn cell_by_id(&mut self, id: usize, col: usize) -> &mut Cell {
-        self.row_offsets.take();
+        self.invalidate_cell_height(col);
         self.cells.entry(id, col)
     }
 
@@ -997,15 +1007,7 @@ impl Grid {
     /// Get frozen row bounds (y positions)
     #[allow(dead_code)]
     pub fn frozen_row_bounds(&self) -> (f32, f32) {
-        if self.frozen_rows == 0 {
-            return (0.0, 0.0);
-        }
-
-        let mut y = 0.0;
-        for row in 0..self.frozen_rows.min(self.rows) {
-            y += self.row_height(row);
-        }
-        (0.0, y)
+        (0., self.row_y_position(self.frozen_rows))
     }
 
     /// Get frozen column bounds (x positions)

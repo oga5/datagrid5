@@ -135,18 +135,18 @@ function paintSelection() {
   const { columns, fixed } = view;
   const next = new Set();
   let active = null;
-  if (rect) {
-    const { top, bottom, left, right } = rect;
-    for (const rows of [rendered, pinnedRows])
-      for (const [r, row] of rows) {
-        if (r < top || r > bottom) continue;
-        for (const [i, el] of row.cells) {
-          if (i < left || i > right) continue;
-          if (r === selected.r && i === selected.i) active = el;
-          next.add(el);
-          if (!marked.has(el)) el.setAttribute("aria-selected", "true");
-        }
+  for (const rows of [rendered, pinnedRows]) {
+    for (const [r, row] of rows) {
+      const inRange = !!rect && r >= rect.top && r <= rect.bottom;
+      row.rowHeader?.classList.toggle("selected-axis", inRange);
+      if (!inRange) continue;
+      for (const [i, el] of row.cells) {
+        if (i < rect.left || i > rect.right) continue;
+        if (r === selected.r && i === selected.i) active = el;
+        next.add(el);
+        if (!marked.has(el)) el.setAttribute("aria-selected", "true");
       }
+    }
   }
   for (const el of marked)
     if (!next.has(el)) el.removeAttribute("aria-selected");
@@ -155,13 +155,6 @@ function paintSelection() {
     header.classList.toggle(
       "selected-axis",
       !!rect && col >= rect.left && col <= rect.right,
-    );
-  }
-  for (const rowHeader of space.querySelectorAll(".num[data-r]")) {
-    const row = +rowHeader.dataset.r;
-    rowHeader.classList.toggle(
-      "selected-axis",
-      !!rect && row >= rect.top && row <= rect.bottom,
     );
   }
   marked.clear();

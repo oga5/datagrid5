@@ -103,7 +103,7 @@ function applyPaste(text, target = bounds(), expanded = null) {
         0,
         header + offsets[selected.r] - grid.clientHeight / 2,
       );
-    const { columns, fixed } = layout();
+    const { columns, fixed } = view;
     if (selected.i >= fixed) {
       const column = columns[selected.i];
       if (column.left + column.width > grid.scrollLeft + grid.clientWidth)

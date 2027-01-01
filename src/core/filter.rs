@@ -18,6 +18,28 @@ pub enum Rule {
     Between([f64; 2]),
 }
 
+// ASCII comparisons avoid allocating lowercase copies. Unicode case mappings
+// may change length, so keep the original lowercase semantics for that path.
+pub(crate) fn contains_ignore_case(query: &str) -> impl Fn(&str) -> bool + '_ {
+    // Bound the work per starting position for long pasted queries.
+    let short_ascii = query.len() <= 32 && query.is_ascii();
+    let lower = std::cell::OnceCell::new();
+    move |value| {
+        if query.is_empty() {
+            return true;
+        }
+        if short_ascii && value.is_ascii() {
+            return value
+                .as_bytes()
+                .windows(query.len())
+                .any(|s| s.eq_ignore_ascii_case(query.as_bytes()));
+        }
+        value
+            .to_lowercase()
+            .contains(lower.get_or_init(|| query.to_lowercase()))
+    }
+}
+
 impl Rule {
     fn matches(&self, cell: &CellValue) -> bool {
         let number = || match cell {
@@ -28,7 +50,7 @@ impl Rule {
         match self {
             Self::Values(set) => set.contains(cell.text().as_ref()),
             Self::NonEmpty => !cell.text().is_empty(),
-            Self::Contains(s) => cell.text().to_lowercase().contains(&s.to_lowercase()),
+            Self::Contains(s) => contains_ignore_case(s)(&cell.text()),
             Self::StartsWith(s) => cell.text().to_lowercase().starts_with(&s.to_lowercase()),
             Self::EndsWith(s) => cell.text().to_lowercase().ends_with(&s.to_lowercase()),
             Self::Equal(x) => number() == Some(*x),
@@ -79,5 +101,18 @@ impl Grid {
         }
         let previous = std::mem::replace(&mut self.filters, next.clone());
         Some(crate::EditAction::Filter(Box::new((previous, next))))
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn case_matching_preserves_unicode_and_empty_queries() {
+    for value in ["Nova Labs", "LAB", "東京都", "İstanbul", "Kelvin", ""] {
+        for query in ["lab", "LABS", "", "京", "i", "k", "longer than the value"] {
+            assert_eq!(
+                contains_ignore_case(query)(value),
+                value.to_lowercase().contains(&query.to_lowercase())
+            );
+        }
     }
 }
