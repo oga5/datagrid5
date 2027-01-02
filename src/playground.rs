@@ -18,6 +18,15 @@ impl Playground {
     pub fn configure_column(&mut self, col: usize, json: &str) -> bool {
         self.grid.configure_column(col, json)
     }
+    pub fn column_format(&self, col: usize) -> String {
+        serde_json::to_string(
+            &self
+                .grid
+                .get_column_config(col)
+                .map(|column| &column.format),
+        )
+        .unwrap_or_else(|_| "null".into())
+    }
     pub fn column_default(&self, col: usize) -> String {
         self.grid.column_default(col)
     }

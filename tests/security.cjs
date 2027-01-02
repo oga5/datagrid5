@@ -55,7 +55,9 @@ const { pathToFileURL } = require("node:url");
       }),
       ["' =1\t-12.3\t\"'@x\nnext\"\r\n'＋2\ttext", true, "'\t=2"],
     );
-    await page.context().route("https://example.org/", route => route.fulfill({body:"OK"}));
+    await page
+      .context()
+      .route("https://example.org/", (route) => route.fulfill({ body: "OK" }));
     const [popup] = await Promise.all([
       page.waitForEvent("popup"),
       row.locator("a").click(),
@@ -63,6 +65,32 @@ const { pathToFileURL } = require("node:url");
     assert.equal(popup.url(), "https://example.org/");
     assert.equal(await popup.evaluate(() => window.opener), null);
     await popup.close();
+    const toggle = async () => {
+      await page.locator('.head[data-c="1"]').click({ button: "right" });
+      await page.click("#columnHtml");
+    };
+    await configure(1, 1);
+    await page.fill("#cellContent", source);
+    await save();
+    const existing = cell(1, 1);
+    assert.equal(await existing.textContent(), source);
+    await toggle();
+    assert.equal(await existing.innerText(), "赤外部無効");
+    assert.equal(await existing.locator("a").count(), 1);
+    assert.equal(await existing.locator("script,svg,img,[onclick]").count(), 0);
+    assert.equal(await page.evaluate(() => model.cell_type(1, 1)), "text");
+    await configure(1, 1);
+    await page.selectOption("#cellFormat", "plain");
+    await save();
+    assert.equal(await existing.textContent(), source);
+    await configure(1, 1);
+    await page.selectOption("#cellFormat", "");
+    await save();
+    assert.equal(await existing.locator("a").count(), 1);
+    await toggle();
+    assert.equal(await existing.textContent(), source);
+    assert.equal(await page.evaluate(() => model.value(1, 1)), source);
+    assert.equal(await row.locator("a").count(), 1);
     console.log("HTML and spreadsheet output OK");
   } finally {
     await browser.close();

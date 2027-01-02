@@ -79,7 +79,13 @@ function layout() {
   let left = gutter;
   const columns = Array.from({ length: config.cols }, (_, i) => {
     const width = widths[i];
-    const item = { i, left, width, type: model.column_type(i) };
+    const item = {
+      i,
+      left,
+      width,
+      type: model.column_type(i),
+      html: JSON.parse(model.column_format(i)).html,
+    };
     left += width;
     return item;
   });
@@ -317,8 +323,9 @@ function draw(scrolling = false, selectionChanged = false) {
       );
     }
     const text = document.createElement("span");
-    if ((settings?.data_type ?? c.type) === "html") {
-      renderCellHtml(text, value);
+    const html = settings?.format ? settings.format.html : c.html;
+    if (html ?? (settings?.data_type ?? c.type) === "html") {
+      renderCellHtml(text, model.display_value(row, i));
       el.append(text);
       return;
     }

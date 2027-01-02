@@ -15,6 +15,15 @@ impl Sheetflow {
         self.needs_full_render |= ok;
         ok
     }
+    pub fn column_format(&self, col: usize) -> String {
+        serde_json::to_string(
+            &self
+                .grid
+                .get_column_config(col)
+                .map(|column| &column.format),
+        )
+        .unwrap_or_else(|_| "null".into())
+    }
     pub fn column_default(&self, col: usize) -> String {
         self.grid.column_default(col)
     }

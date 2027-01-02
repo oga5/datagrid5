@@ -101,6 +101,28 @@ function openColumnMenu(e) {
     closeColumnMenu();
     openColumnDefault(col);
   };
+  const htmlButton = $("columnHtml");
+  htmlButton.hidden = !header;
+  if (header) {
+    const format = JSON.parse(model.column_format(col));
+    const byType = model.column_type(col) === "html";
+    const enabled = format.html ?? byType;
+    htmlButton.textContent = enabled
+      ? "この列のHTML表示を解除"
+      : "この列をHTMLで表示";
+    htmlButton.onclick = () => {
+      closeColumnMenu();
+      // Restore type-based rendering when the column override is cleared.
+      if (!enabled === byType) delete format.html;
+      else format.html = !enabled;
+      if (model.configure_column(col, JSON.stringify({ format }))) {
+        draw();
+      } else {
+        showError("列の表示書式を変更できませんでした。");
+      }
+      grid.focus({ preventScroll: true });
+    };
+  }
   $("columnLock").hidden = !header || !config.edit;
   const locked = model.column_readonly(col);
   $("columnLock").textContent = locked

@@ -1,6 +1,7 @@
 "use strict";
 const cellFormats = {
-  plain: {},
+  plain: { html: false },
+  html: { html: true },
   group: { grouping: true, decimals: 0 },
   decimal: { grouping: true, decimals: 2 },
   yen: { currency: "¥", grouping: true, decimals: 0 },
@@ -14,6 +15,7 @@ function datePattern(row, col) {
 }
 function formatPreset(format, type) {
   if (!format) return "";
+  if (format.html) return "html";
   if (format.currency) return "yen";
   if (format.percent) return "percent";
   if (format.grouping) return format.decimals === 2 ? "decimal" : "group";

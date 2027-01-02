@@ -114,7 +114,14 @@ grid.configure_cell(0, 1, JSON.stringify({
 }));
 ```
 
-The demo and `DataGridWrapper` format only explicit `html` cells. They rebuild `span`, `font`, `a`, `b`, `strong`, `i`, `em` and `u` elements with text color only. Absolute HTTPS links without credentials open in a new tab. Unsupported elements and their contents are omitted. Values longer than 16,384 UTF-16 code units display as plain text. Editing, copying and API reads preserve the original HTML. Never insert the returned value directly into `innerHTML`.
+Right-click a column header in the demo to toggle HTML rendering without changing stored values or types. `column_format` returns the current format as JSON. Preserve other format properties as follows.
+
+```js
+const format = JSON.parse(grid.column_format(1));
+grid.configure_column(1, JSON.stringify({ format: { ...format, html: true } }));
+```
+
+A cell format overrides the column format. Use `format: { html: false }` to disable rendering or set the cell format to `null` to inherit the column format. If the effective format omits `html`, only the `html` data type enables rendering. The demo and `DataGridWrapper` rebuild `span`, `font`, `a`, `b`, `strong`, `i`, `em` and `u` elements with text color only. Absolute HTTPS links without credentials open in a new tab. Unsupported elements and their contents are omitted. Values longer than 16,384 UTF-16 code units display as plain text. Editing, copying and API reads preserve the original HTML. Never insert the returned value directly into `innerHTML`.
 
 Canvas-only `render()` draws the source. `render_with_html()` omits HTML text and returns JSON containing visible positions and raw values for the wrapper, or an empty string when none are visible.
 
@@ -140,6 +147,7 @@ cell_type(row: number, col: number): string;
 clear_column_validation(col: number): void;
 column_choices(col: number): string;
 column_default(col: number): string;
+column_format(col: number): string;
 column_readonly(col: number): boolean;
 column_type(col: number): string;
 configure_cell(row: number, col: number, json: string): boolean;
@@ -498,6 +506,7 @@ cell_settings(row: number, col: number): string;
 cell_type(row: number, col: number): string;
 column_choices(col: number): string;
 column_default(col: number): string;
+column_format(col: number): string;
 column_readonly(col: number): boolean;
 column_type(col: number): string;
 column_widths(): Float32Array;

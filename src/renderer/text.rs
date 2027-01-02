@@ -573,7 +573,11 @@ impl TextRenderer {
             is_search_match,
         );
 
-        if grid.cell_type(row, col) == Some(crate::DataType::Html) {
+        if grid
+            .cell_format(row, col)
+            .and_then(|format| format.html)
+            .unwrap_or_else(|| grid.cell_type(row, col) == Some(crate::DataType::Html))
+        {
             if let Some(list) = self.html.borrow_mut().as_mut() {
                 let (top, bottom) = self.pane.get();
                 let y = ctx.clip_y.max(top);

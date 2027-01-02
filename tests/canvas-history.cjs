@@ -59,6 +59,15 @@ const fs = require("node:fs"),
         }
       }
       g.resize(600,350);
+      const html = '<a href="https://example.org/">column</a>';
+      g.set_cell_value(0,0,html);
+      g.configure_column(0,JSON.stringify({format:{html:true}}));
+      wrapper.renderNow();
+      if (g.cell_type(0,0) !== "text" || wrapper.htmlLayer.querySelector("a")?.textContent !== "column") throw Error("Column HTML");
+      g.configure_column(0,JSON.stringify({format:{}}));
+      wrapper.renderNow();
+      if (wrapper.htmlLayer.querySelector("a") || g.get_cell_value(0,0) !== html) throw Error("Clear HTML format");
+      g.undo();
       g.configure_cell(0,0,JSON.stringify({data_type:"html",value:'<a href="https://example.org/">link</a>'}));
       wrapper.renderNow();
       if (wrapper.htmlLayer.querySelector("a")?.textContent !== "link") throw Error("HTML overlay");

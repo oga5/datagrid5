@@ -114,7 +114,14 @@ grid.configure_cell(0, 1, JSON.stringify({
 }));
 ```
 
-デモと `DataGridWrapper` では `html` 型だけが装飾の対象です。`span`、`font`、`a`、`b`、`strong`、`i`、`em`、`u` から新しい要素を組み立て、文字色だけを反映します。リンクは認証情報のない絶対HTTPS URLを別タブで開きます。許可外の要素は内容ごと除外します。16,384 UTF-16コード単位を超える値はプレーンテキストで表示します。編集・コピー・API取得時の値は元のHTMLです。取得した値を直接 `innerHTML` に渡さないでください。
+デモでは列ヘッダを右クリックして「この列をHTMLで表示」を選びます。既存の値とデータ型は変わりません。`column_format` は現在の書式をJSON文字列で返します。ほかの書式を維持するには次のように設定します。
+
+```js
+const format = JSON.parse(grid.column_format(1));
+grid.configure_column(1, JSON.stringify({ format: { ...format, html: true } }));
+```
+
+セルごとの書式が列書式に優先します。`format: { html: false }` でHTML表示を無効にし、セルの `format: null` で列書式に戻せます。有効な書式に `html` が未指定の場合は、従来どおり `html` 型だけを装飾します。デモと `DataGridWrapper` では、`span`、`font`、`a`、`b`、`strong`、`i`、`em`、`u` から新しい要素を組み立て、文字色だけを反映します。リンクは認証情報のない絶対HTTPS URLを別タブで開きます。許可外の要素は内容ごと除外します。16,384 UTF-16コード単位を超える値はプレーンテキストで表示します。編集・コピー・API取得時の値は元のHTMLです。取得した値を直接 `innerHTML` に渡さないでください。
 
 Canvas単体の `render()` はソースを描画します。`render_with_html()` はHTMLセルを除いて描画し、ラッパー用に表示位置と元の値をJSONで返します。対象がなければ空文字列です。
 
@@ -140,6 +147,7 @@ cell_type(row: number, col: number): string;
 clear_column_validation(col: number): void;
 column_choices(col: number): string;
 column_default(col: number): string;
+column_format(col: number): string;
 column_readonly(col: number): boolean;
 column_type(col: number): string;
 configure_cell(row: number, col: number, json: string): boolean;
@@ -498,6 +506,7 @@ cell_settings(row: number, col: number): string;
 cell_type(row: number, col: number): string;
 column_choices(col: number): string;
 column_default(col: number): string;
+column_format(col: number): string;
 column_readonly(col: number): boolean;
 column_type(col: number): string;
 column_widths(): Float32Array;

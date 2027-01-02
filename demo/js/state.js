@@ -46,8 +46,13 @@ const firstMonth = 8,
 let header = monthHeight;
 const fields = [...form.querySelectorAll("input,select")];
 function applyDateFormat() {
-  const options = JSON.stringify({ format: { date: config.dateFormat } });
-  for (const col of [7, 105]) model.configure_column(col, options);
+  for (const col of [7, 105]) {
+    const format = JSON.parse(model.column_format(col));
+    model.configure_column(
+      col,
+      JSON.stringify({ format: { ...format, date: config.dateFormat } }),
+    );
+  }
 }
 function bottomCapacity() {
   // Always leave one scrollable row below the header.

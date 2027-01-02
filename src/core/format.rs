@@ -5,6 +5,8 @@ use std::borrow::Cow;
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct DisplayFormat {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub html: Option<bool>,
     pub date: DateFormat,
     pub currency: String,
     pub grouping: bool,
